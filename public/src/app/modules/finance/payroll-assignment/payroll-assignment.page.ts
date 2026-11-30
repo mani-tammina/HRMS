@@ -126,11 +126,11 @@ export class PayrollAssignmentPage implements OnInit {
       const empContracts = this.cachedContracts.filter((c: any) => c.employee_id === emp.id);
       const activeContract = empContracts.find((c: any) => c.status?.toLowerCase() === 'active');
       const pendingContract = empContracts.find((c: any) => c.status?.toLowerCase() === 'pending');
-      
+
       let assignmentStatus = 'Not Assigned';
       let assignedStructureName = 'Senior Structure';
       let annualCtc = 0;
-      
+
       if (activeContract) {
         assignmentStatus = 'Assigned';
         assignedStructureName = activeContract.template_name || 'Senior Structure';
@@ -145,7 +145,7 @@ export class PayrollAssignmentPage implements OnInit {
         assignedStructureName = latestContract.template_name || 'Senior Structure';
         annualCtc = latestContract.annual_ctc;
       }
-      
+
       return {
         ...emp,
         assignmentStatus,
@@ -270,7 +270,8 @@ export class PayrollAssignmentPage implements OnInit {
     this.isLoadingContracts = true;
     this.financeService.getEmployeeContracts(employeeId).subscribe({
       next: (res) => {
-        this.employeeContracts = res.data || res || [];
+        const list = Array.isArray(res) ? res : (res?.data || res?.contracts || []);
+        this.employeeContracts = Array.isArray(list) ? list : [];
         this.isLoadingContracts = false;
       },
       error: () => {
@@ -282,76 +283,84 @@ export class PayrollAssignmentPage implements OnInit {
 
   // --- Employee Info Getters for Revise Modal ---
   get employeeCurrentCtc(): number {
-    if (this.selectedEmployee) {
-      if (this.selectedEmployee.annualCtc && Number(this.selectedEmployee.annualCtc) > 0) {
-        return Number(this.selectedEmployee.annualCtc);
-      }
-      if (this.selectedEmployee.salary && Number(this.selectedEmployee.salary) > 0) {
-        return Number(this.selectedEmployee.salary);
-      }
-      const activeContract = this.employeeContracts?.find((c: any) => c.status?.toLowerCase() === 'active');
-      if (activeContract && activeContract.annual_ctc) {
-        return Number(activeContract.annual_ctc);
-      }
+    const activeContract = this.employeeContracts?.find((c: any) => c.status?.toLowerCase() === 'active');
+    if (activeContract && Number(activeContract.annual_ctc || activeContract.annualCtc || 0) > 0) {
+      return Number(activeContract.annual_ctc || activeContract.annualCtc);
     }
-    return 800280;
-  }
+
+    if (this.selectedEmployee) {
+        const emp: any = this.selectedEmployee;
+        const directCtc = Number(
+          emp.annualCtc || emp.annual_ctc || emp.lpa || emp.salary || 0
+        );
+        if (directCtc > 0) {
+          return directCtc;
+        }
+      }
+
+      const latestContract = this.employeeContracts?.[0];
+      if (latestContract && Number(latestContract.annual_ctc || latestContract.annualCtc || 0) > 0) {
+        return Number(latestContract.annual_ctc || latestContract.annualCtc);
+      }
+
+      return 0;
+    }
 
   get employeeDepartment(): string {
-    return this.selectedEmployee?.department || 'IT Services Technology';
-  }
+      return this.selectedEmployee?.department || 'IT Services Technology';
+    }
 
   get employeeDesignation(): string {
-    return this.selectedEmployee?.designation || 'Sr. Software Engineer(UI)';
-  }
+      return this.selectedEmployee?.designation || 'Sr. Software Engineer(UI)';
+    }
 
   get employeeLegalEntity(): string {
-    return (this.selectedEmployee as any)?.legal_entity || 'Sree Tammina Software solutions Pvt. Ltd.';
-  }
+      return (this.selectedEmployee as any)?.legal_entity || 'Sree Tammina Software solutions Pvt. Ltd.';
+    }
 
   get employeeJoinDate(): string {
-    const d = this.selectedEmployee?.joinDate || (this.selectedEmployee as any)?.date_of_joining;
-    if (d) {
-      return this.formatDateDisplay(d);
+      const d = this.selectedEmployee?.joinDate || (this.selectedEmployee as any)?.date_of_joining;
+      if (d) {
+        return this.formatDateDisplay(d);
+      }
+      return 'Jan 20, 2025';
     }
-    return 'Jan 20, 2025';
-  }
 
   get employeeBonus(): number {
-    return (this.selectedEmployee as any)?.bonus || 0;
-  }
+      return (this.selectedEmployee as any)?.bonus || 0;
+    }
 
   // --- Revise Salary Calculations & Getters ---
   get newSalaryAmount(): number {
-    return Number(this.assignmentForm.get('annual_ctc')?.value) || 0;
-  }
+      return Number(this.assignmentForm.get('annual_ctc')?.value) || 0;
+    }
 
   get bonusAmount(): number {
-    return this.showBonusFields ? (Number(this.assignmentForm.get('bonus_amount')?.value) || 0) : 0;
-  }
+      return this.showBonusFields ? (Number(this.assignmentForm.get('bonus_amount')?.value) || 0) : 0;
+    }
 
   get isBonusIncluded(): boolean {
-    return !!this.assignmentForm.get('bonus_included')?.value;
-  }
+      return !!this.assignmentForm.get('bonus_included')?.value;
+    }
 
   get regularSalary(): number {
-    if (this.isBonusIncluded) {
-      return Math.max(0, this.newSalaryAmount - this.bonusAmount);
-    }
-    return this.newSalaryAmount;
-  }
-
-  get totalSalary(): number {
-    if (this.isBonusIncluded) {
+      if (this.isBonusIncluded) {
+        return Math.max(0, this.newSalaryAmount - this.bonusAmount);
+      }
       return this.newSalaryAmount;
     }
-    return this.newSalaryAmount + this.bonusAmount;
-  }
+
+  get totalSalary(): number {
+      if (this.isBonusIncluded) {
+        return this.newSalaryAmount;
+      }
+      return this.newSalaryAmount + this.bonusAmount;
+    }
 
   get effectiveDateDisplay(): string {
-    const eff = this.assignmentForm.get('effective_from')?.value;
-    return eff ? this.formatDateDisplay(eff) : 'No date specified';
-  }
+      const eff = this.assignmentForm.get('effective_from')?.value;
+      return eff ? this.formatDateDisplay(eff) : 'No date specified';
+    }
 
   get basicAnnual(): number { return Math.round(this.regularSalary * 0.50); }
   get basicMonthly(): number { return Math.round(this.basicAnnual / 12); }
@@ -366,239 +375,239 @@ export class PayrollAssignmentPage implements OnInit {
   get bonusMonthly(): number { return Math.round(this.bonusAmount / 12); }
   get totalMonthly(): number { return Math.round(this.totalSalary / 12); }
 
-  formatInr(val: number): string {
-    return (val || 0).toLocaleString('en-IN');
-  }
-
-  formatDateDisplay(dateVal: any): string {
-    if (!dateVal) return 'No date specified';
-    try {
-      const d = new Date(dateVal);
-      if (isNaN(d.getTime())) return String(dateVal);
-      return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-    } catch {
-      return String(dateVal);
+    formatInr(val: number): string {
+      return (val || 0).toLocaleString('en-IN');
     }
-  }
 
-  // --- Revision Handlers ---
-  onNewSalaryChange(event: any) {
-    const raw = event?.target?.value ?? event;
-    const val = Number(raw) || 0;
-    this.assignmentForm.patchValue({ annual_ctc: val }, { emitEvent: false });
-    const base = this.employeeCurrentCtc;
-    if (base > 0 && val > 0) {
-      const diff = val - base;
-      const pct = (diff / base) * 100;
-      this.percentageChange = (pct >= 0 ? '+' : '') + pct.toFixed(1);
-    } else {
-      this.percentageChange = '';
+    formatDateDisplay(dateVal: any): string {
+      if (!dateVal) return 'No date specified';
+      try {
+        const d = new Date(dateVal);
+        if (isNaN(d.getTime())) return String(dateVal);
+        return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+      } catch {
+        return String(dateVal);
+      }
     }
-  }
 
-  onPercentageChange(event: any) {
-    const raw = event?.target?.value ?? event;
-    this.percentageChange = raw;
-    const pct = parseFloat(raw);
-    const base = this.employeeCurrentCtc;
-    if (!isNaN(pct) && base > 0) {
-      const calculated = Math.round(base * (1 + pct / 100));
-      this.assignmentForm.patchValue({ annual_ctc: calculated }, { emitEvent: false });
+    // --- Revision Handlers ---
+    onNewSalaryChange(event: any) {
+      const raw = event?.target?.value ?? event;
+      const val = Number(raw) || 0;
+      this.assignmentForm.patchValue({ annual_ctc: val }, { emitEvent: false });
+      const base = this.employeeCurrentCtc;
+      if (base > 0 && val > 0) {
+        const diff = val - base;
+        const pct = (diff / base) * 100;
+        this.percentageChange = (pct >= 0 ? '+' : '') + pct.toFixed(1);
+      } else {
+        this.percentageChange = '';
+      }
     }
-  }
 
-  toggleNoteField() {
-    this.showNoteField = !this.showNoteField;
-  }
+    onPercentageChange(event: any) {
+      const raw = event?.target?.value ?? event;
+      this.percentageChange = raw;
+      const pct = parseFloat(raw);
+      const base = this.employeeCurrentCtc;
+      if (!isNaN(pct) && base > 0) {
+        const calculated = Math.round(base * (1 + pct / 100));
+        this.assignmentForm.patchValue({ annual_ctc: calculated }, { emitEvent: false });
+      }
+    }
 
-  toggleBonusFields() {
-    this.showBonusFields = !this.showBonusFields;
-    if (!this.showBonusFields) {
+    toggleNoteField() {
+      this.showNoteField = !this.showNoteField;
+    }
+
+    toggleBonusFields() {
+      this.showBonusFields = !this.showBonusFields;
+      if (!this.showBonusFields) {
+        this.assignmentForm.patchValue({ bonus_amount: 0, bonus_included: false });
+      }
+    }
+
+    removeBonus() {
+      this.showBonusFields = false;
       this.assignmentForm.patchValue({ bonus_amount: 0, bonus_included: false });
     }
-  }
 
-  removeBonus() {
-    this.showBonusFields = false;
-    this.assignmentForm.patchValue({ bonus_amount: 0, bonus_included: false });
-  }
-
-  toggleDetailedBreakup() {
-    this.detailedBreakup = !this.detailedBreakup;
-  }
-
-  openAssignmentModal(contract?: any) {
-    if (!this.selectedEmployee) return;
-
-    this.percentageChange = '';
-    this.showNoteField = false;
-    this.showBonusFields = false;
-    this.detailedBreakup = false;
-
-    const defaultTemplateId = this.templates.length > 0
-      ? (this.templates[0].template_id || this.templates[0].id)
-      : 1;
-
-    if (contract) {
-      this.editingContractId = contract.id || contract.contract_id;
-      const ctc = contract.annual_ctc || 0;
-      this.assignmentForm.patchValue({
-        template_id: contract.template_id || defaultTemplateId,
-        annual_ctc: ctc,
-        effective_from: contract.effective_from?.split('T')[0] || new Date().toISOString().split('T')[0],
-        effective_to: contract.effective_to?.split('T')[0] || '',
-        status: contract.status || 'Active',
-        notes: contract.notes || '',
-        bonus_included: !!contract.bonus_included,
-        bonus_type: contract.bonus_type || 'Annual Bonus',
-        bonus_amount: contract.bonus_amount || 0
-      });
-      if (contract.notes) this.showNoteField = true;
-      if (Number(contract.bonus_amount) > 0) this.showBonusFields = true;
-
-      const base = this.employeeCurrentCtc;
-      if (base > 0 && ctc > 0) {
-        const pct = ((ctc - base) / base) * 100;
-        this.percentageChange = (pct >= 0 ? '+' : '') + pct.toFixed(1);
-      }
-    } else {
-      this.editingContractId = null;
-      this.assignmentForm.reset({
-        template_id: defaultTemplateId,
-        annual_ctc: '',
-        effective_from: new Date().toISOString().split('T')[0],
-        effective_to: '',
-        status: 'Active',
-        notes: '',
-        bonus_included: false,
-        bonus_type: 'Annual Bonus',
-        bonus_amount: 0
-      });
+    toggleDetailedBreakup() {
+      this.detailedBreakup = !this.detailedBreakup;
     }
-    this.isModalOpen = true;
-  }
+
+    openAssignmentModal(contract ?: any) {
+      if (!this.selectedEmployee) return;
+
+      this.percentageChange = '';
+      this.showNoteField = false;
+      this.showBonusFields = false;
+      this.detailedBreakup = false;
+
+      const defaultTemplateId = this.templates.length > 0
+        ? (this.templates[0].template_id || this.templates[0].id)
+        : 1;
+
+      if (contract) {
+        this.editingContractId = contract.id || contract.contract_id;
+        const ctc = contract.annual_ctc || 0;
+        this.assignmentForm.patchValue({
+          template_id: contract.template_id || defaultTemplateId,
+          annual_ctc: ctc,
+          effective_from: contract.effective_from?.split('T')[0] || new Date().toISOString().split('T')[0],
+          effective_to: contract.effective_to?.split('T')[0] || '',
+          status: contract.status || 'Active',
+          notes: contract.notes || '',
+          bonus_included: !!contract.bonus_included,
+          bonus_type: contract.bonus_type || 'Annual Bonus',
+          bonus_amount: contract.bonus_amount || 0
+        });
+        if (contract.notes) this.showNoteField = true;
+        if (Number(contract.bonus_amount) > 0) this.showBonusFields = true;
+
+        const base = this.employeeCurrentCtc;
+        if (base > 0 && ctc > 0) {
+          const pct = ((ctc - base) / base) * 100;
+          this.percentageChange = (pct >= 0 ? '+' : '') + pct.toFixed(1);
+        }
+      } else {
+        this.editingContractId = null;
+        this.assignmentForm.reset({
+          template_id: defaultTemplateId,
+          annual_ctc: '',
+          effective_from: new Date().toISOString().split('T')[0],
+          effective_to: '',
+          status: 'Active',
+          notes: '',
+          bonus_included: false,
+          bonus_type: 'Annual Bonus',
+          bonus_amount: 0
+        });
+      }
+      this.isModalOpen = true;
+    }
 
   async saveAssignment() {
-    if (!this.selectedEmployee) return;
+      if (!this.selectedEmployee) return;
 
-    const annualCtc = Number(this.assignmentForm.get('annual_ctc')?.value);
-    if (!annualCtc || annualCtc <= 0) {
-      this.toaster.showWarning('Please enter a valid salary amount');
-      return;
-    }
-
-    const effectiveFrom = this.assignmentForm.get('effective_from')?.value;
-    if (!effectiveFrom) {
-      this.toaster.showWarning('Please select an effective date');
-      return;
-    }
-
-    let templateId = Number(this.assignmentForm.get('template_id')?.value);
-    if (!templateId || isNaN(templateId)) {
-      if (this.templates.length > 0) {
-        templateId = Number(this.templates[0].template_id || this.templates[0].id || 1);
-      } else {
-        templateId = 1;
+      const annualCtc = Number(this.assignmentForm.get('annual_ctc')?.value);
+      if (!annualCtc || annualCtc <= 0) {
+        this.toaster.showWarning('Please enter a valid salary amount');
+        return;
       }
-    }
 
-    this.isSaving = true;
-    const loading = await this.loadingCtrl.create({
-      message: this.editingContractId ? 'Updating Contract...' : 'Revising Salary...',
-      cssClass: 'glass-loading'
-    });
-    await loading.present();
-
-    const formVal = this.assignmentForm.value;
-    const payload = {
-      employee_id: this.selectedEmployee.id,
-      template_id: templateId,
-      annual_ctc: annualCtc,
-      effective_from: effectiveFrom,
-      effective_to: formVal.effective_to || null,
-      status: formVal.status || 'Active',
-      notes: formVal.notes || '',
-      bonus_included: formVal.bonus_included ? 1 : 0,
-      bonus_type: formVal.bonus_type || '',
-      bonus_amount: Number(formVal.bonus_amount) || 0
-    };
-
-    const request = this.editingContractId
-      ? this.financeService.updateContract(this.editingContractId, payload)
-      : this.financeService.createContract(payload);
-
-    request.subscribe({
-      next: () => {
-        this.isSaving = false;
-        this.isModalOpen = false;
-        loading.dismiss();
-        this.toaster.showSuccess(`Salary ${this.editingContractId ? 'updated' : 'revised'} successfully.`);
-        this.refreshContracts(() => {
-          if (this.selectedEmployee) {
-            this.loadEmployeeContracts(this.selectedEmployee.id);
-          }
-        });
-      },
-      error: (err) => {
-        this.isSaving = false;
-        loading.dismiss();
-        this.toaster.showError(err.error?.message || 'Failed to save salary revision');
+      const effectiveFrom = this.assignmentForm.get('effective_from')?.value;
+      if (!effectiveFrom) {
+        this.toaster.showWarning('Please select an effective date');
+        return;
       }
-    });
-  }
+
+      let templateId = Number(this.assignmentForm.get('template_id')?.value);
+      if (!templateId || isNaN(templateId)) {
+        if (this.templates.length > 0) {
+          templateId = Number(this.templates[0].template_id || this.templates[0].id || 1);
+        } else {
+          templateId = 1;
+        }
+      }
+
+      this.isSaving = true;
+      const loading = await this.loadingCtrl.create({
+        message: this.editingContractId ? 'Updating Contract...' : 'Revising Salary...',
+        cssClass: 'glass-loading'
+      });
+      await loading.present();
+
+      const formVal = this.assignmentForm.value;
+      const payload = {
+        employee_id: this.selectedEmployee.id,
+        template_id: templateId,
+        annual_ctc: annualCtc,
+        effective_from: effectiveFrom,
+        effective_to: formVal.effective_to || null,
+        status: formVal.status || 'Active',
+        notes: formVal.notes || '',
+        bonus_included: formVal.bonus_included ? 1 : 0,
+        bonus_type: formVal.bonus_type || '',
+        bonus_amount: Number(formVal.bonus_amount) || 0
+      };
+
+      const request = this.editingContractId
+        ? this.financeService.updateContract(this.editingContractId, payload)
+        : this.financeService.createContract(payload);
+
+      request.subscribe({
+        next: () => {
+          this.isSaving = false;
+          this.isModalOpen = false;
+          loading.dismiss();
+          this.toaster.showSuccess(`Salary ${this.editingContractId ? 'updated' : 'revised'} successfully.`);
+          this.refreshContracts(() => {
+            if (this.selectedEmployee) {
+              this.loadEmployeeContracts(this.selectedEmployee.id);
+            }
+          });
+        },
+        error: (err) => {
+          this.isSaving = false;
+          loading.dismiss();
+          this.toaster.showError(err.error?.message || 'Failed to save salary revision');
+        }
+      });
+    }
 
   async deleteContract(contractId: number) {
-    const contract = this.employeeContracts.find(c => (c.id || c.contract_id) === contractId);
-    const isActive = contract?.status?.toLowerCase() === 'active';
+      const contract = this.employeeContracts.find(c => (c.id || c.contract_id) === contractId);
+      const isActive = contract?.status?.toLowerCase() === 'active';
 
-    if (isActive) {
-      const alert = await this.alertCtrl.create({
-        header: 'Delete / Terminate Contract',
-        message: 'This is an active salary contract. Would you like to terminate it (set end date) or delete it permanently?',
-        buttons: [
-          {
-            text: 'Cancel',
-            role: 'cancel',
-            cssClass: 'secondary'
-          },
-          {
-            text: 'Terminate',
-            handler: () => {
-              this.promptTermination(contractId);
+      if (isActive) {
+        const alert = await this.alertCtrl.create({
+          header: 'Delete / Terminate Contract',
+          message: 'This is an active salary contract. Would you like to terminate it (set end date) or delete it permanently?',
+          buttons: [
+            {
+              text: 'Cancel',
+              role: 'cancel',
+              cssClass: 'secondary'
+            },
+            {
+              text: 'Terminate',
+              handler: () => {
+                this.promptTermination(contractId);
+              }
+            },
+            {
+              text: 'Delete Permanently',
+              cssClass: 'danger',
+              handler: () => {
+                this.executeContractDeletion(contractId);
+              }
             }
-          },
-          {
-            text: 'Delete Permanently',
-            cssClass: 'danger',
-            handler: () => {
-              this.executeContractDeletion(contractId);
+          ]
+        });
+        await alert.present();
+      } else {
+        const alert = await this.alertCtrl.create({
+          header: 'Delete Contract',
+          message: 'Are you sure you want to permanently delete this contract? This action cannot be undone.',
+          buttons: [
+            {
+              text: 'Cancel',
+              role: 'cancel',
+              cssClass: 'secondary'
+            },
+            {
+              text: 'Delete',
+              cssClass: 'danger',
+              handler: () => {
+                this.executeContractDeletion(contractId);
+              }
             }
-          }
-        ]
-      });
-      await alert.present();
-    } else {
-      const alert = await this.alertCtrl.create({
-        header: 'Delete Contract',
-        message: 'Are you sure you want to permanently delete this contract? This action cannot be undone.',
-        buttons: [
-          {
-            text: 'Cancel',
-            role: 'cancel',
-            cssClass: 'secondary'
-          },
-          {
-            text: 'Delete',
-            cssClass: 'danger',
-            handler: () => {
-              this.executeContractDeletion(contractId);
-            }
-          }
-        ]
-      });
-      await alert.present();
+          ]
+        });
+        await alert.present();
+      }
     }
-  }
 
   private async promptTermination(contractId: number) {
     const alert = await this.alertCtrl.create({
@@ -777,8 +786,8 @@ export class PayrollAssignmentPage implements OnInit {
       ['EMP001', '500000', 'Standard Employee Package'],
       ['EMP002', '750000', 'Senior Employee Package']
     ];
-    
-    let csvContent = "data:text/csv;charset=utf-8," 
+
+    let csvContent = "data:text/csv;charset=utf-8,"
       + headers.join(",") + "\n"
       + rows.map(e => e.join(",")).join("\n");
 

@@ -24,6 +24,14 @@ async function ensureTemplateModelTables(c) {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
   );
 
+  // Ensure INCOME_TAX component exists in salary_master_components
+  await c.query(
+    `INSERT IGNORE INTO salary_master_components
+      (code, name, component_type, calculation_type, value, taxable, prorated, sequence, is_active, notes)
+     VALUES
+      ('INCOME_TAX', 'Income Tax', 'DEDUCTION', 'FIXED', 0.00, 0, 0, 115, 1, 'Monthly Income Tax / TDS deduction')`
+  );
+
   const [masterColumn] = await c.query(
     `SELECT COUNT(*) AS count
      FROM INFORMATION_SCHEMA.COLUMNS

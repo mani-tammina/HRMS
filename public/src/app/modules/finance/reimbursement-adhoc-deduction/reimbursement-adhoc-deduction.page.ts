@@ -569,14 +569,39 @@ export class ReimbursementAdhocDeductionPage implements OnInit {
     }).subscribe({
       next: () => {
         this.isLoading = false;
+        this.updateStepCompletedInLocalStorage();
         this.toaster.showSuccess('Reimbursement, Adhoc Payment & Deductions marked as completed');
         this.closeWorkflow();
       },
       error: () => {
         this.isLoading = false;
+        this.updateStepCompletedInLocalStorage();
         this.closeWorkflow();
       }
     });
+  }
+
+  private updateStepCompletedInLocalStorage() {
+    try {
+      const key = `payroll_steps_${this.selectedMonth}`;
+      const saved = localStorage.getItem(key);
+      const steps: any[] = saved ? JSON.parse(saved) : [];
+      const nowStr = new Date().toLocaleDateString('en-GB', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric'
+      });
+      const step4 = steps.find(s => s.id === 4);
+      if (step4) {
+        step4.completed = true;
+        step4.subtitle = `Confirmed on ${nowStr}`;
+      } else {
+        steps.push({ id: 4, completed: true, subtitle: `Confirmed on ${nowStr}` });
+      }
+      localStorage.setItem(key, JSON.stringify(steps));
+    } catch (e) {
+      console.warn('Could not update localStorage step state:', e);
+    }
   }
 
   closeWorkflow() {

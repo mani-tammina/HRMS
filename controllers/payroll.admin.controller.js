@@ -1,6 +1,7 @@
 const { db } = require('../config/database');
 const lifecycleService = require('../services/payroll.lifecycle.service');
 const notificationService = require('../services/notification.service.enhanced');
+const { loadFinancialYearTaxConfig, computeEmployeeMonthlyTds } = require('../services/tdsHelper');
 
 function ok(res, data) {
   return res.json({ success: true, data, error: null });
@@ -409,6 +410,8 @@ async function calculateDryRunFinancials(c, year, month) {
     // Table may not exist yet before first override is saved
   }
 
+  const fyTaxConfig = await loadFinancialYearTaxConfig(c, financialYearStr);
+
   const templateIds = [...new Set(allEmployees.map(e => e.template_id).filter(Boolean))];
   let compMap = {};
   if (templateIds.length > 0) {
@@ -509,7 +512,7 @@ async function calculateDryRunFinancials(c, year, month) {
       const compNameUpper = String(r.component_name || '').toUpperCase();
       const isErComp = /employer|employeer/i.test(r.component_name || '') || /_ER$/i.test(compCodeUpper);
       const isEsiComp = compCodeUpper.includes('ESI') || compNameUpper.includes('ESI');
-      const isTdsComp = compCodeUpper === 'TDS' || /tds|income.?tax/i.test(compNameUpper);
+      const isTdsComp = compCodeUpper === 'TDS' || compCodeUpper === 'INCOME_TAX' || /tds|income.?tax/i.test(compNameUpper);
       const isLwfComp = compCodeUpper.includes('LWF') || compNameUpper.includes('LWF');
       const empOverrides = statutoryOverridesByEmpId[emp.id] || {};
 
@@ -566,43 +569,51 @@ async function calculateDryRunFinancials(c, year, month) {
       totalEarnings += specialAmt;
     }
 
-    // TDS Override: add overridden TDS amount (Regular TDS - TDS Override Amount) to Special Allowance,
-    // and if TDS Override Amount > 0, ensure a TDS deduction component exists for Payslips & Total Deductions.
+    // TDS Override: do not add to Special Allowance; only apply the overridden TDS amount
+    // to deductions so Net Salary increases without changing Special Allowance or Gross.
     const tdsOverride = statutoryOverridesByEmpId[emp.id]?.tds;
     if (tdsOverride) {
-      const regularTds = Number(tdsOverride.regular_amount || 0);
       const overrideTds = Number(tdsOverride.override_amount || 0);
-      const tdsAddition = Math.max(0, regularTds - overrideTds);
-      if (tdsAddition > 0) {
-        if (specialIdx !== -1) {
-          calculatedComponents[specialIdx].calculated_amount += tdsAddition;
-          computed['SPECIAL'] = calculatedComponents[specialIdx].calculated_amount;
-        } else {
-          calculatedComponents.push({
-            component_code: 'SPECIAL',
-            component_name: 'Special Allowance',
-            component_type: 'EARNING',
-            calculated_amount: tdsAddition
-          });
-          computed['SPECIAL'] = tdsAddition;
-        }
-        totalEarnings += tdsAddition;
-      }
-
       if (overrideTds > 0) {
         const hasTdsComp = calculatedComponents.some(c => {
           const cCode = String(c.component_code || '').toUpperCase();
           const cName = String(c.component_name || '').toUpperCase();
-          return cCode === 'TDS' || /TDS|INCOME.?TAX/i.test(cName);
+          return cCode === 'TDS' || cCode === 'INCOME_TAX' || /TDS|INCOME.?TAX/i.test(cName);
         });
         if (!hasTdsComp) {
           calculatedComponents.push({
-            component_code: 'TDS',
-            component_name: 'Income Tax (TDS)',
+            component_code: 'INCOME_TAX',
+            component_name: 'Income Tax',
             component_type: 'DEDUCTION',
             calculated_amount: overrideTds
           });
           totalDeductions += overrideTds;
+        }
+      }
+    } else {
+      // No TDS Override: automatically deduct Regular TDS for TDS-eligible employees
+      const { monthlyTds: regularTds } = computeEmployeeMonthlyTds(
+        annualCTC,
+        fyTaxConfig.profilesByEmpId[emp.id],
+        fyTaxConfig
+      );
+      if (regularTds > 0) {
+        const existingTdsComp = calculatedComponents.find(c => {
+          const cCode = String(c.component_code || '').toUpperCase();
+          const cName = String(c.component_name || '').toUpperCase();
+          return cCode === 'TDS' || cCode === 'INCOME_TAX' || /TDS|INCOME.?TAX/i.test(cName);
+        });
+        if (!existingTdsComp) {
+          calculatedComponents.push({
+            component_code: 'INCOME_TAX',
+            component_name: 'Income Tax',
+            component_type: 'DEDUCTION',
+            calculated_amount: regularTds
+          });
+          totalDeductions += regularTds;
+        } else if (Number(existingTdsComp.calculated_amount || 0) === 0) {
+          existingTdsComp.calculated_amount = regularTds;
+          totalDeductions += regularTds;
         }
       }
     }
@@ -716,7 +727,7 @@ async function calculateDryRunFinancials(c, year, month) {
           empTaxesAndOther += c.calculated_amount;
           if (code.includes('PROF') || code === 'PT' || name.includes('PROFESSIONAL')) {
             employeePt += c.calculated_amount;
-          } else if (code === 'TDS' || /TDS|INCOME.?TAX/i.test(name)) {
+          } else if (code === 'TDS' || code === 'INCOME_TAX' || /TDS|INCOME.?TAX/i.test(name)) {
             employeeTds += c.calculated_amount;
           }
         }
@@ -1084,7 +1095,7 @@ async function calculateRunFinancials(c, run) {
       totalHeldAmount = Number(holdRows[0]?.totalHeld || 0);
       heldCount = Number(holdRows[0]?.count || 0);
     }
-  } catch (_) {}
+  } catch (_) { }
 
   let employeeDeposit = Math.max(0, totalNet - totalHeldAmount);
 
@@ -1432,7 +1443,7 @@ async function getPayrollDashboard(req, res) {
         [monthInput]
       );
       payslipsOnHold = Number(holdRows[0]?.count || 0);
-    } catch (_) {}
+    } catch (_) { }
 
     c.end();
 

@@ -760,12 +760,37 @@
         transition: all 0.2s;
         box-shadow: 0 2px 4px rgba(91, 69, 176, 0.25);
 
-        &:hover {
+        &:hover:not(:disabled) {
           background: #4a3696;
           box-shadow: 0 4px 8px rgba(91, 69, 176, 0.35);
         }
+
+        &:disabled {
+          opacity: 0.48;
+          cursor: not-allowed;
+          box-shadow: none;
+        }
       }
     }
+  }
+}
+
+.steps-gate-hint {
+  margin-top: 10px;
+  padding: 8px 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  line-height: 1.45;
+
+  .gate-line.done {
+    color: #059669;
+  }
+
+  .gate-line.pending {
+    color: #b45309;
+    margin-top: 2px;
   }
 }
 

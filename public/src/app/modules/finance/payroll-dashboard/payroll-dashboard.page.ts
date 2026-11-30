@@ -33,6 +33,7 @@ export class PayrollDashboardPage implements OnInit {
   isLoading = false;
   isDownloadingRegister = false;
   isExporting = false;
+  isGeneratingPayslips = false;
   dashboardData: PayrollDashboardData | null = null;
   outcomeCollapsed = false;
 
@@ -116,6 +117,23 @@ export class PayrollDashboardPage implements OnInit {
 
   get completedStepsPercentage(): number {
     return Math.round((this.completedStepsCount / this.payrollSteps.length) * 100);
+  }
+
+  get canGeneratePayslips(): boolean {
+    // Step 4 (Reimbursement, Adhoc Payment, Deduction) is optional for enabling payslip generation
+    return this.payrollSteps.filter(s => s.id !== 4).every(s => s.completed);
+  }
+
+  get completedStepLabels(): string {
+    const done = this.payrollSteps.filter(s => s.completed).map(s => `${s.id}. ${s.title}`);
+    return done.length ? done.join(', ') : 'None';
+  }
+
+  get pendingStepLabels(): string {
+    const pending = this.payrollSteps
+      .filter(s => s.id !== 4 && !s.completed)
+      .map(s => `${s.id}. ${s.title}`);
+    return pending.join(', ');
   }
 
   get daysInMonth(): number {
@@ -494,7 +512,52 @@ export class PayrollDashboardPage implements OnInit {
   }
 
   managePayslips() {
-    this.router.navigate(['/MyPay']);
+    if (!this.canGeneratePayslips) {
+      this.toaster.showWarning('Please complete all required payroll steps (Step 4 is optional) before generating payslips.');
+      return;
+    }
+
+    const existingRunId = this.dashboardData?.outcome?.runId;
+    const payslipsReleased = Number(this.dashboardData?.outcome?.payslipsReleased || 0);
+
+    if (existingRunId && payslipsReleased > 0) {
+      this.router.navigate(['/MyPay'], { queryParams: { month: this.selectedMonth } });
+      return;
+    }
+
+    const [yStr, mStr] = (this.selectedMonth || '').split('-');
+    const year = parseInt(yStr, 10);
+    const month = parseInt(mStr, 10);
+    if (!year || !month) {
+      this.toaster.showError('Invalid payroll month selected.');
+      return;
+    }
+
+    this.isGeneratingPayslips = true;
+    this.payrollApi.runV2Payroll({ year, month }).subscribe({
+      next: (res) => {
+        const runId = res?.data?.runId || existingRunId;
+        const finish = () => {
+          this.isGeneratingPayslips = false;
+          this.toaster.showSuccess(`Payslips generated for ${this.selectedMonth}.`);
+          this.loadDashboardData(this.selectedMonth);
+          this.router.navigate(['/MyPay'], { queryParams: { month: this.selectedMonth } });
+        };
+
+        if (runId) {
+          this.payrollApi.notifyEmployees(runId).subscribe({
+            next: () => finish(),
+            error: () => finish()
+          });
+        } else {
+          finish();
+        }
+      },
+      error: (err) => {
+        this.isGeneratingPayslips = false;
+        this.toaster.showError(err?.error?.error || 'Failed to generate payslips for this month.');
+      }
+    });
   }
 
   goToPaymentPreview(event?: Event) {
@@ -968,7 +1031,9 @@ export class PayrollDashboardPage implements OnInit {
       const total = grossA + pfEmployer + esiEmployer;
 
       const profTax = Number(emp.professional_tax !== undefined ? emp.professional_tax : getComp(emp, 'Professional Tax', 'PROF_TAX', 'PT'));
-      const totalDeductionsC = Math.max(0, Number(emp.total_deductions || 0) - totalContributionsB);
+      const incomeTax = Number(emp.tds !== undefined ? emp.tds : getComp(emp, 'Income Tax', 'INCOME_TAX', 'TDS'));
+      const baseDeductionsC = Math.max(0, Number(emp.total_deductions || 0) - totalContributionsB);
+      const totalDeductionsC = emp.tds !== undefined ? baseDeductionsC : Math.max(baseDeductionsC, profTax + incomeTax);
       const netPayABC = grossA - totalContributionsB - totalDeductionsC;
 
       const cashAdvanceD = Number(emp.cash_advance || 0);
@@ -1031,6 +1096,7 @@ export class PayrollDashboardPage implements OnInit {
         'ESI Employee': esiEmployee,
         'Total Contributions(B)': totalContributionsB,
         'Professional Tax': profTax,
+        'Income Tax': incomeTax,
         'Total Deductions(C)': totalDeductionsC,
         'Net Pay(A-B-C)': netPayABC,
         'Cash Advance(D)': cashAdvanceD,
@@ -1085,6 +1151,7 @@ export class PayrollDashboardPage implements OnInit {
         'ESI Employee': sum('ESI Employee'),
         'Total Contributions(B)': sum('Total Contributions(B)'),
         'Professional Tax': sum('Professional Tax'),
+        'Income Tax': sum('Income Tax'),
         'Total Deductions(C)': sum('Total Deductions(C)'),
         'Net Pay(A-B-C)': sum('Net Pay(A-B-C)'),
         'Cash Advance(D)': sum('Cash Advance(D)'),

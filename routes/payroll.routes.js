@@ -2004,10 +2004,13 @@ router.get("/v2/new-joinees-exits", auth, async (req, res) => {
             const leaveEncashmentAmount = Math.round((monthlyGross / daysInMonth) * leaveEncashmentDays);
             const netPayable = earnedSalary + leaveEncashmentAmount;
 
+            const isSettled = exitEmp.status === 'Relieved' || exitEmp.status === 'Completed';
             return {
                 id: exitEmp.id,
                 employee_code: exitEmp.employee_code,
                 employee_name: exitEmp.employee_name,
+                exit_action: exitEmp.exit_type || 'Resigned',
+                exit_reason: exitEmp.comments || '',
                 last_working_day: exitEmp.last_working_day,
                 payable_days: payableDays,
                 earned_salary: earnedSalary,
@@ -2016,8 +2019,9 @@ router.get("/v2/new-joinees-exits", auth, async (req, res) => {
                 gratuity_amount: 0,
                 notice_recovery_amount: 0,
                 net_settlement_payable: netPayable,
-                status: (exitEmp.status === 'Relieved' || exitEmp.status === 'Completed') ? 'Approved' : 'Pending Verification',
-                comments: (exitEmp.status === 'Relieved' || exitEmp.status === 'Completed') ? 'F&F approved by HR & Finance' : 'Under clearance'
+                status: isSettled ? 'Settled' : 'Approved',
+                settlement_month: isSettled ? mShort : '',
+                comments: exitEmp.comments || (isSettled ? 'F&F approved by HR & Finance' : 'Under clearance')
             };
         });
 

@@ -959,7 +959,9 @@ navigateToExecution() {
       const total = grossA + pfEmployer + esiEmployer;
 
       const profTax = Number(emp.professional_tax !== undefined ? emp.professional_tax : getComp(emp, 'Professional Tax', 'PROF_TAX', 'PT'));
-      const totalDeductionsC = Math.max(0, Number(emp.total_deductions || 0) - totalContributionsB);
+      const incomeTax = Number(emp.tds !== undefined ? emp.tds : getComp(emp, 'Income Tax', 'INCOME_TAX', 'TDS'));
+      const baseDeductionsC = Math.max(0, Number(emp.total_deductions || 0) - totalContributionsB);
+      const totalDeductionsC = emp.tds !== undefined ? baseDeductionsC : Math.max(baseDeductionsC, profTax + incomeTax);
       const netPayABC = grossA - totalContributionsB - totalDeductionsC;
 
       const cashAdvanceD = Number(emp.cash_advance || 0);
@@ -1022,6 +1024,7 @@ navigateToExecution() {
         'ESI Employee': esiEmployee,
         'Total Contributions(B)': totalContributionsB,
         'Professional Tax': profTax,
+        'Income Tax': incomeTax,
         'Total Deductions(C)': totalDeductionsC,
         'Net Pay(A-B-C)': netPayABC,
         'Cash Advance(D)': cashAdvanceD,
@@ -1076,6 +1079,7 @@ navigateToExecution() {
         'ESI Employee': sum('ESI Employee'),
         'Total Contributions(B)': sum('Total Contributions(B)'),
         'Professional Tax': sum('Professional Tax'),
+        'Income Tax': sum('Income Tax'),
         'Total Deductions(C)': sum('Total Deductions(C)'),
         'Net Pay(A-B-C)': sum('Net Pay(A-B-C)'),
         'Cash Advance(D)': sum('Cash Advance(D)'),

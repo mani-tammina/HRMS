@@ -70,12 +70,15 @@
       </h2>
 
       <div class="header-actions">
-        <button class="step-btn export-action" (click)="exportToExcel()" [disabled]="isExporting" title="Export Payroll to Excel">
+        <button class="step-btn export-action" (click)="exportToExcel()" [disabled]="isExporting"
+          title="Export Payroll to Excel">
           <ion-icon [name]="isExporting ? 'hourglass-outline' : 'download-outline'"></ion-icon>
           <span>{{ isExporting ? 'Exporting...' : 'Export' }}</span>
         </button>
 
-        <button class="step-btn danger-action" *ngIf="dashboardData?.hasActiveRun || dashboardData?.run || dashboardData?.outcome?.runId" (click)="confirmCancelPayroll()" [disabled]="isCancelling" title="Cancel and Delete Payroll for this month">
+        <button class="step-btn danger-action"
+          *ngIf="dashboardData?.hasActiveRun || dashboardData?.run || dashboardData?.outcome?.runId"
+          (click)="confirmCancelPayroll()" [disabled]="isCancelling" title="Cancel and Delete Payroll for this month">
           <ion-icon name="trash-outline"></ion-icon>
           <span>{{ isCancelling ? 'Cancelling...' : 'Cancel Payroll' }}</span>
         </button>
@@ -353,7 +356,8 @@
 
             <!-- Bottom Actions Bar -->
             <div class="steps-actions-row">
-              <button class="btn-action-outline export-step-btn" (click)="exportToExcel()" [disabled]="isExporting" title="Export current payroll calculations to Excel">
+              <button class="btn-action-outline export-step-btn" (click)="exportToExcel()" [disabled]="isExporting"
+                title="Export current payroll calculations to Excel">
                 <ion-icon [name]="isExporting ? 'hourglass-outline' : 'download-outline'"></ion-icon>
                 <span>{{ isExporting ? 'Exporting...' : 'Export' }}</span>
               </button>
@@ -475,11 +479,15 @@
 
           <!-- View Pay Register Action -->
           <div class="outcome-actions">
-            <button class="cancel-payroll-btn" *ngIf="dashboardData?.hasActiveRun || dashboardData?.run || dashboardData?.outcome?.runId" (click)="confirmCancelPayroll($event)" [disabled]="isCancelling" title="Cancel and Delete Payroll for this month">
+            <button class="cancel-payroll-btn"
+              *ngIf="dashboardData?.hasActiveRun || dashboardData?.run || dashboardData?.outcome?.runId"
+              (click)="confirmCancelPayroll($event)" [disabled]="isCancelling"
+              title="Cancel and Delete Payroll for this month">
               <ion-icon name="trash-outline"></ion-icon>
               <span>{{ isCancelling ? 'Cancelling...' : 'Cancel Payroll' }}</span>
             </button>
-            <button class="payment-preview-btn" (click)="goToPaymentPreview($event)" title="View Payment Batches & Transfer Statements">
+            <button class="payment-preview-btn" (click)="goToPaymentPreview($event)"
+              title="View Payment Batches & Transfer Statements">
               <ion-icon name="card-outline"></ion-icon>
               <span>Payment Preview</span>
             </button>
@@ -516,14 +524,25 @@
                   <span class="value">{{ dashboardData?.outcome?.payslipsOnHold || 0 }}</span>
                 </div>
               </div>
+              <div class="steps-gate-hint" *ngIf="!canGeneratePayslips">
+                <div class="gate-line done">
+                  <strong>Completed ({{ completedStepsCount }}/{{ payrollSteps.length }}):</strong> {{
+                  completedStepLabels }}
+                </div>
+                <div class="gate-line pending">
+                  <strong>Pending (Required):</strong> {{ pendingStepLabels }}
+                </div>
+              </div>
             </div>
             <div class="card-action">
               <button class="outline-purple-btn" (click)="goToPaymentPreview($event)">
                 <ion-icon name="card-outline" style="vertical-align: middle; margin-right: 4px;"></ion-icon>
                 Payment Preview
               </button>
-              <button class="primary-purple-btn" (click)="managePayslips()">
-                Manage payslips and F&amp;F Statements
+              <button class="primary-purple-btn" [disabled]="!canGeneratePayslips || isGeneratingPayslips"
+                [title]="!canGeneratePayslips ? 'Complete all required payroll steps (Step 4 is optional) to enable' : 'Generate and manage payslips for ' + selectedMonth"
+                (click)="managePayslips()">
+                {{ isGeneratingPayslips ? 'Generating Payslips...' : 'Manage payslips and F&F Statements' }}
               </button>
             </div>
           </div>
@@ -944,11 +963,13 @@
       </div>
       <div class="modal-body">
         <p *ngIf="showHelpModal === 'statutory'">To override statutory deductions (PF, ESI, PT, TDS), navigate to
-          <strong>Finance &gt; Tax Admin</strong> or edit the employee's payroll assignment overrides directly.</p>
+          <strong>Finance &gt; Tax Admin</strong> or edit the employee's payroll assignment overrides directly.
+        </p>
         <p *ngIf="showHelpModal === 'payslips'">Once payroll is locked, payslips can be generated and published to
           employees via <strong>Manage Payslips</strong> under the Payroll Outcome section.</p>
         <p *ngIf="showHelpModal === 'bank-format'">Download your bank's NEFT/RTGS bulk upload spreadsheet by clicking
-          <strong>View Pay Register</strong> and selecting your designated bank format.</p>
+          <strong>View Pay Register</strong> and selecting your designated bank format.
+        </p>
         <p *ngIf="showHelpModal === 'off-cycle'">Off-cycle runs can be executed at any point through the <strong>Run
             Stepper</strong> by selecting the off-cycle run type option.</p>
         <p *ngIf="showHelpModal === 'audit'">Detailed wage formulas, gross-to-net calculations, and statutory schedules

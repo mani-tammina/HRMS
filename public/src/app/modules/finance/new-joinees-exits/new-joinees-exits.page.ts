@@ -42,10 +42,23 @@ export interface ExitingEmployeeRow {
   expanded?: boolean;
 }
 
+export interface PendingExitRequestRow {
+  id: number;
+  employee_code: string;
+  employee_name: string;
+  date_of_resignation: string;
+  exit_action_reason: string;
+  last_working_day: string;
+  exit_request_status: string;
+  waiting_on: string;
+}
+
 export interface SettlementEmployeeRow {
   id: number;
   employee_code: string;
   employee_name: string;
+  exit_action?: string;
+  exit_reason?: string;
   last_working_day: string;
   payable_days: number;
   earned_salary: number;
@@ -55,6 +68,7 @@ export interface SettlementEmployeeRow {
   notice_recovery_amount: number;
   net_settlement_payable: number;
   status: string;
+  settlement_month?: string;
   comments: string;
   expanded?: boolean;
 }
@@ -82,10 +96,18 @@ export class NewJoineesExitsPage implements OnInit {
   // Step 2: Exit process records & search
   exitingRecords: ExitingEmployeeRow[] = [];
   exitsSearchTerm: string = '';
+  pendingExitRequests: PendingExitRequestRow[] = [];
+  pendingExitsSearchTerm: string = '';
+  pendingExitsSortAsc: boolean = true;
+  pendingExitsPage: number = 1;
+  pendingExitsPageSize: number = 10;
 
   // Step 3: Full & Final Settlement records & search
   settlementRecords: SettlementEmployeeRow[] = [];
   settlementSearchTerm: string = '';
+  settlementSortAsc: boolean = true;
+  settlementPage: number = 1;
+  settlementPageSize: number = 10;
 
   // Help resources panel state
   helpResourcesOpen: boolean = true;
@@ -142,10 +164,23 @@ export class NewJoineesExitsPage implements OnInit {
         if (res && res.success) {
           this.newJoineesRecords = res.newJoinees || [];
           this.exitingRecords = res.exitingEmployees || [];
+          this.pendingExitRequests = (res.pendingExitRequests && res.pendingExitRequests.length > 0)
+            ? res.pendingExitRequests
+            : this.exitingRecords.map((e: ExitingEmployeeRow) => ({
+                id: e.id,
+                employee_code: e.employee_code,
+                employee_name: e.employee_name,
+                date_of_resignation: e.resignation_date,
+                exit_action_reason: [e.exit_type, e.comments].filter(Boolean).join(' - '),
+                last_working_day: e.last_working_day,
+                exit_request_status: e.status,
+                waiting_on: e.pay_action || 'HR / Finance'
+              }));
           this.settlementRecords = res.settlementEmployees || [];
         } else {
           this.newJoineesRecords = [];
           this.exitingRecords = [];
+          this.pendingExitRequests = [];
           this.settlementRecords = [];
         }
       },
@@ -155,6 +190,7 @@ export class NewJoineesExitsPage implements OnInit {
         this.toaster.showError(`Failed to load new joinees & exits for ${this.monthLabel}`);
         this.newJoineesRecords = [];
         this.exitingRecords = [];
+        this.pendingExitRequests = [];
         this.settlementRecords = [];
       }
     });
@@ -184,15 +220,119 @@ export class NewJoineesExitsPage implements OnInit {
     );
   }
 
-  get filteredSettlements(): SettlementEmployeeRow[] {
-    if (!this.settlementSearchTerm.trim()) {
-      return this.settlementRecords;
+  get filteredPendingExits(): PendingExitRequestRow[] {
+    let list = [...(this.pendingExitRequests || [])];
+    const q = this.pendingExitsSearchTerm.toLowerCase().trim();
+    if (q) {
+      list = list.filter(r =>
+        (r.employee_name || '').toLowerCase().includes(q) ||
+        (r.employee_code || '').toLowerCase().includes(q) ||
+        (r.exit_action_reason || '').toLowerCase().includes(q) ||
+        (r.exit_request_status || '').toLowerCase().includes(q) ||
+        (r.waiting_on || '').toLowerCase().includes(q)
+      );
     }
+    list.sort((a, b) => {
+      const cmp = (a.employee_name || '').localeCompare(b.employee_name || '');
+      return this.pendingExitsSortAsc ? cmp : -cmp;
+    });
+    return list;
+  }
+
+  get pendingExitsTotalPages(): number {
+    return this.filteredPendingExits.length === 0
+      ? 0
+      : Math.ceil(this.filteredPendingExits.length / this.pendingExitsPageSize);
+  }
+
+  get pagedPendingExits(): PendingExitRequestRow[] {
+    if (this.filteredPendingExits.length === 0) return [];
+    const start = (this.pendingExitsPage - 1) * this.pendingExitsPageSize;
+    return this.filteredPendingExits.slice(start, start + this.pendingExitsPageSize);
+  }
+
+  get pendingExitsRangeText(): string {
+    const total = this.filteredPendingExits.length;
+    if (total === 0) return '0 to 0 of 0';
+    const start = (this.pendingExitsPage - 1) * this.pendingExitsPageSize + 1;
+    const end = Math.min(this.pendingExitsPage * this.pendingExitsPageSize, total);
+    return `${start} to ${end} of ${total}`;
+  }
+
+  get pendingExitsPageText(): string {
+    if (this.pendingExitsTotalPages === 0) return 'Page 0 of 0';
+    return `Page ${this.pendingExitsPage} of ${this.pendingExitsTotalPages}`;
+  }
+
+  togglePendingExitsSort() {
+    this.pendingExitsSortAsc = !this.pendingExitsSortAsc;
+  }
+
+  onPendingExitsSearchChange() {
+    this.pendingExitsPage = 1;
+  }
+
+  goToPendingExitsPage(page: number) {
+    if (this.pendingExitsTotalPages === 0) return;
+    this.pendingExitsPage = Math.max(1, Math.min(page, this.pendingExitsTotalPages));
+  }
+
+  get filteredSettlements(): SettlementEmployeeRow[] {
+    let list = [...(this.settlementRecords || [])];
     const q = this.settlementSearchTerm.toLowerCase().trim();
-    return this.settlementRecords.filter(r =>
-      r.employee_name.toLowerCase().includes(q) ||
-      r.employee_code.toLowerCase().includes(q)
-    );
+    if (q) {
+      list = list.filter(r =>
+        (r.employee_name || '').toLowerCase().includes(q) ||
+        (r.employee_code || '').toLowerCase().includes(q) ||
+        (r.exit_action || '').toLowerCase().includes(q) ||
+        (r.exit_reason || '').toLowerCase().includes(q) ||
+        (r.status || '').toLowerCase().includes(q) ||
+        (r.comments || '').toLowerCase().includes(q)
+      );
+    }
+    list.sort((a, b) => {
+      const cmp = (a.employee_name || '').localeCompare(b.employee_name || '');
+      return this.settlementSortAsc ? cmp : -cmp;
+    });
+    return list;
+  }
+
+  get settlementTotalPages(): number {
+    return this.filteredSettlements.length === 0
+      ? 0
+      : Math.ceil(this.filteredSettlements.length / this.settlementPageSize);
+  }
+
+  get pagedSettlements(): SettlementEmployeeRow[] {
+    if (this.filteredSettlements.length === 0) return [];
+    const start = (this.settlementPage - 1) * this.settlementPageSize;
+    return this.filteredSettlements.slice(start, start + this.settlementPageSize);
+  }
+
+  get settlementRangeText(): string {
+    const total = this.filteredSettlements.length;
+    if (total === 0) return '0 to 0 of 0';
+    const start = (this.settlementPage - 1) * this.settlementPageSize + 1;
+    const end = Math.min(this.settlementPage * this.settlementPageSize, total);
+    return `${start} to ${end} of ${total}`;
+  }
+
+  get settlementPageText(): string {
+    if (this.settlementTotalPages === 0) return 'Page 0 of 0';
+    return `Page ${this.settlementPage} of ${this.settlementTotalPages}`;
+  }
+
+  toggleSettlementSort() {
+    this.settlementSortAsc = !this.settlementSortAsc;
+  }
+
+  onSettlementSearchChange() {
+    this.settlementPage = 1;
+  }
+
+  goToSettlementPage(page: number) {
+    if (this.settlementTotalPages === 0) return;
+    this.settlementPage = Math.max(1, Math.min(page, this.settlementTotalPages));
   }
 
   // Row expand / collapse

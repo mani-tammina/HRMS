@@ -211,131 +211,95 @@
            STEP 2: EMPLOYEES IN EXIT PROCESS
            ==================================================== -->
       <section *ngIf="currentStep === 2" class="step-section">
-        <div class="table-toolbar">
-          <div class="toolbar-search">
-            <span class="search-icon">🔍</span>
-            <input type="text" [(ngModel)]="exitsSearchTerm" placeholder="Search exiting employees" class="search-input" />
-          </div>
+        <h3 class="section-heading">Employee in Exit Process</h3>
+
+        <div class="no-data-amber-banner">
+          No data available
         </div>
 
-        <div class="table-card">
+        <!-- Pending Exit Requests Section -->
+        <h3 class="section-heading pending-heading">Pending Exit Requests</h3>
+        <div class="table-card pending-exit-card">
+          <div class="pending-toolbar">
+            <div class="toolbar-search">
+              <span class="search-icon">🔍</span>
+              <input
+                type="text"
+                [(ngModel)]="pendingExitsSearchTerm"
+                (ngModelChange)="onPendingExitsSearchChange()"
+                placeholder="Search"
+                class="search-input" />
+            </div>
+          </div>
+
           <table class="nje-table">
             <thead>
               <tr>
-                <th class="col-expand"></th>
-                <th class="col-employee">EMPLOYEE</th>
-                <th>RESIGNATION DATE</th>
-                <th>RELIEVING / LAST DAY</th>
-                <th>NOTICE DAYS</th>
-                <th>STATUS</th>
-                <th>PAY ACTION</th>
-                <th>COMMENTS</th>
+                <th class="sortable-th" (click)="togglePendingExitsSort()">
+                  EMPLOYEE <span class="sort-arrow">{{ pendingExitsSortAsc ? '˄' : '˅' }}</span>
+                </th>
+                <th>DATE OF RESIGNATION</th>
+                <th>EXIT ACTION &amp; REASON</th>
+                <th>LAST WORKING DAY</th>
+                <th>EXIT REQUEST STATUS</th>
+                <th>WAITING ON</th>
               </tr>
             </thead>
             <tbody>
-              <ng-container *ngFor="let row of filteredExits">
-                <tr class="data-row" [class.row-expanded]="row.expanded">
-                  <td class="col-expand">
-                    <button type="button" class="btn-chevron" (click)="toggleRow(row)" [attr.aria-expanded]="row.expanded">
-                      <span class="chevron-icon" [class.rotated]="row.expanded">›</span>
-                    </button>
-                  </td>
-                  <td class="col-employee">
-                    <div class="emp-meta">
-                      <span class="emp-code">{{ row.employee_code }}</span>
-                      <span class="emp-name">{{ row.employee_name }}</span>
-                    </div>
-                  </td>
-                  <td>{{ row.resignation_date }}</td>
-                  <td>
-                    <span class="font-medium text-purple">{{ row.last_working_day }}</span>
-                  </td>
-                  <td>{{ row.notice_served_days }} / {{ row.notice_period_days }} Days</td>
-                  <td>
-                    <span class="badge-status"
-                          [class.badge-relieved]="row.status === 'Relieved' || row.status === 'Completed'"
-                          [class.badge-notice]="row.status === 'Under Notice' || row.status === 'Initiated'">
-                      {{ row.status }}
-                    </span>
-                  </td>
-                  <td class="col-action">
-                    <div class="select-wrapper">
-                      <select [(ngModel)]="row.pay_action" class="nje-select">
-                        <option value="Hold in F&F">Hold in F&F</option>
-                        <option value="Process as salary">Process as salary</option>
-                        <option value="Process as F&F">Process as F&F</option>
-                        <option value="Stop payment">Stop payment</option>
-                      </select>
-                    </div>
-                  </td>
-                  <td class="col-comments">
-                    <div class="comment-field-wrap">
-                      <input type="text" [(ngModel)]="row.comments" placeholder="" class="comment-input" />
-                      <button type="button" class="btn-comment-bubble" (click)="openCommentModal(row)">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-                        </svg>
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-
-                <!-- Expanded Row for Relieved / Exit Employee Details -->
-                <tr *ngIf="row.expanded" class="expand-detail-row">
-                  <td colspan="8">
-                    <div class="expanded-card">
-                      <div class="exp-header">
-                        <h4>Relieving &amp; Exit Clearance for {{ row.employee_name }} ({{ row.employee_code }})</h4>
-                        <span class="exp-badge"
-                              [class.badge-relieved]="row.status === 'Relieved' || row.status === 'Completed'">
-                          {{ row.status }}
-                        </span>
-                      </div>
-                      <div class="exp-grid">
-                        <div class="exp-item">
-                          <span class="exp-label">Department</span>
-                          <span class="exp-value">{{ row.department || 'General' }}</span>
-                        </div>
-                        <div class="exp-item">
-                          <span class="exp-label">Designation</span>
-                          <span class="exp-value">{{ row.designation || 'Staff' }}</span>
-                        </div>
-                        <div class="exp-item">
-                          <span class="exp-label">Employment Status</span>
-                          <span class="exp-value font-medium">{{ row.employment_status || row.status }}</span>
-                        </div>
-                        <div class="exp-item">
-                          <span class="exp-label">Exit Type</span>
-                          <span class="exp-value">{{ row.exit_type || 'Resignation' }}</span>
-                        </div>
-                        <div class="exp-item">
-                          <span class="exp-label">Notice Period</span>
-                          <span class="exp-value">{{ row.notice_period_days }} Days (Served: {{ row.notice_served_days }} Days, Shortfall: {{ row.shortfall_days }} Days)</span>
-                        </div>
-                        <div class="exp-item">
-                          <span class="exp-label">Relieving Date</span>
-                          <span class="exp-value text-purple font-semibold">{{ row.last_working_day }}</span>
-                        </div>
-                      </div>
-                    </div>
-                  </td>
-                </tr>
-              </ng-container>
-
-              <tr *ngIf="filteredExits.length === 0">
-                <td colspan="8" class="no-records-cell">
-                  <p>No employees relieved or in exit process for {{ monthLabel }}</p>
+              <tr *ngFor="let req of pagedPendingExits" class="data-row">
+                <td>
+                  <div class="emp-meta">
+                    <span class="emp-code">{{ req.employee_code }}</span>
+                    <span class="emp-name">{{ req.employee_name }}</span>
+                  </div>
                 </td>
+                <td>{{ req.date_of_resignation || '-' }}</td>
+                <td>{{ req.exit_action_reason || '-' }}</td>
+                <td>{{ req.last_working_day || '-' }}</td>
+                <td>
+                  <span class="badge-status badge-notice">{{ req.exit_request_status || 'Pending' }}</span>
+                </td>
+                <td>{{ req.waiting_on || '-' }}</td>
+              </tr>
+
+              <tr *ngIf="pagedPendingExits.length === 0">
+                <td colspan="6" class="no-records-cell">No records found</td>
               </tr>
             </tbody>
           </table>
 
           <div class="table-footer">
-            <span class="footer-count">1 to {{ filteredExits.length }} of {{ filteredExits.length }}</span>
+            <span class="footer-count">{{ pendingExitsRangeText }}</span>
             <div class="footer-nav">
-              <button class="btn-page" disabled>‹</button>
-              <span class="page-indicator">Page 1 of 1</span>
-              <button class="btn-page" disabled>›</button>
+              <button
+                type="button"
+                class="btn-page"
+                [disabled]="pendingExitsPage <= 1 || pendingExitsTotalPages === 0"
+                (click)="goToPendingExitsPage(1)">
+                «
+              </button>
+              <button
+                type="button"
+                class="btn-page"
+                [disabled]="pendingExitsPage <= 1 || pendingExitsTotalPages === 0"
+                (click)="goToPendingExitsPage(pendingExitsPage - 1)">
+                ‹
+              </button>
+              <span class="page-indicator">{{ pendingExitsPageText }}</span>
+              <button
+                type="button"
+                class="btn-page"
+                [disabled]="pendingExitsPage >= pendingExitsTotalPages || pendingExitsTotalPages === 0"
+                (click)="goToPendingExitsPage(pendingExitsPage + 1)">
+                ›
+              </button>
+              <button
+                type="button"
+                class="btn-page"
+                [disabled]="pendingExitsPage >= pendingExitsTotalPages || pendingExitsTotalPages === 0"
+                (click)="goToPendingExitsPage(pendingExitsTotalPages)">
+                »
+              </button>
             </div>
           </div>
         </div>
@@ -345,71 +309,104 @@
            STEP 3: FULL & FINAL SETTLEMENT
            ==================================================== -->
       <section *ngIf="currentStep === 3" class="step-section">
-        <div class="table-toolbar">
-          <div class="toolbar-search">
-            <span class="search-icon">🔍</span>
-            <input type="text" [(ngModel)]="settlementSearchTerm" placeholder="Search settlement records" class="search-input" />
-          </div>
-        </div>
+        <h3 class="section-heading">Full &amp; Final Settlement</h3>
 
-        <div class="table-card">
+        <div class="table-card pending-exit-card">
+          <div class="pending-toolbar">
+            <div class="toolbar-search">
+              <span class="search-icon">🔍</span>
+              <input
+                type="text"
+                [(ngModel)]="settlementSearchTerm"
+                (ngModelChange)="onSettlementSearchChange()"
+                placeholder="Search"
+                class="search-input" />
+            </div>
+          </div>
+
           <table class="nje-table">
             <thead>
               <tr>
-                <th class="col-employee">EMPLOYEE</th>
+                <th class="sortable-th" (click)="toggleSettlementSort()">
+                  EMPLOYEE <span class="sort-arrow">{{ settlementSortAsc ? '˄' : '˅' }}</span>
+                </th>
+                <th>EXIT ACTION &amp; REASON</th>
                 <th>LAST WORKING DAY</th>
-                <th>PAYABLE DAYS</th>
-                <th>EARNED SALARY</th>
-                <th>LEAVE ENCASHMENT</th>
-                <th>NET F&amp;F PAYABLE</th>
                 <th>STATUS</th>
+                <th>SETTLED AMOUNT</th>
                 <th>COMMENTS</th>
               </tr>
             </thead>
             <tbody>
-              <tr *ngFor="let row of filteredSettlements" class="data-row">
-                <td class="col-employee">
+              <tr *ngFor="let row of pagedSettlements" class="data-row">
+                <td>
                   <div class="emp-meta">
-                    <span class="emp-code">{{ row.employee_code }}</span>
                     <span class="emp-name">{{ row.employee_name }}</span>
+                    <span class="emp-code">{{ row.employee_code }}</span>
                   </div>
                 </td>
-                <td>{{ row.last_working_day }}</td>
-                <td>{{ row.payable_days }} Days</td>
-                <td>INR {{ (row.earned_salary || 0).toLocaleString('en-IN') }}</td>
-                <td>INR {{ (row.leave_encashment_amount || 0).toLocaleString('en-IN') }}</td>
                 <td>
-                  <strong class="text-success">INR {{ (row.net_settlement_payable || 0).toLocaleString('en-IN') }}</strong>
-                </td>
-                <td>
-                  <span class="badge-status badge-approved">{{ row.status }}</span>
-                </td>
-                <td class="col-comments">
-                  <div class="comment-field-wrap">
-                    <input type="text" [(ngModel)]="row.comments" placeholder="" class="comment-input" />
-                    <button type="button" class="btn-comment-bubble" (click)="openCommentModal(row)">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-                      </svg>
-                    </button>
+                  <div class="cell-stack">
+                    <span class="cell-title">{{ row.exit_action || 'Resigned' }}</span>
+                    <span class="cell-subtext" *ngIf="row.exit_reason">{{ row.exit_reason }}</span>
                   </div>
                 </td>
+                <td>{{ row.last_working_day || '-' }}</td>
+                <td>
+                  <div class="cell-stack">
+                    <span class="cell-title">{{ row.status }}</span>
+                    <span class="cell-subtext" *ngIf="row.status === 'Settled' && row.settlement_month">
+                      Settlement On {{ row.settlement_month }}
+                    </span>
+                  </div>
+                </td>
+                <td>
+                  <ng-container *ngIf="row.status === 'Settled'; else notSettledTpl">
+                    INR {{ (row.net_settlement_payable || 0).toLocaleString('en-IN') }}
+                  </ng-container>
+                  <ng-template #notSettledTpl>Not Settled</ng-template>
+                </td>
+                <td>{{ row.comments || '-' }}</td>
               </tr>
 
-              <tr *ngIf="filteredSettlements.length === 0">
-                <td colspan="8" class="no-records-cell">
-                  <p>No full &amp; final settlements pending for {{ monthLabel }}</p>
-                </td>
+              <tr *ngIf="pagedSettlements.length === 0">
+                <td colspan="6" class="no-records-cell">No records found</td>
               </tr>
             </tbody>
           </table>
 
           <div class="table-footer">
-            <span class="footer-count">1 to {{ filteredSettlements.length }} of {{ filteredSettlements.length }}</span>
+            <span class="footer-count">{{ settlementRangeText }}</span>
             <div class="footer-nav">
-              <button class="btn-page" disabled>‹</button>
-              <span class="page-indicator">Page 1 of 1</span>
-              <button class="btn-page" disabled>›</button>
+              <button
+                type="button"
+                class="btn-page"
+                [disabled]="settlementPage <= 1 || settlementTotalPages === 0"
+                (click)="goToSettlementPage(1)">
+                «
+              </button>
+              <button
+                type="button"
+                class="btn-page"
+                [disabled]="settlementPage <= 1 || settlementTotalPages === 0"
+                (click)="goToSettlementPage(settlementPage - 1)">
+                ‹
+              </button>
+              <span class="page-indicator">{{ settlementPageText }}</span>
+              <button
+                type="button"
+                class="btn-page"
+                [disabled]="settlementPage >= settlementTotalPages || settlementTotalPages === 0"
+                (click)="goToSettlementPage(settlementPage + 1)">
+                ›
+              </button>
+              <button
+                type="button"
+                class="btn-page"
+                [disabled]="settlementPage >= settlementTotalPages || settlementTotalPages === 0"
+                (click)="goToSettlementPage(settlementTotalPages)">
+                »
+              </button>
             </div>
           </div>
         </div>
