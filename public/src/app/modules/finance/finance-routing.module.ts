@@ -83,6 +83,14 @@ const routes: Routes = [
     loadChildren: () => import('./salaries-on-hold-arrears/salaries-on-hold-arrears.module').then(m => m.SalariesOnHoldArrearsPageModule)
   },
   {
+    path: 'run-payroll/override-pt-esi-tds-lwf',
+    loadChildren: () => import('./override-pt-esi-tds-lwf/override-pt-esi-tds-lwf.module').then(m => m.OverridePtEsiTdsLwfPageModule)
+  },
+  {
+    path: 'override-pt-esi-tds-lwf',
+    loadChildren: () => import('./override-pt-esi-tds-lwf/override-pt-esi-tds-lwf.module').then(m => m.OverridePtEsiTdsLwfPageModule)
+  },
+  {
     path: 'dashboard',
     loadChildren: () => import('./payroll-dashboard/payroll-dashboard.module').then(m => m.PayrollDashboardPageModule)
   },

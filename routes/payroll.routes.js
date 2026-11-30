@@ -3683,4 +3683,406 @@ router.post("/v2/salaries-on-hold-arrears/mark-complete", auth, async (req, res)
     res.json({ success: true, message: 'Step 5 (Salaries on Hold & Arrears) marked as completed' });
 });
 
+// =========================================================================
+// STATUTORY OVERRIDES (PT, ESI, TDS, LWF) — FINANCIAL YEAR SCOPED
+// =========================================================================
+
+function getFinancialYearFromMonth(monthStr) {
+    const [yStr, mStr] = (monthStr || '2026-11').split('-');
+    const year = parseInt(yStr, 10) || new Date().getFullYear();
+    const monthNum = parseInt(mStr, 10) || (new Date().getMonth() + 1);
+    const startYear = monthNum >= 4 ? year : year - 1;
+    const endYearShort = String((startYear + 1) % 100).padStart(2, '0');
+    return `${startYear}-${endYearShort}`;
+}
+
+async function ensureStatutoryOverridesTable(c) {
+    await c.query(`
+        CREATE TABLE IF NOT EXISTS payroll_statutory_overrides (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            employee_id INT NOT NULL,
+            employee_code VARCHAR(64) NOT NULL,
+            employee_name VARCHAR(255) NOT NULL,
+            override_type ENUM('pt', 'esi', 'tds', 'lwf') NOT NULL,
+            financial_year VARCHAR(16) NOT NULL,
+            override_month VARCHAR(32) NOT NULL,
+            gross_salary DECIMAL(12,2) NOT NULL DEFAULT 0,
+            regular_amount DECIMAL(12,2) NOT NULL DEFAULT 0,
+            override_amount DECIMAL(12,2) NOT NULL DEFAULT 0,
+            employee_regular_amount DECIMAL(12,2) NOT NULL DEFAULT 0,
+            employee_override_amount DECIMAL(12,2) NOT NULL DEFAULT 0,
+            employer_regular_amount DECIMAL(12,2) NOT NULL DEFAULT 0,
+            employer_override_amount DECIMAL(12,2) NOT NULL DEFAULT 0,
+            comment TEXT NULL,
+            is_active TINYINT(1) NOT NULL DEFAULT 1,
+            created_by INT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            UNIQUE KEY uq_emp_type_fy (employee_id, override_type, financial_year),
+            KEY idx_fy_type (financial_year, override_type, is_active)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+}
+
+// GET /api/payroll/v2/statutory-overrides/tds-eligible?month=YYYY-MM
+router.get("/v2/statutory-overrides/tds-eligible", auth, async (req, res) => {
+    let c = null;
+    try {
+        const { month } = req.query;
+        const financialYear = getFinancialYearFromMonth(month);
+        c = await db();
+
+        const [employees] = await c.query(`
+            SELECT e.id, e.EmployeeNumber, e.FirstName, e.LastName, e.FullName,
+                   d.name AS DepartmentName, des.name AS DesignationName,
+                   esc.annual_ctc, e.lpa
+            FROM employees e
+            LEFT JOIN departments d ON e.DepartmentId = d.id
+            LEFT JOIN designations des ON e.DesignationId = des.id
+            LEFT JOIN employee_salary_contracts esc ON e.id = esc.employee_id AND esc.status = 'Active'
+            WHERE (e.EmploymentStatus != 'Relieved' OR e.EmploymentStatus IS NULL)
+            ORDER BY e.FullName ASC
+        `);
+
+        let profilesByEmpId = {};
+        try {
+            const [profiles] = await c.query(
+                `SELECT employee_id, tax_regime, is_tds_exempt, declared_investments
+                 FROM employee_tax_profiles
+                 WHERE financial_year = ?`,
+                [financialYear]
+            );
+            (profiles || []).forEach(p => {
+                profilesByEmpId[p.employee_id] = p;
+            });
+        } catch (_) { /* table may not exist */ }
+
+        let slabsByRegime = { OLD: [], NEW: [] };
+        try {
+            const [slabRows] = await c.query(
+                `SELECT regime_type, min_income, max_income, rate
+                 FROM payroll_tax_slabs
+                 WHERE financial_year = ? AND is_active = 1
+                 ORDER BY min_income ASC`,
+                [financialYear]
+            );
+            (slabRows || []).forEach(s => {
+                const reg = String(s.regime_type || 'NEW').toUpperCase();
+                if (!slabsByRegime[reg]) slabsByRegime[reg] = [];
+                slabsByRegime[reg].push(s);
+            });
+        } catch (_) { /* fallback slabs below */ }
+
+        let stdDedByRegime = { OLD: 50000, NEW: 75000 };
+        try {
+            const [stdRows] = await c.query(
+                `SELECT regime_type, amount
+                 FROM payroll_standard_deductions
+                 WHERE financial_year = ? AND is_active = 1`,
+                [financialYear]
+            );
+            (stdRows || []).forEach(r => {
+                stdDedByRegime[String(r.regime_type || 'NEW').toUpperCase()] = Number(r.amount || 0);
+            });
+        } catch (_) { /* fallback std deductions above */ }
+
+        const fallbackNewSlabs = [
+            { min_income: 0, max_income: 400000, rate: 0 },
+            { min_income: 400000, max_income: 800000, rate: 5 },
+            { min_income: 800000, max_income: 1200000, rate: 10 },
+            { min_income: 1200000, max_income: 1600000, rate: 15 },
+            { min_income: 1600000, max_income: 2000000, rate: 20 },
+            { min_income: 2000000, max_income: 2400000, rate: 25 },
+            { min_income: 2400000, max_income: 999999999, rate: 30 }
+        ];
+        const fallbackOldSlabs = [
+            { min_income: 0, max_income: 250000, rate: 0 },
+            { min_income: 250000, max_income: 500000, rate: 5 },
+            { min_income: 500000, max_income: 1000000, rate: 20 },
+            { min_income: 1000000, max_income: 999999999, rate: 30 }
+        ];
+
+        const eligibleEmployees = [];
+        for (const emp of employees || []) {
+            const annualCtc = Number(emp.annual_ctc) || Number(emp.lpa) || 0;
+            if (annualCtc <= 0) continue;
+
+            const profile = profilesByEmpId[emp.id] || null;
+            if (profile && profile.is_tds_exempt) continue;
+
+            const regime = String(profile?.tax_regime || 'NEW').toUpperCase();
+            let totalDeclared = 0;
+            if (profile?.declared_investments) {
+                try {
+                    const inv = typeof profile.declared_investments === 'string'
+                        ? JSON.parse(profile.declared_investments)
+                        : profile.declared_investments;
+                    if (inv && typeof inv === 'object') {
+                        Object.values(inv).forEach(v => {
+                            const n = Number(v);
+                            if (!Number.isNaN(n)) totalDeclared += n;
+                        });
+                    }
+                } catch (_) { /* ignore malformed json */ }
+            }
+
+            const stdDed = stdDedByRegime[regime] ?? (regime === 'NEW' ? 75000 : 50000);
+            const taxableIncome = Math.max(0, annualCtc - stdDed - (regime === 'OLD' ? totalDeclared : 0));
+
+            const slabs = (slabsByRegime[regime] && slabsByRegime[regime].length > 0)
+                ? slabsByRegime[regime]
+                : (regime === 'NEW' ? fallbackNewSlabs : fallbackOldSlabs);
+
+            let baseTax = 0;
+            for (const s of slabs) {
+                const min = Number(s.min_income || 0);
+                const max = s.max_income == null ? Infinity : Number(s.max_income);
+                if (taxableIncome > min) {
+                    baseTax += ((Math.min(taxableIncome, max) - min) * Number(s.rate || 0)) / 100;
+                }
+            }
+
+            const rebateLimit = regime === 'NEW' ? 1200000 : 500000;
+            const grossIncomeTax = taxableIncome <= rebateLimit ? 0 : baseTax;
+            const cess = Math.round(grossIncomeTax * 0.04);
+            const netTaxPayable = Math.round(grossIncomeTax + cess);
+            const monthlyTds = Math.round(netTaxPayable / 12);
+
+            if (monthlyTds > 0) {
+                eligibleEmployees.push({
+                    id: emp.id,
+                    employee_code: emp.EmployeeNumber,
+                    employee_name: emp.FullName || `${emp.FirstName || ''} ${emp.LastName || ''}`.trim(),
+                    department: emp.DepartmentName || 'General',
+                    designation: emp.DesignationName || 'Staff',
+                    monthly_salary: Math.round(annualCtc / 12),
+                    annual_ctc: annualCtc,
+                    tax_regime: regime,
+                    annual_tax_payable: netTaxPayable,
+                    regular_tds: monthlyTds
+                });
+            }
+        }
+
+        res.json({
+            success: true,
+            financialYear,
+            employees: eligibleEmployees
+        });
+    } catch (err) {
+        console.error("Error fetching TDS-eligible employees:", err);
+        res.status(500).json({ success: false, error: err.message });
+    } finally {
+        if (c) await c.end();
+    }
+});
+
+// GET /api/payroll/v2/statutory-overrides?month=YYYY-MM
+router.get("/v2/statutory-overrides", auth, async (req, res) => {
+    let c = null;
+    try {
+        const { month } = req.query;
+        const financialYear = getFinancialYearFromMonth(month);
+        c = await db();
+        await ensureStatutoryOverridesTable(c);
+
+        const [rows] = await c.query(
+            `SELECT * FROM payroll_statutory_overrides
+             WHERE financial_year = ? AND is_active = 1
+             ORDER BY updated_at DESC, id DESC`,
+            [financialYear]
+        );
+
+        res.json({
+            success: true,
+            financialYear,
+            records: rows || []
+        });
+    } catch (err) {
+        console.error("Error fetching statutory overrides:", err);
+        res.status(500).json({ success: false, error: err.message });
+    } finally {
+        if (c) await c.end();
+    }
+});
+
+// POST /api/payroll/v2/statutory-overrides (Upsert by employee_id + override_type + financial_year)
+router.post("/v2/statutory-overrides", auth, async (req, res) => {
+    let c = null;
+    try {
+        const {
+            employee_id,
+            employee_code,
+            employee_name,
+            override_type,
+            month,
+            override_month,
+            gross_salary,
+            regular_amount,
+            override_amount,
+            employee_regular_amount,
+            employee_override_amount,
+            employer_regular_amount,
+            employer_override_amount,
+            comment
+        } = req.body;
+
+        const type = String(override_type || '').toLowerCase();
+        if (!['pt', 'esi', 'tds', 'lwf'].includes(type)) {
+            return res.status(400).json({ success: false, error: 'Invalid override_type' });
+        }
+
+        const financialYear = getFinancialYearFromMonth(month);
+        c = await db();
+        await ensureStatutoryOverridesTable(c);
+
+        let empId = Number(employee_id) || 0;
+        if (!empId && employee_code) {
+            const [empRows] = await c.query(
+                `SELECT id FROM employees WHERE EmployeeNumber = ? LIMIT 1`,
+                [employee_code]
+            );
+            if (empRows.length) empId = empRows[0].id;
+        }
+        if (!empId) {
+            return res.status(400).json({ success: false, error: 'Valid employee_id or employee_code is required' });
+        }
+
+        await c.query(
+            `INSERT INTO payroll_statutory_overrides (
+                employee_id, employee_code, employee_name, override_type, financial_year, override_month,
+                gross_salary, regular_amount, override_amount,
+                employee_regular_amount, employee_override_amount,
+                employer_regular_amount, employer_override_amount,
+                comment, is_active, created_by
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+            ON DUPLICATE KEY UPDATE
+                employee_code = VALUES(employee_code),
+                employee_name = VALUES(employee_name),
+                override_month = VALUES(override_month),
+                gross_salary = VALUES(gross_salary),
+                regular_amount = VALUES(regular_amount),
+                override_amount = VALUES(override_amount),
+                employee_regular_amount = VALUES(employee_regular_amount),
+                employee_override_amount = VALUES(employee_override_amount),
+                employer_regular_amount = VALUES(employer_regular_amount),
+                employer_override_amount = VALUES(employer_override_amount),
+                comment = VALUES(comment),
+                is_active = 1`,
+            [
+                empId,
+                employee_code || '',
+                employee_name || '',
+                type,
+                financialYear,
+                override_month || month || '',
+                Number(gross_salary || 0),
+                Number(regular_amount || 0),
+                Number(override_amount || 0),
+                Number(employee_regular_amount || 0),
+                Number(employee_override_amount || 0),
+                Number(employer_regular_amount || 0),
+                Number(employer_override_amount || 0),
+                comment || '',
+                req.user?.id || null
+            ]
+        );
+
+        const [savedRows] = await c.query(
+            `SELECT * FROM payroll_statutory_overrides
+             WHERE employee_id = ? AND override_type = ? AND financial_year = ? LIMIT 1`,
+            [empId, type, financialYear]
+        );
+
+        res.json({
+            success: true,
+            financialYear,
+            record: savedRows[0] || null
+        });
+    } catch (err) {
+        console.error("Error saving statutory override:", err);
+        res.status(500).json({ success: false, error: err.message });
+    } finally {
+        if (c) await c.end();
+    }
+});
+
+// PUT /api/payroll/v2/statutory-overrides/:id
+router.put("/v2/statutory-overrides/:id", auth, async (req, res) => {
+    let c = null;
+    try {
+        const { id } = req.params;
+        const {
+            override_month,
+            gross_salary,
+            regular_amount,
+            override_amount,
+            employee_regular_amount,
+            employee_override_amount,
+            employer_regular_amount,
+            employer_override_amount,
+            comment
+        } = req.body;
+
+        c = await db();
+        await ensureStatutoryOverridesTable(c);
+
+        await c.query(
+            `UPDATE payroll_statutory_overrides
+             SET override_month = COALESCE(?, override_month),
+                 gross_salary = ?,
+                 regular_amount = ?,
+                 override_amount = ?,
+                 employee_regular_amount = ?,
+                 employee_override_amount = ?,
+                 employer_regular_amount = ?,
+                 employer_override_amount = ?,
+                 comment = ?
+             WHERE id = ?`,
+            [
+                override_month || null,
+                Number(gross_salary || 0),
+                Number(regular_amount || 0),
+                Number(override_amount || 0),
+                Number(employee_regular_amount || 0),
+                Number(employee_override_amount || 0),
+                Number(employer_regular_amount || 0),
+                Number(employer_override_amount || 0),
+                comment || '',
+                id
+            ]
+        );
+
+        const [rows] = await c.query(`SELECT * FROM payroll_statutory_overrides WHERE id = ? LIMIT 1`, [id]);
+        res.json({ success: true, record: rows[0] || null });
+    } catch (err) {
+        console.error("Error updating statutory override:", err);
+        res.status(500).json({ success: false, error: err.message });
+    } finally {
+        if (c) await c.end();
+    }
+});
+
+// DELETE /api/payroll/v2/statutory-overrides/:id
+router.delete("/v2/statutory-overrides/:id", auth, async (req, res) => {
+    let c = null;
+    try {
+        const { id } = req.params;
+        c = await db();
+        await ensureStatutoryOverridesTable(c);
+        await c.query(`DELETE FROM payroll_statutory_overrides WHERE id = ?`, [id]);
+        res.json({ success: true, message: 'Statutory override deleted' });
+    } catch (err) {
+        console.error("Error deleting statutory override:", err);
+        res.status(500).json({ success: false, error: err.message });
+    } finally {
+        if (c) await c.end();
+    }
+});
+
+// POST /api/payroll/v2/statutory-overrides/mark-complete
+router.post("/v2/statutory-overrides/mark-complete", auth, async (req, res) => {
+    res.json({ success: true, message: 'Step 6 (Override PT, ESI, TDS, LWF) marked as completed' });
+});
+
 module.exports = router;

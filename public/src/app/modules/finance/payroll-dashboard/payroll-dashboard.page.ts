@@ -298,6 +298,23 @@ export class PayrollDashboardPage implements OnInit {
       });
       return;
     }
+    if (step.id === 6) {
+      this.router.navigate(['/finance/run-payroll/override-pt-esi-tds-lwf'], {
+        queryParams: { month: this.selectedMonth, step: 1 }
+      }).then(success => {
+        if (!success) {
+          this.router.navigate(['/finance/override-pt-esi-tds-lwf'], {
+            queryParams: { month: this.selectedMonth, step: 1 }
+          });
+        }
+      }).catch(err => {
+        console.error('Navigation to override-pt-esi-tds-lwf failed:', err);
+        this.router.navigate(['/finance/override-pt-esi-tds-lwf'], {
+          queryParams: { month: this.selectedMonth, step: 1 }
+        });
+      });
+      return;
+    }
     this.activeStepModal = step;
   }
 

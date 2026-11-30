@@ -388,6 +388,27 @@ async function calculateDryRunFinancials(c, year, month) {
     console.warn("Could not load payroll_salary_holds in calculateDryRunFinancials:", holdErr.message);
   }
 
+  // Load Financial Year statutory overrides (PT, ESI, TDS, LWF)
+  const fyStartYear = month >= 4 ? year : year - 1;
+  const financialYearStr = `${fyStartYear}-${String((fyStartYear + 1) % 100).padStart(2, '0')}`;
+  let statutoryOverridesByEmpId = {};
+  try {
+    const [overrideRows] = await c.query(`
+      SELECT * FROM payroll_statutory_overrides
+      WHERE financial_year = ? AND is_active = 1
+    `, [financialYearStr]);
+    if (overrideRows && overrideRows.length > 0) {
+      overrideRows.forEach(ov => {
+        if (!statutoryOverridesByEmpId[ov.employee_id]) {
+          statutoryOverridesByEmpId[ov.employee_id] = {};
+        }
+        statutoryOverridesByEmpId[ov.employee_id][String(ov.override_type).toLowerCase()] = ov;
+      });
+    }
+  } catch (ovErr) {
+    // Table may not exist yet before first override is saved
+  }
+
   const templateIds = [...new Set(allEmployees.map(e => e.template_id).filter(Boolean))];
   let compMap = {};
   if (templateIds.length > 0) {
@@ -484,9 +505,28 @@ async function calculateDryRunFinancials(c, year, month) {
       }
 
       const isPT = r.component_code === 'PROF_TAX' || r.component_code === 'PT' || /prof.*tax/i.test(r.component_name || '');
+      const compCodeUpper = String(r.component_code || '').toUpperCase();
+      const compNameUpper = String(r.component_name || '').toUpperCase();
+      const isErComp = /employer|employeer/i.test(r.component_name || '') || /_ER$/i.test(compCodeUpper);
+      const isEsiComp = compCodeUpper.includes('ESI') || compNameUpper.includes('ESI');
+      const isTdsComp = compCodeUpper === 'TDS' || /tds|income.?tax/i.test(compNameUpper);
+      const isLwfComp = compCodeUpper.includes('LWF') || compNameUpper.includes('LWF');
+      const empOverrides = statutoryOverridesByEmpId[emp.id] || {};
 
       let amt = 0;
-      if (calculation_type === 'PERCENTAGE') {
+      if (isPT && empOverrides.pt) {
+        amt = Number(empOverrides.pt.override_amount || 0);
+      } else if (isEsiComp && empOverrides.esi) {
+        amt = isErComp
+          ? Number(empOverrides.esi.employer_override_amount || 0)
+          : Number(empOverrides.esi.employee_override_amount || 0);
+      } else if (isTdsComp && empOverrides.tds) {
+        amt = Number(empOverrides.tds.override_amount || 0);
+      } else if (isLwfComp && empOverrides.lwf) {
+        amt = isErComp
+          ? Number(empOverrides.lwf.employer_override_amount || 0)
+          : Number(empOverrides.lwf.employee_override_amount || 0);
+      } else if (calculation_type === 'PERCENTAGE') {
         if (percentage_of_code && computed[percentage_of_code] !== undefined) {
           // If percentage of another component (e.g. PF = 12% of BASIC):
           // computed[percentage_of_code] is ALREADY pro-rated by LOP.
@@ -524,6 +564,47 @@ async function calculateDryRunFinancials(c, year, month) {
       calculatedComponents[specialIdx].calculated_amount = specialAmt;
       computed['SPECIAL'] = specialAmt;
       totalEarnings += specialAmt;
+    }
+
+    // TDS Override: add overridden TDS amount (Regular TDS - TDS Override Amount) to Special Allowance,
+    // and if TDS Override Amount > 0, ensure a TDS deduction component exists for Payslips & Total Deductions.
+    const tdsOverride = statutoryOverridesByEmpId[emp.id]?.tds;
+    if (tdsOverride) {
+      const regularTds = Number(tdsOverride.regular_amount || 0);
+      const overrideTds = Number(tdsOverride.override_amount || 0);
+      const tdsAddition = Math.max(0, regularTds - overrideTds);
+      if (tdsAddition > 0) {
+        if (specialIdx !== -1) {
+          calculatedComponents[specialIdx].calculated_amount += tdsAddition;
+          computed['SPECIAL'] = calculatedComponents[specialIdx].calculated_amount;
+        } else {
+          calculatedComponents.push({
+            component_code: 'SPECIAL',
+            component_name: 'Special Allowance',
+            component_type: 'EARNING',
+            calculated_amount: tdsAddition
+          });
+          computed['SPECIAL'] = tdsAddition;
+        }
+        totalEarnings += tdsAddition;
+      }
+
+      if (overrideTds > 0) {
+        const hasTdsComp = calculatedComponents.some(c => {
+          const cCode = String(c.component_code || '').toUpperCase();
+          const cName = String(c.component_name || '').toUpperCase();
+          return cCode === 'TDS' || /TDS|INCOME.?TAX/i.test(cName);
+        });
+        if (!hasTdsComp) {
+          calculatedComponents.push({
+            component_code: 'TDS',
+            component_name: 'Income Tax (TDS)',
+            component_type: 'DEDUCTION',
+            calculated_amount: overrideTds
+          });
+          totalDeductions += overrideTds;
+        }
+      }
     }
 
     // Incorporate payroll adjustments (Bonuses, Arrears, Overtime, Deductions, Reimbursements)
@@ -610,6 +691,7 @@ async function calculateDryRunFinancials(c, year, month) {
     let employerPf = 0;
     let employerEsi = 0;
     let employeePt = 0;
+    let employeeTds = 0;
     let empTaxesAndOther = 0;
 
     calculatedComponents.forEach(c => {
@@ -634,6 +716,8 @@ async function calculateDryRunFinancials(c, year, month) {
           empTaxesAndOther += c.calculated_amount;
           if (code.includes('PROF') || code === 'PT' || name.includes('PROFESSIONAL')) {
             employeePt += c.calculated_amount;
+          } else if (code === 'TDS' || /TDS|INCOME.?TAX/i.test(name)) {
+            employeeTds += c.calculated_amount;
           }
         }
       }
@@ -642,7 +726,7 @@ async function calculateDryRunFinancials(c, year, month) {
     if (employerPf === 0 && employeePf > 0) {
       employerPf = employeePf;
     }
-    if (employerEsi === 0 && employeeEsi > 0) {
+    if (employerEsi === 0 && employeeEsi > 0 && !statutoryOverridesByEmpId[emp.id]?.esi) {
       employerEsi = Math.round(employeeEsi * (3.25 / 0.75));
     }
 
@@ -660,9 +744,9 @@ async function calculateDryRunFinancials(c, year, month) {
     const finalDeductions = totalDeductions - erBundle;
     const net = finalGross - finalDeductions + reimbursementAmt;
     // User requested breakdown:
-    // Total Deductions = PF Employer + Professional Tax (PT) + ESI Employer
+    // Total Deductions = PF Employer + Professional Tax (PT) + ESI Employer + TDS
     // Total Contributions = PF Employee + ESI Employee
-    const empDeductions = employerPf + employeePt + employerEsi;
+    const empDeductions = employerPf + employeePt + employerEsi + employeeTds;
     const empContributions = employeePf + employeeEsi;
 
     if (employeePf > 0 || employerPf > 0) {
@@ -774,6 +858,7 @@ async function calculateDryRunFinancials(c, year, month) {
       pf_employee: employeePf,
       esi_employee: employeeEsi,
       professional_tax: employeePt,
+      tds: employeeTds,
       total_contributions: employeePf + employeeEsi,
       components: finalComponents.map(c => ({
         code: c.component_code,

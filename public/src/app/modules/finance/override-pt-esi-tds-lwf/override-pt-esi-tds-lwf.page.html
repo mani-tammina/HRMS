@@ -1,0 +1,452 @@
+<div class="ovr-workflow-container">
+
+  <!-- ============================================
+       TOP BAR: TITLE & CLOSE
+       ============================================ -->
+  <header class="ovr-top-bar">
+    <h1 class="header-title">Override (PT, ESI, TDS, LWF): {{ monthLabel }}</h1>
+    <button
+      class="btn-close-header"
+      type="button"
+      (click)="closeWorkflow()"
+      title="Close and return to Payroll Dashboard"
+      aria-label="Close">
+      <ion-icon name="close-outline"></ion-icon>
+    </button>
+  </header>
+
+  <!-- ============================================
+       STEPPER & ACTION BAR
+       ============================================ -->
+  <div class="ovr-stepper-bar">
+    <div class="stepper-spacer"></div>
+
+    <nav class="header-stepper" aria-label="Override Steps">
+      <div
+        *ngFor="let step of steps"
+        class="stepper-item"
+        [class.active]="currentStep === step.stepNumber"
+        (click)="setStep(step.stepNumber)">
+        <span class="step-badge">{{ step.stepNumber }}</span>
+        <span class="step-label">{{ step.stepperLabel }}</span>
+      </div>
+    </nav>
+
+    <div class="stepper-actions">
+      <button
+        *ngIf="currentStep > 1"
+        class="btn-back"
+        type="button"
+        (click)="handleBack()">
+        Back
+      </button>
+
+      <button
+        *ngIf="currentStep < 4"
+        class="btn-primary-purple"
+        type="button"
+        (click)="saveAndContinue()">
+        Save &amp; Continue
+      </button>
+
+      <button
+        *ngIf="currentStep === 4"
+        class="btn-primary-purple"
+        type="button"
+        (click)="saveAndClose()">
+        Save &amp; Close
+      </button>
+
+      <button
+        *ngIf="currentStep === 4"
+        class="btn-primary-purple"
+        type="button"
+        (click)="markAsComplete()">
+        Mark as Complete
+      </button>
+    </div>
+  </div>
+
+  <!-- ============================================
+       MAIN CONTENT: TABLE CARD + NEED HELP SIDEBAR
+       ============================================ -->
+  <div class="ovr-content-body">
+    <main class="ovr-main-card">
+      <h2 class="section-title">{{ activeStepConfig.sectionTitle }}</h2>
+
+      <div class="info-banner">
+        {{ activeStepConfig.infoBanner }} (Applies to <strong>FY {{ financialYear }}</strong>).
+      </div>
+
+      <div class="table-container-card">
+        <!-- Toolbar -->
+        <div class="table-toolbar">
+          <button class="btn-add-employee" type="button" (click)="openAddModal()">
+            + Add Employee
+          </button>
+
+          <div class="search-box">
+            <ion-icon name="search-outline" class="search-icon"></ion-icon>
+            <input
+              type="text"
+              class="search-input"
+              placeholder="Search"
+              [(ngModel)]="searchTerm"
+              (ngModelChange)="onSearchChange()" />
+          </div>
+        </div>
+
+        <!-- Data Table -->
+        <div class="table-scroll-wrap">
+          <table class="ovr-table">
+            <thead>
+              <!-- Step 1: PT OVERRIDE -->
+              <tr *ngIf="activeStepConfig.key === 'pt'">
+                <th>EMPLOYEE NUMBER</th>
+                <th>EMPLOYEE NAME</th>
+                <th>GROSS SALARY</th>
+                <th>REGULAR PT</th>
+                <th>PT OVERRIDE AMOUNT</th>
+                <th>OVERRIDE MONTH</th>
+                <th>COMMENT</th>
+                <th>ACTION</th>
+              </tr>
+
+              <!-- Step 2: ESI OVERRIDE -->
+              <tr *ngIf="activeStepConfig.key === 'esi'">
+                <th>EMPLOYEE NUMBER</th>
+                <th>EMPLOYEE NAME</th>
+                <th>REMUNERATION</th>
+                <th>EMPLOYEE REGULAR ESI</th>
+                <th>EMPLOYEE(OVERRIDE)</th>
+                <th>EMPLOYER REGULAR ESI</th>
+                <th>EMPLOYER(OVERRIDE)</th>
+                <th>OVERRIDE MONTH</th>
+                <th>COMMENT</th>
+                <th>ACTION</th>
+              </tr>
+
+              <!-- Step 3: TDS OVERRIDE -->
+              <tr *ngIf="activeStepConfig.key === 'tds'">
+                <th>EMPLOYEE NUMBER</th>
+                <th>EMPLOYEE NAME</th>
+                <th>GROSS SALARY</th>
+                <th>REGULAR TDS</th>
+                <th>TDS OVERRIDE AMOUNT</th>
+                <th>OVERRIDE MONTH</th>
+                <th>COMMENT</th>
+                <th>ACTION</th>
+              </tr>
+
+              <!-- Step 4: LWF OVERRIDE -->
+              <tr *ngIf="activeStepConfig.key === 'lwf'">
+                <th>EMPLOYEE NUMBER</th>
+                <th>EMPLOYEE NAME</th>
+                <th>GROSS SALARY</th>
+                <th>LWF EMPLOYEE</th>
+                <th>EMPLOYEE(OVERRIDDEN)</th>
+                <th>LWF EMPLOYER</th>
+                <th>EMPLOYER(OVERRIDDEN)</th>
+                <th>OVERRIDE MONTH</th>
+                <th>COMMENT</th>
+                <th>ACTION</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              <tr *ngIf="pagedRecords.length === 0">
+                <td [attr.colspan]="isDualOverrideStep ? 10 : 8" class="empty-state-cell">
+                  No records found
+                </td>
+              </tr>
+
+              <tr *ngFor="let row of pagedRecords">
+                <td>{{ row.employeeNumber }}</td>
+                <td class="emp-name-cell">{{ row.employeeName }}</td>
+                <td>{{ formatAmount(row.grossSalary) }}</td>
+
+                <!-- PT & TDS columns -->
+                <ng-container *ngIf="!isDualOverrideStep">
+                  <td>{{ formatAmount(row.regularAmount) }}</td>
+                  <td class="override-val">{{ formatAmount(row.overrideAmount) }}</td>
+                </ng-container>
+
+                <!-- ESI & LWF columns -->
+                <ng-container *ngIf="isDualOverrideStep">
+                  <td>{{ formatAmount(row.employeeRegularAmount) }}</td>
+                  <td class="override-val">{{ formatAmount(row.employeeOverrideAmount) }}</td>
+                  <td>{{ formatAmount(row.employerRegularAmount) }}</td>
+                  <td class="override-val">{{ formatAmount(row.employerOverrideAmount) }}</td>
+                </ng-container>
+
+                <td>{{ row.overrideMonth }}</td>
+                <td class="comment-cell">{{ row.comment || '-' }}</td>
+                <td class="action-cell">
+                  <button class="icon-action-btn" type="button" (click)="openEditModal(row)" title="Edit">
+                    <ion-icon name="create-outline"></ion-icon>
+                  </button>
+                  <button class="icon-action-btn danger" type="button" (click)="deleteOverrideRecord(row)" title="Delete">
+                    <ion-icon name="trash-outline"></ion-icon>
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Pagination Footer -->
+        <div class="table-pagination">
+          <span class="range-text">{{ paginationRangeText }}</span>
+          <div class="page-controls">
+            <button
+              type="button"
+              class="page-btn"
+              [disabled]="currentPage <= 1 || totalPages === 0"
+              (click)="goToPage(1)"
+              title="First page">
+              <ion-icon name="play-skip-back-outline"></ion-icon>
+            </button>
+            <button
+              type="button"
+              class="page-btn"
+              [disabled]="currentPage <= 1 || totalPages === 0"
+              (click)="goToPage(currentPage - 1)"
+              title="Previous page">
+              <ion-icon name="chevron-back-outline"></ion-icon>
+            </button>
+            <span class="page-indicator">{{ pageIndicatorText }}</span>
+            <button
+              type="button"
+              class="page-btn"
+              [disabled]="currentPage >= totalPages || totalPages === 0"
+              (click)="goToPage(currentPage + 1)"
+              title="Next page">
+              <ion-icon name="chevron-forward-outline"></ion-icon>
+            </button>
+            <button
+              type="button"
+              class="page-btn"
+              [disabled]="currentPage >= totalPages || totalPages === 0"
+              (click)="goToPage(totalPages)"
+              title="Last page">
+              <ion-icon name="play-skip-forward-outline"></ion-icon>
+            </button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Right Sidebar: Need help? -->
+    <aside class="ovr-help-card">
+      <div class="help-icon-wrap">
+        <ion-icon name="help-circle-outline"></ion-icon>
+      </div>
+      <h3 class="help-title">Need help?</h3>
+      <p class="help-desc">If you have questions talk to us, we're here for you.</p>
+      <button class="help-link" type="button" (click)="showHelpModal = true">
+        Talk to us <ion-icon name="arrow-forward-outline"></ion-icon>
+      </button>
+    </aside>
+  </div>
+
+  <!-- ============================================
+       ADD / EDIT OVERRIDE MODAL
+       ============================================ -->
+  <div class="ovr-modal-backdrop" *ngIf="showAddModal" (click)="closeAddModal()">
+    <div class="ovr-modal" (click)="$event.stopPropagation()">
+      <div class="ovr-modal-header">
+        <h3>{{ formState.id ? 'Edit' : 'Add' }} {{ activeStepConfig.sectionTitle }} (FY {{ financialYear }})</h3>
+        <button type="button" class="modal-close-btn" (click)="closeAddModal()">
+          <ion-icon name="close-outline"></ion-icon>
+        </button>
+      </div>
+
+      <div class="ovr-modal-body" (click)="empDropdownOpen = false">
+        <div class="form-field">
+          <label>Select Employee <span class="req">*</span></label>
+          <div class="searchable-emp-dropdown" (click)="$event.stopPropagation()">
+            <button
+              type="button"
+              class="searchable-emp-trigger"
+              [class.open]="empDropdownOpen"
+              [class.placeholder]="!selectedEmployee"
+              (click)="empDropdownOpen = !empDropdownOpen">
+              <span class="trigger-text">{{ selectedEmployeeLabel }}</span>
+              <ion-icon name="chevron-down-outline" class="trigger-chevron"></ion-icon>
+            </button>
+
+            <div class="searchable-emp-menu" *ngIf="empDropdownOpen">
+              <div class="emp-search-box">
+                <ion-icon name="search-outline" class="emp-search-icon"></ion-icon>
+                <input
+                  type="text"
+                  [(ngModel)]="empSearch"
+                  class="emp-search-input"
+                  placeholder="Search by name, code, or dept..."
+                  autofocus />
+                <button
+                  type="button"
+                  class="emp-search-clear"
+                  *ngIf="empSearch"
+                  (click)="empSearch = ''">
+                  ✕
+                </button>
+              </div>
+              <div class="emp-options-list">
+                <button
+                  type="button"
+                  class="emp-option-item"
+                  *ngFor="let emp of filteredEmployees"
+                  [class.selected]="selectedEmployee?.id === emp.id"
+                  (click)="selectEmployee(emp)">
+                  <span class="emp-opt-name">{{ emp.employee_name }}</span>
+                  <span class="emp-opt-meta">
+                    {{ emp.employee_code }} &middot; {{ emp.department }} &middot; Gross: {{ formatAmount(emp.monthly_salary) }}
+                  </span>
+                </button>
+                <div class="emp-no-results" *ngIf="filteredEmployees.length === 0">
+                  No matching employees found
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Selected Employee Details Card -->
+        <div class="selected-emp-details-card" *ngIf="selectedEmployee">
+          <div class="emp-detail-item">
+            <span class="detail-label">Employee No.</span>
+            <span class="detail-value">{{ selectedEmployee.employee_code }}</span>
+          </div>
+          <div class="emp-detail-item">
+            <span class="detail-label">Employee Name</span>
+            <span class="detail-value">{{ selectedEmployee.employee_name }}</span>
+          </div>
+          <div class="emp-detail-item">
+            <span class="detail-label">Department</span>
+            <span class="detail-value">{{ selectedEmployee.department }}</span>
+          </div>
+          <div class="emp-detail-item">
+            <span class="detail-label">Designation</span>
+            <span class="detail-value">{{ selectedEmployee.designation }}</span>
+          </div>
+          <div class="emp-detail-item">
+            <span class="detail-label">Monthly Gross</span>
+            <span class="detail-value highlight">{{ formatAmount(selectedEmployee.monthly_salary) }}</span>
+          </div>
+          <div class="emp-detail-item">
+            <span class="detail-label">Annual CTC</span>
+            <span class="detail-value">{{ formatAmount(selectedEmployee.annual_ctc) }}</span>
+          </div>
+          <div class="emp-detail-item" *ngIf="activeStepConfig.key === 'pt'">
+            <span class="detail-label">Regular PT</span>
+            <span class="detail-value highlight">{{ formatAmount(selectedEmployee.regular_pt || 0) }}</span>
+          </div>
+          <ng-container *ngIf="activeStepConfig.key === 'esi'">
+            <div class="emp-detail-item">
+              <span class="detail-label">Employee Regular ESI</span>
+              <span class="detail-value highlight">{{ formatAmount(selectedEmployee.regular_esi_employee || 0) }}</span>
+            </div>
+            <div class="emp-detail-item">
+              <span class="detail-label">Employer Regular ESI</span>
+              <span class="detail-value highlight">{{ formatAmount(selectedEmployee.regular_esi_employer || 0) }}</span>
+            </div>
+          </ng-container>
+          <ng-container *ngIf="activeStepConfig.key === 'tds'">
+            <div class="emp-detail-item">
+              <span class="detail-label">Regular TDS (Monthly)</span>
+              <span class="detail-value highlight">{{ formatAmount(selectedEmployee.regular_tds || 0) }}</span>
+            </div>
+            <div class="emp-detail-item" *ngIf="selectedEmployee.tax_regime">
+              <span class="detail-label">Tax Regime</span>
+              <span class="detail-value">{{ selectedEmployee.tax_regime }}</span>
+            </div>
+          </ng-container>
+        </div>
+
+        <div class="form-field">
+          <label>{{ activeStepConfig.key === 'esi' ? 'Remuneration' : 'Gross Salary' }}</label>
+          <input type="number" min="0" [(ngModel)]="formState.grossSalary" placeholder="0.00" />
+        </div>
+
+        <!-- Single override fields (PT / TDS) -->
+        <div class="form-row-2" *ngIf="!isDualOverrideStep">
+          <div class="form-field">
+            <label>Regular {{ activeStepConfig.key.toUpperCase() }}</label>
+            <input type="number" min="0" [(ngModel)]="formState.regularAmount" placeholder="0.00" />
+          </div>
+          <div class="form-field">
+            <label>{{ activeStepConfig.key.toUpperCase() }} Override Amount</label>
+            <input type="number" min="0" [(ngModel)]="formState.overrideAmount" placeholder="0.00" />
+          </div>
+        </div>
+
+        <!-- Dual override fields (ESI / LWF) -->
+        <ng-container *ngIf="isDualOverrideStep">
+          <div class="form-row-2">
+            <div class="form-field">
+              <label>{{ activeStepConfig.key === 'esi' ? 'Employee Regular ESI' : 'LWF Employee' }}</label>
+              <input type="number" min="0" [(ngModel)]="formState.employeeRegularAmount" placeholder="0.00" />
+            </div>
+            <div class="form-field">
+              <label>{{ activeStepConfig.key === 'esi' ? 'Employee (Override)' : 'Employee (Overridden)' }}</label>
+              <input type="number" min="0" [(ngModel)]="formState.employeeOverrideAmount" placeholder="0.00" />
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-field">
+              <label>{{ activeStepConfig.key === 'esi' ? 'Employer Regular ESI' : 'LWF Employer' }}</label>
+              <input type="number" min="0" [(ngModel)]="formState.employerRegularAmount" placeholder="0.00" />
+            </div>
+            <div class="form-field">
+              <label>{{ activeStepConfig.key === 'esi' ? 'Employer (Override)' : 'Employer (Overridden)' }}</label>
+              <input type="number" min="0" [(ngModel)]="formState.employerOverrideAmount" placeholder="0.00" />
+            </div>
+          </div>
+        </ng-container>
+
+        <div class="form-field">
+          <label>Comment</label>
+          <textarea rows="2" [(ngModel)]="formState.comment" placeholder="Reason for override..."></textarea>
+        </div>
+      </div>
+
+      <div class="ovr-modal-footer">
+        <button type="button" class="btn-back" (click)="closeAddModal()">Cancel</button>
+        <button type="button" class="btn-primary-purple" (click)="saveOverrideRecord()">
+          {{ formState.id ? 'Update' : 'Add' }} Override
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================
+       HELP MODAL
+       ============================================ -->
+  <div class="ovr-modal-backdrop" *ngIf="showHelpModal" (click)="showHelpModal = false">
+    <div class="ovr-modal ovr-help-modal" (click)="$event.stopPropagation()">
+      <div class="ovr-modal-header">
+        <h3>Statutory Overrides Help</h3>
+        <button type="button" class="modal-close-btn" (click)="showHelpModal = false">
+          <ion-icon name="close-outline"></ion-icon>
+        </button>
+      </div>
+      <div class="ovr-modal-body">
+        <p class="help-modal-text">
+          Use this 4-step workflow to override monthly statutory deductions for <strong>{{ monthLabel }}</strong>:
+        </p>
+        <ul class="help-list">
+          <li><strong>Step 1 (PT Override):</strong> Override Professional Tax for specific employees.</li>
+          <li><strong>Step 2 (ESI Override):</strong> Override Employee and Employer ESI contributions.</li>
+          <li><strong>Step 3 (TDS Override):</strong> Override monthly Tax Deducted at Source (TDS).</li>
+          <li><strong>Step 4 (LWF Override):</strong> Override Employee and Employer Labour Welfare Fund amounts.</li>
+        </ul>
+      </div>
+      <div class="ovr-modal-footer">
+        <button type="button" class="btn-primary-purple" (click)="showHelpModal = false">Got it</button>
+      </div>
+    </div>
+  </div>
+
+</div>
