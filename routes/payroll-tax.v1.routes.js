@@ -1069,9 +1069,34 @@ router.get("/employee/tax/computation", async (req, res) => {
     const regime = profile?.tax_regime || "OLD";
     const annualGross = Number(earningRows[0]?.annual_gross || 0);
 
-    // Use contract CTC for display if available, but keep tax projection on the higher of actual income and contract CTC.
-    const displayGrossCtc = contractCTC > 0 ? contractCTC : annualGross;
-    const grossForTax = Math.max(annualGross, contractCTC);
+    // Fetch employee bonuses for this financial year from payroll_adjustments
+    const startYm = fyWindow.start.substring(0, 7);
+    const endYm = fyWindow.end.substring(0, 7);
+    const monthlyBonuses = {};
+    let bonusTotal = 0;
+    try {
+      const [bonusRows] = await c.query(
+        `SELECT payroll_month, COALESCE(SUM(amount), 0) as bonus_amount
+         FROM payroll_adjustments
+         WHERE employee_id = ?
+           AND adjustment_type = 'BONUS'
+           AND payroll_month BETWEEN ? AND ?
+         GROUP BY payroll_month
+         ORDER BY payroll_month ASC`,
+        [employee.id, startYm, endYm],
+      );
+      for (const b of bonusRows) {
+        const amt = Math.round(Number(b.bonus_amount) || 0);
+        if (amt > 0 && b.payroll_month) {
+          monthlyBonuses[b.payroll_month] = amt;
+          bonusTotal += amt;
+        }
+      }
+    } catch (_) {}
+
+    // Use contract CTC + bonuses for display if available, keeping tax projection on the higher of actual income and contract CTC + bonuses.
+    const displayGrossCtc = (contractCTC > 0 ? contractCTC : annualGross) + bonusTotal;
+    const grossForTax = Math.max(annualGross, contractCTC + bonusTotal);
 
     const taxCalc = await calculateTaxBySlabs(
       c,
@@ -1086,10 +1111,13 @@ router.get("/employee/tax/computation", async (req, res) => {
       employee_id: employee.id,
       financial_year: financialYear,
       regime_type: regime, // Changed from tax_regime to match frontend interface
-      gross_annual_income: displayGrossCtc, // Use contract CTC for gross CTC display
+      gross_annual_income: displayGrossCtc, // Use contract CTC + bonuses for gross CTC display
+      bonus_total: bonusTotal,
+      monthly_bonuses: monthlyBonuses,
       annual_summary: {
         annual_gross: annualGross,
         contract_ctc: contractCTC,
+        bonus_total: bonusTotal,
         annual_deductions: Number(earningRows[0]?.annual_deductions || 0),
         annual_net: Number(earningRows[0]?.annual_net || 0),
         declared_investments_total: Number(totalDeclared.toFixed(2)),

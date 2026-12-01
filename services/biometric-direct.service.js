@@ -171,7 +171,7 @@ try {
       return record;
     };
   }
-} catch (_) {}
+} catch (_) { }
 
 const net = require('net');
 const { db } = require('../config/database');
@@ -323,7 +323,7 @@ async function getEmployeeShiftMap() {
         morning_cutoff_hour: morningCutoff
       });
     }
-  } catch (_) {}
+  } catch (_) { }
   return map;
 }
 
@@ -767,7 +767,7 @@ async function syncSingleDevice(device, forceFullSync = false) {
           zk.disconnect(),
           new Promise(resolve => setTimeout(resolve, 1500))
         ]);
-      } catch (_) {}
+      } catch (_) { }
 
       return {
         success: true,
@@ -785,7 +785,7 @@ async function syncSingleDevice(device, forceFullSync = false) {
           zk.disconnect(),
           new Promise(resolve => setTimeout(resolve, 1500))
         ]);
-      } catch (_) {}
+      } catch (_) { }
       return {
         success: false,
         deviceId: device.device_id,

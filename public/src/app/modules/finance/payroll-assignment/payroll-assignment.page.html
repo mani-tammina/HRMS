@@ -314,9 +314,9 @@
                 <div class="m-val">
                   <label>Effective Period</label>
                   <span>
-                    {{ contract.effective_from | date:'MMM yyyy' }}
+                    {{ contract.effective_from | date:'dd MMM yyyy' }}
                     <ion-icon name="arrow-forward-outline" class="date-sep"></ion-icon>
-                    {{ contract.effective_to ? (contract.effective_to | date:'MMM yyyy') : 'Ongoing' }}
+                    {{ contract.effective_to ? (contract.effective_to | date:'dd MMM yyyy') : 'Ongoing' }}
                   </span>
                 </div>
               </div>

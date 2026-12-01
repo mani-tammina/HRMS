@@ -150,8 +150,7 @@
 
           <div class="tax-row sub-row">
             <span class="label">Total Salary Received (Gross CTC)</span>
-            <span class="value">{{ formatCurrency(taxComputation.contract_ctc || taxComputation.gross_annual_income)
-              }}</span>
+            <span class="value">{{ formatCurrency(getTotalSalaryReceived()) }}</span>
           </div>
 
           <div class="tax-row sub-row" *ngIf="getEmployerPfValue() > 0">

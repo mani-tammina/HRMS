@@ -16,6 +16,16 @@ function excel(file) {
     }
 
     let rows = XLSX.utils.sheet_to_json(sheet, { range: headerRowIndex, defval: null, raw: false });
+    const typedRows = XLSX.utils.sheet_to_json(sheet, { range: headerRowIndex, defval: null, raw: true });
+    rows.forEach((row, idx) => {
+        const typed = typedRows[idx];
+        if (!typed) return;
+        for (const k of Object.keys(row)) {
+            if (typed[k] instanceof Date && !isNaN(typed[k].getTime())) {
+                row[k] = typed[k];
+            }
+        }
+    });
 
     const parseTextDate = (str) => {
         if (!str || typeof str !== 'string') return null;
@@ -110,7 +120,7 @@ function excel(file) {
                 r[k] = `${yyyy}-${mm}-${dd}`;
             } else if (typeof v === 'string') {
                 const lower = String(k).toLowerCase();
-                if (lower.includes('date') || lower.includes('_at') || lower.includes('joining') || lower.includes('birth') || lower.includes('dob')) {
+                if (lower.includes('date') || lower.includes('effective') || lower.includes('_at') || lower.includes('joining') || lower.includes('birth') || lower.includes('dob')) {
                     const parsed = parseTextDate(v);
                     r[k] = parsed || v.trim();
                 }
@@ -124,7 +134,7 @@ function excel(file) {
                 } else {
                     r[k] = v.trim();
                 }
-            } else if (typeof v === 'number' && (String(k).toLowerCase().includes('date') || String(k).toLowerCase().includes('dob') || String(k).toLowerCase().includes('birth') || String(k).toLowerCase().includes('joining'))) {
+            } else if (typeof v === 'number' && (String(k).toLowerCase().includes('date') || String(k).toLowerCase().includes('effective') || String(k).toLowerCase().includes('dob') || String(k).toLowerCase().includes('birth') || String(k).toLowerCase().includes('joining'))) {
                 // Excel serial → UTC epoch ms. Use UTC date parts since the serial itself is UTC-based.
                 const d = new Date(Math.round((v - 25569) * 86400 * 1000));
                 if (!isNaN(d.getTime())) {

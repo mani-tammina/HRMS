@@ -43,6 +43,8 @@ export class TaxationComponent implements OnInit, OnDestroy {
   breakupRows: any[] = [];
   totalRow: any = { name: 'Total Earnings', values: [], total: 0 };
   employerShareTotal: number = 0;
+  monthlyBonuses: Record<string, number> = {};
+  bonusTotal: number = 0;
   isLoadingBreakup = false;
 
   constructor(
@@ -117,7 +119,7 @@ export class TaxationComponent implements OnInit, OnDestroy {
               this.currentContractCtc = Number(selectedContract.annual_ctc || 0);
               if (this.taxComputation) {
                 this.taxComputation.contract_ctc = this.currentContractCtc;
-                this.taxComputation.gross_annual_income = Number(this.taxComputation.contract_ctc || this.taxComputation.gross_annual_income || 0);
+                this.taxComputation.gross_annual_income = Number(this.taxComputation.contract_ctc || this.taxComputation.gross_annual_income || 0) + (this.bonusTotal || 0);
               }
               this.payrollService.getTemplateComposition(selectedContract.template_id).pipe(takeUntil(this.destroy$)).subscribe({
                 next: (comps: any[]) => {
@@ -227,9 +229,11 @@ export class TaxationComponent implements OnInit, OnDestroy {
         if (annualVal === 0 && !isEmployerPF) return; // Skip zero earnings, but keep PF placeholder if it's there
 
         const monthlyVal = Math.round(annualVal / 12);
+        const monthlyValues = new Array(12).fill(monthlyVal);
+        monthlyValues[11] = Math.max(0, annualVal - monthlyVal * 11);
         const row = {
           name: c.name,
-          values: new Array(12).fill(monthlyVal),
+          values: monthlyValues,
           total: annualVal,
           isER: isER
         };
@@ -260,6 +264,56 @@ export class TaxationComponent implements OnInit, OnDestroy {
     if (!this.employerPf && this.employerPfAnnual > 0) {
       this.employerPf = this.employerPfAnnual;
     }
+    this.applyBonusesToBreakupGrid();
+  }
+
+  private applyBonusesToBreakupGrid() {
+    if (!this.breakupRows || this.breakupRows.length === 0 || !this.fiscalMonths || this.fiscalMonths.length === 0) {
+      return;
+    }
+
+    // Remove any previously injected Bonus row so updates are idempotent
+    this.breakupRows = this.breakupRows.filter(r => !r.isBonusRow);
+
+    const monthNames = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+    const bonusValues: (number | null)[] = [];
+    let bonusSum = 0;
+
+    for (const m of this.fiscalMonths) {
+      const mNum = monthNames.indexOf(m.name) + 1;
+      const ym = `${m.year}-${String(mNum).padStart(2, '0')}`;
+      const amt = Math.round(Number(this.monthlyBonuses?.[ym] || 0));
+      if (amt > 0) {
+        bonusValues.push(amt);
+        bonusSum += amt;
+      } else {
+        bonusValues.push(null);
+      }
+    }
+
+    if (bonusSum > 0) {
+      this.breakupRows.push({
+        name: 'Bonus',
+        values: bonusValues,
+        total: bonusSum,
+        isER: false,
+        isBonusRow: true
+      });
+    }
+
+    // Recompute column & grand totals including Bonus
+    this.totalRow.values = [];
+    let grandTotal = 0;
+    for (let i = 0; i < 12; i++) {
+      let colSum = 0;
+      this.breakupRows.forEach(r => colSum += Number(r.values[i] || 0));
+      this.totalRow.values.push(colSum);
+      grandTotal += colSum;
+    }
+    this.totalRow.total = grandTotal;
+    if (this.taxComputation && this.taxSlabs && this.taxSlabs.length > 0) {
+      this.calculateBreakdown();
+    }
   }
 
   getEmployerPfValue(): number {
@@ -269,14 +323,17 @@ export class TaxationComponent implements OnInit, OnDestroy {
   loadTaxData() {
     this.isLoadingTax = true;
     this.payrollApi.getTaxComputation(this.financialYear).pipe(takeUntil(this.destroy$)).subscribe({
-      next: (res) => {
+      next: (res: any) => {
         this.taxComputation = res;
+        this.bonusTotal = Number(res?.bonus_total || 0);
+        this.monthlyBonuses = res?.monthly_bonuses || {};
         if (this.taxComputation) {
           if (this.currentContractCtc > 0) {
             this.taxComputation.contract_ctc = this.currentContractCtc;
           }
-          this.taxComputation.gross_annual_income = Number(this.taxComputation.contract_ctc || this.taxComputation.gross_annual_income || 0);
+          this.taxComputation.gross_annual_income = Number(this.taxComputation.contract_ctc || this.taxComputation.gross_annual_income || 0) + this.bonusTotal;
         }
+        this.applyBonusesToBreakupGrid();
 
         // Exclude Cess (4%) from calculation and total liability as requested
         if (this.taxComputation && this.taxComputation.cess) {
@@ -438,9 +495,16 @@ export class TaxationComponent implements OnInit, OnDestroy {
     }
   }
 
+  getTotalSalaryReceived(): number {
+    const tableTotal = Number(this.totalRow?.total || 0);
+    if (tableTotal > 0) return tableTotal;
+    if (!this.taxComputation) return 0;
+    return Number(this.currentContractCtc || this.taxComputation.contract_ctc || this.taxComputation.gross_annual_income || 0);
+  }
+
   getGrossEarnings(): number {
     if (!this.taxComputation) return 0;
-    const grossIncome = Number(this.currentContractCtc || this.taxComputation.contract_ctc || this.taxComputation.gross_annual_income || 0);
+    const grossIncome = this.getTotalSalaryReceived();
     return Math.max(0, grossIncome - this.getEmployerPfValue());
   }
 

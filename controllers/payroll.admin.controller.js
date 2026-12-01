@@ -1324,6 +1324,37 @@ async function getPayrollDashboard(req, res) {
       };
     });
 
+    // Determine single active executable month:
+    // - If one or more months are COMPLETED, only the immediately following month is unlocked for execution.
+    // - If none are COMPLETED yet in this FY, unlock the first IN_PROGRESS month, or current calendar month, or first FY month.
+    let lastCompletedIdx = -1;
+    for (let i = 0; i < timeline.length; i++) {
+      if (timeline[i].status === 'COMPLETED') {
+        lastCompletedIdx = i;
+      }
+    }
+    let activeExecutableMonthStr = null;
+    if (lastCompletedIdx !== -1) {
+      if (lastCompletedIdx + 1 < timeline.length) {
+        activeExecutableMonthStr = timeline[lastCompletedIdx + 1].monthStr;
+      }
+    } else {
+      const inProg = timeline.find(t => t.status === 'IN_PROGRESS');
+      if (inProg) {
+        activeExecutableMonthStr = inProg.monthStr;
+      } else {
+        const now = new Date();
+        const calMonthStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+        const calItem = timeline.find(t => t.monthStr === calMonthStr);
+        activeExecutableMonthStr = calItem ? calItem.monthStr : (timeline[0]?.monthStr || null);
+      }
+    }
+
+    timeline.forEach(t => {
+      t.isEnabled = (t.status === 'COMPLETED' || t.monthStr === activeExecutableMonthStr);
+      t.isLocked = !t.isEnabled;
+    });
+
     // 3. Selected Month Latest Run
     const [selectedRuns] = await c.query(
       `SELECT r.id, r.status, r.total_employees, r.total_gross, r.total_deductions, r.total_net, cy.year, cy.month
@@ -1468,6 +1499,7 @@ async function getPayrollDashboard(req, res) {
         : `0/${totalEmployees} EMPLOYEES`,
       run: currentRun,
       hasActiveRun,
+      activeExecutableMonth: activeExecutableMonthStr,
       equation: {
         totalGross: currentFinancials.gross || 0,
         totalPayrollCost: currentFinancials.totalCost || 0,

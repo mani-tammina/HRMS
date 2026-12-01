@@ -27,6 +27,9 @@
       <div class="timeline-scroll-container" #timelineScroll>
         <div *ngFor="let m of dashboardData?.timeline" class="month-card"
           [class.selected]="m.monthStr === selectedMonth" [class.is-completed]="m.status === 'COMPLETED'"
+          [class.disabled-month]="!isMonthEnabled(m)"
+          [attr.aria-disabled]="!isMonthEnabled(m)"
+          [title]="!isMonthEnabled(m) ? 'Complete the previous month paid stage to unlock' : ''"
           (click)="selectMonth(m.monthStr)">
 
           <div class="card-title">{{ m.label }}</div>
@@ -77,7 +80,6 @@
         </button>
 
         <button class="step-btn danger-action"
-          *ngIf="dashboardData?.hasActiveRun || dashboardData?.run || dashboardData?.outcome?.runId"
           (click)="confirmCancelPayroll()" [disabled]="isCancelling" title="Cancel and Delete Payroll for this month">
           <ion-icon name="trash-outline"></ion-icon>
           <span>{{ isCancelling ? 'Cancelling...' : 'Cancel Payroll' }}</span>
@@ -480,7 +482,6 @@
           <!-- View Pay Register Action -->
           <div class="outcome-actions">
             <button class="cancel-payroll-btn"
-              *ngIf="dashboardData?.hasActiveRun || dashboardData?.run || dashboardData?.outcome?.runId"
               (click)="confirmCancelPayroll($event)" [disabled]="isCancelling"
               title="Cancel and Delete Payroll for this month">
               <ion-icon name="trash-outline"></ion-icon>

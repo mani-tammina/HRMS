@@ -1,12 +1,53 @@
 const payrollEngine = require('../services/payroll-engine-v3.service');
+const { db } = require('../config/database');
 
 async function runPayroll(req, res) {
   const { year, month, runBy } = req.body;
   if (!year || !month) {
     return res.status(400).json({ success: false, data: null, error: 'year and month required' });
   }
+  const targetYear = Number(year);
+  const targetMonth = Number(month);
+
+  // Enforce sequential month lock: cannot execute a future month until the active month's paid stage is COMPLETED
+  let c = null;
+  try {
+    c = await db();
+    const fyStart = targetMonth >= 4 ? targetYear : targetYear - 1;
+    const [completedRows] = await c.query(
+      `SELECT cy.year, cy.month
+       FROM payroll_runs r
+       JOIN payroll_cycles cy ON cy.id = r.cycle_id
+       WHERE ((cy.year = ? AND cy.month >= 4) OR (cy.year = ? AND cy.month <= 3))
+         AND r.status IN ('COMPLETED', 'PAID')`,
+      [fyStart, fyStart + 1]
+    );
+    if (completedRows.length > 0) {
+      let maxOrd = -1;
+      for (const row of completedRows) {
+        const ord = row.year * 12 + row.month;
+        if (ord > maxOrd) maxOrd = ord;
+      }
+      const nextOrd = maxOrd + 1;
+      const targetOrd = targetYear * 12 + targetMonth;
+      if (targetOrd > nextOrd) {
+        const nextY = Math.floor((nextOrd - 1) / 12);
+        const nextM = ((nextOrd - 1) % 12) + 1;
+        return res.status(400).json({
+          success: false,
+          data: null,
+          error: `Payroll for ${nextY}-${String(nextM).padStart(2, '0')} must reach COMPLETED (Paid) status before executing ${targetYear}-${String(targetMonth).padStart(2, '0')}.`
+        });
+      }
+    }
+  } catch (err) {
+    console.warn('Sequential month lock check warning:', err.message);
+  } finally {
+    if (c) await c.end();
+  }
+
   const runByUser = runBy || (req.user && req.user.id) || null;
-  const response = await payrollEngine.runPayrollUnified({ year: Number(year), month: Number(month), runBy: runByUser });
+  const response = await payrollEngine.runPayrollUnified({ year: targetYear, month: targetMonth, runBy: runByUser });
   res.json(response);
 }
 

@@ -32,6 +32,7 @@ export interface PayrollDashboardData {
   payrollProcessedRatio: string;
   run: any;
   hasActiveRun?: boolean;
+  activeExecutableMonth?: string | null;
   equation: {
     totalGross?: number;
     totalPayrollCost: number;

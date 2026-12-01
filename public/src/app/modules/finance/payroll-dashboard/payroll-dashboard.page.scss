@@ -147,6 +147,17 @@
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.04);
   }
 
+  &.disabled-month {
+    opacity: 0.48;
+    background: #f8fafc;
+    cursor: not-allowed;
+
+    &:hover {
+      border-color: #e5e7eb;
+      box-shadow: none;
+    }
+  }
+
   .card-title {
     font-size: 0.82rem;
     font-weight: 700;

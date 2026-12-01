@@ -181,6 +181,26 @@ export class PayrollDashboardPage implements OnInit {
             const eq = this.dashboardData.equation;
             eq.totalPayrollCost = (Number(eq.employeeDeposit) || 0) + (Number(eq.totalDeductions) || 0) + (Number(eq.totalContributions) || 0);
           }
+          try {
+            if (this.dashboardData.hasActiveRun) {
+              localStorage.removeItem(`payroll_cancelled_${month}`);
+            } else if (localStorage.getItem(`payroll_cancelled_${month}`) === '1') {
+              this.zeroOutDashboardData(this.dashboardData);
+            }
+          } catch (e) { }
+          const activeMonth = this.dashboardData.activeExecutableMonth;
+          const currentCard = (this.dashboardData.timeline || []).find((t: any) => t.monthStr === month);
+          if (currentCard && !this.isMonthEnabled(currentCard) && activeMonth && activeMonth !== month) {
+            this.selectedMonth = activeMonth;
+            this.router.navigate([], {
+              relativeTo: this.route,
+              queryParams: { month: activeMonth },
+              queryParamsHandling: 'merge',
+              replaceUrl: true
+            });
+            this.loadDashboardData(activeMonth);
+            return;
+          }
           this.loadStepsState();
         }
       },
@@ -192,8 +212,19 @@ export class PayrollDashboardPage implements OnInit {
     });
   }
 
+  isMonthEnabled(m: any): boolean {
+    if (!m) return true;
+    if (typeof m.isEnabled === 'boolean') return m.isEnabled;
+    return m.status === 'COMPLETED' || m.status === 'IN_PROGRESS' || m.monthStr === this.dashboardData?.activeExecutableMonth;
+  }
+
   selectMonth(monthStr: string) {
     if (this.selectedMonth === monthStr) return;
+    const targetCard = (this.dashboardData?.timeline || []).find((t: any) => t.monthStr === monthStr);
+    if (targetCard && !this.isMonthEnabled(targetCard)) {
+      this.toaster.showWarning(`Please complete the Paid stage for ${this.dashboardData?.activeExecutableMonth || 'the active month'} before opening ${targetCard.label}.`);
+      return;
+    }
     this.selectedMonth = monthStr;
     this.router.navigate([], {
       relativeTo: this.route,
@@ -231,6 +262,7 @@ export class PayrollDashboardPage implements OnInit {
   }
 
   openStepDetails(step: any) {
+    try { localStorage.removeItem(`payroll_cancelled_${this.selectedMonth}`); } catch (e) { }
     if (step.id === 1) {
       this.router.navigate(['/finance/run-payroll/leave-attendance'], {
         queryParams: { month: this.selectedMonth, step: 1 }
@@ -409,6 +441,7 @@ export class PayrollDashboardPage implements OnInit {
   }
 
   processPayrollAction() {
+    try { localStorage.removeItem(`payroll_cancelled_${this.selectedMonth}`); } catch (e) { }
     this.router.navigate(['/finance/process'], {
       queryParams: { month: this.selectedMonth }
     });
@@ -468,6 +501,46 @@ export class PayrollDashboardPage implements OnInit {
     await alert.present();
   }
 
+  private zeroOutDashboardData(data: any): void {
+    if (!data) return;
+    data.payingEmployees = 0;
+    data.payrollProcessedCount = 0;
+    data.payrollProcessedRatio = `0/${data.totalEmployees || 0} EMPLOYEES`;
+    data.hasActiveRun = false;
+    data.run = null;
+    if (data.equation) {
+      data.equation.totalGross = 0;
+      data.equation.totalPayrollCost = 0;
+      data.equation.employeeDeposit = 0;
+      data.equation.totalDeductions = 0;
+      data.equation.totalContributions = 0;
+      data.equation.totalDeductionsContributions = 0;
+      data.equation.costDelta = 0;
+      data.equation.grossDelta = 0;
+      data.equation.depositDelta = 0;
+      data.equation.deductionsDelta = 0;
+      data.equation.contributionsDelta = 0;
+    }
+    if (data.outcome) {
+      data.outcome.runId = null;
+      data.outcome.status = 'CANCELLED';
+      data.outcome.noOfEmployees = 0;
+      data.outcome.payslipsReleased = 0;
+      data.outcome.payslipsOnHold = 0;
+      data.outcome.isCompleted = false;
+      const cards = data.outcome.statutoryCards;
+      if (cards && typeof cards === 'object') {
+        Object.values(cards).forEach((card: any) => {
+          if (card && typeof card === 'object') {
+            if ('employeesCount' in card) card.employeesCount = 0;
+            if ('amount' in card) card.amount = 0;
+            if ('totalAmount' in card) card.totalAmount = 0;
+          }
+        });
+      }
+    }
+  }
+
   executeCancelPayroll() {
     const runId = this.dashboardData?.run?.id || this.dashboardData?.outcome?.runId || null;
     this.isCancelling = true;
@@ -476,6 +549,7 @@ export class PayrollDashboardPage implements OnInit {
       next: (res) => {
         this.isCancelling = false;
         try {
+          localStorage.setItem(`payroll_cancelled_${this.selectedMonth}`, '1');
           localStorage.removeItem(`payroll_steps_${this.selectedMonth}`);
           localStorage.removeItem(`payroll_stage_${this.selectedMonth}`);
         } catch (e) { }
@@ -484,6 +558,7 @@ export class PayrollDashboardPage implements OnInit {
           s.completed = false;
           s.subtitle = 'Pending';
         });
+        this.zeroOutDashboardData(this.dashboardData);
 
         this.toaster.showSuccess(`Payroll for ${this.selectedMonth} has been cancelled and cleared.`);
         this.loadDashboardData(this.selectedMonth);
@@ -506,6 +581,7 @@ export class PayrollDashboardPage implements OnInit {
   }
 
   goToRunStepper() {
+    try { localStorage.removeItem(`payroll_cancelled_${this.selectedMonth}`); } catch (e) { }
     this.router.navigate(['/finance/process'], {
       queryParams: { month: this.selectedMonth }
     });
@@ -1044,7 +1120,9 @@ export class PayrollDashboardPage implements OnInit {
       const calDays = emp.calendar_days || 30;
       const paidDays = emp.paid_days !== undefined ? emp.paid_days : calDays;
       const workingDays = calDays;
-      const lopDays = emp.lop_days || 0;
+      const lopDays = (emp.lop_days !== undefined && emp.lop_days !== null && Number(emp.lop_days) > 0)
+        ? Number(emp.lop_days)
+        : Math.max(0, calDays - paidDays);
 
       // Lookup employee directory data for demographic details (fallback for empty fields)
       const empNumKey = String(emp.employee_number || '').trim().toUpperCase();

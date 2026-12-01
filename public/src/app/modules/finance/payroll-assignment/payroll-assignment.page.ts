@@ -781,10 +781,10 @@ export class PayrollAssignmentPage implements OnInit {
 
   downloadTemplate() {
     // Basic CSV template for mapping
-    const headers = ['EmployeeNumber', 'remuneration_amount', 'template_name'];
+    const headers = ['EmployeeNumber', 'remuneration_amount', 'template_name', 'effective_from'];
     const rows = [
-      ['EMP001', '500000', 'Standard Employee Package'],
-      ['EMP002', '750000', 'Senior Employee Package']
+      ['EMP001', '500000', 'Standard Employee Package', '2026-12-01'],
+      ['EMP002', '750000', 'Senior Employee Package', '2026-12-01']
     ];
 
     let csvContent = "data:text/csv;charset=utf-8,"

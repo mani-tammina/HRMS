@@ -972,7 +972,9 @@ navigateToExecution() {
       const calDays = emp.calendar_days || 30;
       const paidDays = emp.paid_days !== undefined ? emp.paid_days : calDays;
       const workingDays = calDays;
-      const lopDays = emp.lop_days || 0;
+      const lopDays = (emp.lop_days !== undefined && emp.lop_days !== null && Number(emp.lop_days) > 0)
+        ? Number(emp.lop_days)
+        : Math.max(0, calDays - paidDays);
 
       // Lookup employee directory data for demographic details (fallback for empty fields)
       const empNumKey = String(emp.employee_number || '').trim().toUpperCase();

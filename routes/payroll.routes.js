@@ -1524,9 +1524,11 @@ async function applyFinalizedLopToEmployee(c, empId, targetYear, targetMonthNum,
     }
 
     // 7. Reconcile unattendedDates with lopDays
-    // Exactly lopDays remain LOP/absent; the rest are regularized to present!
-    const effectiveLop = Math.min(unattendedDates.length, lopDays);
-    const regularizeCount = Math.max(0, unattendedDates.length - effectiveLop);
+    // Unpunched dates up to lopDays remain LOP/absent; the rest are regularized to present.
+    // Always preserve the finalized lopDays (capped at daysInTargetMonth) in the snapshot so lop_days matches paid_days.
+    const effectiveLop = Math.min(daysInTargetMonth, lopDays);
+    const unpunchedLop = Math.min(unattendedDates.length, lopDays);
+    const regularizeCount = Math.max(0, unattendedDates.length - unpunchedLop);
 
     const regularizeDates = unattendedDates.slice(0, regularizeCount);
     const finalLopDates = unattendedDates.slice(regularizeCount);
@@ -1599,7 +1601,7 @@ async function applyFinalizedLopToEmployee(c, empId, targetYear, targetMonthNum,
     }
 
     // 10. Update payroll_attendance_snapshots
-    const totalPresent = workingDaysCount - effectiveLop;
+    const totalPresent = Math.max(0, workingDaysCount - effectiveLop);
     const totalAbsent = effectiveLop;
     const auditNote = JSON.stringify({
         finalized_lop_days: effectiveLop,

@@ -1725,7 +1725,49 @@ router.post("/payroll-contracts", auth, roleAuth(["admin", "hr"]), upload.single
                 }
 
                 const employeeId = empRows[0].id;
-                const effectiveFrom = empRows[0].DateJoined || new Date().toISOString().split('T')[0];
+                const rawEffective = r.effective_from ?? r.effective_date ?? r.EffectiveDate ?? r['Effective Date'] ?? r['Effective From'] ?? r.effectiveFrom ?? r.EffectiveFrom;
+
+                let effectiveFrom = null;
+                if (rawEffective !== undefined && rawEffective !== null && String(rawEffective).trim() !== '') {
+                    const str = String(rawEffective).trim();
+                    if (rawEffective instanceof Date && !isNaN(rawEffective.getTime())) {
+                        effectiveFrom = rawEffective.toISOString().split('T')[0];
+                    } else if (/^\d{4}[-/]\d{1,2}[-/]\d{1,2}/.test(str)) {
+                        const [y, m, d] = str.split('T')[0].split(/[-/]/).map(Number);
+                        const dt = new Date(Date.UTC(y, m - 1, d));
+                        if (dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d) {
+                            effectiveFrom = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                        }
+                    } else if (/^\d{1,2}[-/]\d{1,2}[-/]\d{4}$/.test(str)) {
+                        const [d, m, y] = str.split(/[-/]/).map(Number);
+                        const dt = new Date(Date.UTC(y, m - 1, d));
+                        if (dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d) {
+                            effectiveFrom = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                        }
+                    } else if (/^\d+(\.\d+)?$/.test(str) && Number(str) > 20000 && Number(str) < 100000) {
+                        // Excel serial date
+                        const dt = new Date(Math.round((Number(str) - 25569) * 86400 * 1000));
+                        if (!isNaN(dt.getTime())) {
+                            effectiveFrom = dt.toISOString().split('T')[0];
+                        }
+                    } else {
+                        const dt = new Date(str);
+                        if (!isNaN(dt.getTime())) {
+                            effectiveFrom = dt.toISOString().split('T')[0];
+                        }
+                    }
+
+                    if (!effectiveFrom) {
+                        skipped++;
+                        errors.push(`Invalid effective_from '${str}' for employee ${empNo} (use YYYY-MM-DD)`);
+                        continue;
+                    }
+                } else {
+                    const joined = empRows[0].DateJoined;
+                    effectiveFrom = joined instanceof Date
+                        ? joined.toISOString().split('T')[0]
+                        : (joined ? String(joined).split('T')[0] : new Date().toISOString().split('T')[0]);
+                }
 
                 // 1. Supersede existing active contracts
                 await c.query(
