@@ -18,10 +18,10 @@
  */
 async function createInboxNotification(connection, employeeId, managerId, requestType, requestId, title, description, priority = 'Medium', metadata = null) {
     try {
-        let finalManagerId = null;
+        let finalManagerId = managerId || null;
         
-        // 1. Look up the employee's direct reporting manager from employees table
-        if (employeeId) {
+        // 1. If managerId was not explicitly provided, look up the employee's direct reporting manager
+        if (!finalManagerId && employeeId) {
             const [rows] = await connection.query(
                 "SELECT reporting_manager_id FROM employees WHERE id = ?",
                 [employeeId]
@@ -29,11 +29,6 @@ async function createInboxNotification(connection, employeeId, managerId, reques
             if (rows.length > 0 && rows[0].reporting_manager_id) {
                 finalManagerId = rows[0].reporting_manager_id;
             }
-        }
-
-        // 2. If not found in DB but provided in arguments, use provided managerId
-        if (!finalManagerId && managerId) {
-            finalManagerId = managerId;
         }
 
         // 3. Fallback: If no reporting manager is assigned, route strictly to HR or Admin (NEVER to an unrelated manager)
@@ -58,10 +53,10 @@ async function createInboxNotification(connection, employeeId, managerId, reques
 
         const metadataStr = metadata ? JSON.stringify(metadata) : null;
 
-        // Check if an existing notification exists for this request
+        // Check if an existing notification exists for this request and target manager
         const [existing] = await connection.query(
-            "SELECT notification_id FROM inbox_notifications WHERE request_type = ? AND request_id = ?",
-            [requestType, requestId]
+            "SELECT notification_id FROM inbox_notifications WHERE request_type = ? AND request_id = ? AND manager_id = ?",
+            [requestType, requestId, finalManagerId]
         );
 
         if (existing.length > 0) {

@@ -15,6 +15,7 @@ const {
   canViewEmployee,
   maskSensitiveData
 } = require("../utils/helpers");
+const { getSubordinateEmployeeIds } = require("../utils/org-tree");
 
 // Configure multer for profile image upload
 const storage = multer.diskStorage({

@@ -9,6 +9,24 @@ const { db } = require("../config/database");
 const { auth, hr, admin } = require("../middleware/auth");
 const { findEmployeeByUserId } = require("../utils/helpers");
 const { createInboxNotification, updateNotificationStatus } = require("../utils/inbox-helper");
+const { getAncestorManagerIds, getSubordinateEmployeeIds } = require("../utils/org-tree");
+
+async function notifyReportingChain(c, emp, referenceId, title, message, metadata) {
+  const managerIds = await getAncestorManagerIds(c, emp.id);
+  for (const mgrId of managerIds) {
+    await createInboxNotification(
+      c,
+      emp.id,
+      mgrId,
+      "Timesheet Request",
+      referenceId,
+      title,
+      message,
+      "Medium",
+      metadata
+    );
+  }
+}
 const multer = require("multer");
 const path = require("path");
 
@@ -158,16 +176,13 @@ const handleRegularTimesheetSubmission = async (req, res) => {
         [JSON.stringify(hours_breakdown), total_hours, notes, existing[0].id]
       );
 
-      // Create Inbox Notification for timesheet update
-      await createInboxNotification(
+      // Create Inbox Notification for timesheet update (all ancestor managers in Org Tree)
+      await notifyReportingChain(
         c,
-        emp.id,
-        emp.reporting_manager_id,
-        "Timesheet Request",
+        emp,
         existing[0].id,
         `Timesheet Request - ${emp.FullName || 'Employee'}`,
         `Submitted timesheet for ${date} (Total Hours: ${total_hours}). Notes: ${notes || 'N/A'}`,
-        "Medium",
         { date: date, week_range: date, total_hours: total_hours, timesheet_type: 'daily' }
       );
 
@@ -189,16 +204,13 @@ const handleRegularTimesheetSubmission = async (req, res) => {
       [emp.id, date, JSON.stringify(hours_breakdown), total_hours, notes]
     );
 
-    // Create Inbox Notification for timesheet insert
-    await createInboxNotification(
+    // Create Inbox Notification for timesheet insert (all ancestor managers in Org Tree)
+    await notifyReportingChain(
       c,
-      emp.id,
-      emp.reporting_manager_id,
-      "Timesheet Request",
+      emp,
       result.insertId,
       `Timesheet Request - ${emp.FullName || 'Employee'}`,
       `Submitted timesheet for ${date} (Total Hours: ${total_hours}). Notes: ${notes || 'N/A'}`,
-      "Medium",
       { date: date, week_range: date, total_hours: total_hours, timesheet_type: 'daily' }
     );
 
@@ -330,16 +342,13 @@ router.post("/project/submit", auth, async (req, res) => {
         ]
       );
 
-      // Create Inbox Notification for timesheet update
-      await createInboxNotification(
+      // Create Inbox Notification for timesheet update (all ancestor managers in Org Tree)
+      await notifyReportingChain(
         c,
-        emp.id,
-        emp.reporting_manager_id,
-        "Timesheet Request",
+        emp,
         existing[0].id,
         `Timesheet Request - ${emp.FullName || 'Employee'}`,
         `Submitted project timesheet for ${date} (Total Hours: ${total_hours}). Notes: ${notes || 'N/A'}`,
-        "Medium",
         { date: date, week_range: date, total_hours: total_hours, timesheet_type: 'daily' }
       );
 
@@ -370,16 +379,13 @@ router.post("/project/submit", auth, async (req, res) => {
       ]
     );
 
-    // Create Inbox Notification for timesheet insert
-    await createInboxNotification(
+    // Create Inbox Notification for timesheet insert (all ancestor managers in Org Tree)
+    await notifyReportingChain(
       c,
-      emp.id,
-      emp.reporting_manager_id,
-      "Timesheet Request",
+      emp,
       result.insertId,
       `Timesheet Request - ${emp.FullName || 'Employee'}`,
       `Submitted project timesheet for ${date} (Total Hours: ${total_hours}). Notes: ${notes || 'N/A'}`,
-      "Medium",
       { date: date, week_range: date, total_hours: total_hours, timesheet_type: 'daily' }
     );
 
@@ -929,16 +935,30 @@ router.get("/manager/team-statistics", auth, async (req, res) => {
     console.log("📅 Date Range:", { start_date, end_date });
 
     const c = await db();
+    const subIds = await getSubordinateEmployeeIds(c, manager.id);
 
-    // Get total team size (employees reporting to this manager)
+    if (subIds.length === 0) {
+      c.end();
+      return res.json({
+        team_size: 0,
+        submitted_count: 0,
+        not_submitted_count: 0,
+        pending_approvals: 0,
+        date_range: start_date && end_date ? { start_date, end_date } : "current_month",
+        manager_id: manager.id,
+        manager_name: `${manager.FirstName} ${manager.LastName}`,
+      });
+    }
+
+    // Get total team size (all subordinates below this manager in Org Tree)
     const [teamCount] = await c.query(
       `
             SELECT COUNT(*) as team_size
             FROM employees
-            WHERE reporting_manager_id = ?
+            WHERE id IN (?)
             AND EmploymentStatus = 'Working'
         `,
-      [manager.id]
+      [subIds]
     );
 
     console.log("👥 Team Size Query Result:", teamCount[0]);
@@ -961,85 +981,36 @@ router.get("/manager/team-statistics", auth, async (req, res) => {
             SELECT COUNT(DISTINCT t.employee_id) as submitted_count
             FROM timesheets t
             INNER JOIN employees e ON t.employee_id = e.id
-            WHERE e.reporting_manager_id = ?
+            WHERE e.id IN (?)
             AND e.EmploymentStatus = 'Working'
             AND t.status IN ('submitted', 'verified')
             ${dateCondition}
         `;
 
-    console.log("📝 Submitted Query:", submittedQuery);
-    console.log("📝 Submitted Params:", [manager.id, ...dateParams]);
-
     const [submittedCount] = await c.query(submittedQuery, [
-      manager.id,
+      subIds,
       ...dateParams,
     ]);
-    console.log("✅ Submitted Count Result:", submittedCount[0]);
 
     // Get pending approval count (only submitted, not yet verified)
     const pendingQuery = `
             SELECT COUNT(*) as pending_count
             FROM timesheets t
             INNER JOIN employees e ON t.employee_id = e.id
-            WHERE e.reporting_manager_id = ?
+            WHERE e.id IN (?)
             AND e.EmploymentStatus = 'Working'
             AND t.status = 'submitted'
             ${dateCondition}
         `;
 
-    console.log("⏳ Pending Query:", pendingQuery);
-    console.log("⏳ Pending Params:", [manager.id, ...dateParams]);
-
     const [pendingCount] = await c.query(pendingQuery, [
-      manager.id,
+      subIds,
       ...dateParams,
     ]);
-    console.log("⏳ Pending Count Result:", pendingCount[0]);
 
     const teamSize = teamCount[0]?.team_size || 0;
     const submitted = submittedCount[0]?.submitted_count || 0;
     const notSubmitted = teamSize - submitted;
-
-    // Debug: Get team members list for verification
-    const [teamMembers] = await c.query(
-      `
-            SELECT id, EmployeeNumber, FirstName, LastName, reporting_manager_id, EmploymentStatus
-            FROM employees
-            WHERE reporting_manager_id = ?
-            AND EmploymentStatus = 'Working'
-        `,
-      [manager.id]
-    );
-
-    console.log(
-      "👥 Team Members List:",
-      teamMembers.map((m) => ({
-        id: m.id,
-        name: `${m.FirstName} ${m.LastName}`,
-        emp_no: m.EmployeeNumber,
-      }))
-    );
-
-    // Debug: Check if there are any timesheets at all for the team
-    const [allTimesheets] = await c.query(
-      `
-            SELECT 
-                t.employee_id,
-                e.FirstName,
-                e.LastName,
-                COUNT(*) as timesheet_count,
-                t.status,
-                MIN(t.date) as earliest_date,
-                MAX(t.date) as latest_date
-            FROM timesheets t
-            INNER JOIN employees e ON t.employee_id = e.id
-            WHERE e.reporting_manager_id = ?
-            GROUP BY t.employee_id, t.status, e.FirstName, e.LastName
-        `,
-      [manager.id]
-    );
-
-    console.log("📋 All Timesheets Summary:", allTimesheets);
 
     c.end();
 
@@ -1071,8 +1042,14 @@ router.get("/manager/pending-timesheets", auth, async (req, res) => {
 
     const { start_date, end_date, timesheet_type } = req.query;
     const c = await db();
+    const subIds = await getSubordinateEmployeeIds(c, manager.id);
 
-    // Get timesheets from employees reporting to this manager
+    if (subIds.length === 0) {
+      c.end();
+      return res.json([]);
+    }
+
+    // Get pending timesheets from all employees below this manager in Org Tree
     let query = `
             SELECT 
                 t.*,
@@ -1086,10 +1063,10 @@ router.get("/manager/pending-timesheets", auth, async (req, res) => {
             FROM timesheets t
             INNER JOIN employees e ON t.employee_id = e.id
             LEFT JOIN projects p ON t.project_id = p.id
-            WHERE e.reporting_manager_id = ?
+            WHERE e.id IN (?)
             AND t.status = 'submitted'
         `;
-    const params = [manager.id];
+    const params = [subIds];
 
     if (timesheet_type) {
       query += " AND t.timesheet_type = ?";
@@ -1136,10 +1113,14 @@ router.get("/details/:timesheetId", auth, async (req, res) => {
 
     const timesheet = timesheets[0];
 
-    // Check authorization: HR/Admin can view any. Employee can view their own. Manager can view their direct reports'
+    // Check authorization: HR/Admin can view any. Employee can view their own. Any ancestor manager in Org Tree can view.
     const isHR = ["admin", "hr"].includes(req.user.role?.toLowerCase());
     const isOwner = timesheet.employee_id === currentEmp.id;
-    const isReportingManager = timesheet.reporting_manager_id === currentEmp.id;
+    let isReportingManager = timesheet.reporting_manager_id === currentEmp.id;
+    if (!isHR && !isOwner && !isReportingManager) {
+      const ancestors = await getAncestorManagerIds(c, timesheet.employee_id);
+      isReportingManager = ancestors.includes(currentEmp.id);
+    }
 
     if (!isHR && !isOwner && !isReportingManager) {
       c.end();
@@ -1163,18 +1144,14 @@ router.get("/manager/team-timesheets/:employeeId", auth, async (req, res) => {
     const { start_date, end_date, month, year } = req.query;
     const c = await db();
 
-    // Verify the employee reports to this manager
-    const [emp] = await c.query(
-      "SELECT id FROM employees WHERE id = ? AND reporting_manager_id = ?",
-      [req.params.employeeId, manager.id]
-    );
-
-    if (emp.length === 0) {
+    // Verify the employee is in this manager's Org Tree (direct or indirect subordinate)
+    const subIds = await getSubordinateEmployeeIds(c, manager.id);
+    if (!subIds.includes(Number(req.params.employeeId))) {
       c.end();
       return res
         .status(403)
         .json({
-          error: "You can only view timesheets for your direct reports",
+          error: "You can only view timesheets for employees in your reporting tree",
         });
     }
 
@@ -1234,17 +1211,28 @@ router.put("/manager/approve/:timesheetId", auth, async (req, res) => {
 
     const timesheet = timesheets[0];
 
-    // Check authorization: HR/Admin can approve any, Manager can only approve their team's timesheets
-    const isHR = ["admin", "hr"].includes(req.user.role);
-    const isReportingManager = timesheet.reporting_manager_id === manager.id;
+    // Check authorization: HR/Admin can approve any, any ancestor manager in Org Tree can approve while pending
+    const isHR = ["admin", "hr"].includes(req.user.role?.toLowerCase());
+    let isReportingManager = timesheet.reporting_manager_id === manager.id;
+    if (!isHR && !isReportingManager) {
+      const ancestors = await getAncestorManagerIds(c, timesheet.employee_id);
+      isReportingManager = ancestors.includes(manager.id);
+    }
 
     if (!isHR && !isReportingManager) {
       c.end();
       return res
         .status(403)
         .json({
-          error: "You can only approve timesheets for your direct reports",
+          error: "You can only approve timesheets for employees in your reporting tree",
         });
+    }
+
+    if (["verified", "approved", "rejected"].includes(String(timesheet.status || "").toLowerCase())) {
+      c.end();
+      return res.status(400).json({
+        error: `Timesheet has already been ${timesheet.status}`,
+      });
     }
 
     // Update timesheet status
@@ -1291,17 +1279,28 @@ router.put("/manager/reject/:timesheetId", auth, async (req, res) => {
 
     const timesheet = timesheets[0];
 
-    // Check authorization: HR/Admin can reject any, Manager can only reject their team's timesheets
-    const isHR = ["admin", "hr"].includes(req.user.role);
-    const isReportingManager = timesheet.reporting_manager_id === manager.id;
+    // Check authorization: HR/Admin can reject any, any ancestor manager in Org Tree can reject while pending
+    const isHR = ["admin", "hr"].includes(req.user.role?.toLowerCase());
+    let isReportingManager = timesheet.reporting_manager_id === manager.id;
+    if (!isHR && !isReportingManager) {
+      const ancestors = await getAncestorManagerIds(c, timesheet.employee_id);
+      isReportingManager = ancestors.includes(manager.id);
+    }
 
     if (!isHR && !isReportingManager) {
       c.end();
       return res
         .status(403)
         .json({
-          error: "You can only reject timesheets for your direct reports",
+          error: "You can only reject timesheets for employees in your reporting tree",
         });
+    }
+
+    if (["verified", "approved", "rejected"].includes(String(timesheet.status || "").toLowerCase())) {
+      c.end();
+      return res.status(400).json({
+        error: `Timesheet has already been ${timesheet.status}`,
+      });
     }
 
     // Update timesheet status
@@ -1356,8 +1355,13 @@ router.get("/team-report", auth, async (req, res) => {
     const params = [];
 
     if (!isHR) {
-      query += ` AND e.reporting_manager_id = ?`;
-      params.push(currentEmp.id);
+      const subIds = await getSubordinateEmployeeIds(c, currentEmp.id);
+      if (subIds.length === 0) {
+        c.end();
+        return res.json([]);
+      }
+      query += ` AND e.id IN (?)`;
+      params.push(subIds);
     }
 
     if (startDate && endDate) {
@@ -1427,8 +1431,13 @@ router.get("/client-timesheet-report", auth, async (req, res) => {
     const params = [parseInt(month), parseInt(year)];
 
     if (!isHR) {
-      query += ` AND e.reporting_manager_id = ?`;
-      params.push(currentEmp.id);
+      const subIds = await getSubordinateEmployeeIds(c, currentEmp.id);
+      if (subIds.length === 0) {
+        c.end();
+        return res.json([]);
+      }
+      query += ` AND e.id IN (?)`;
+      params.push(subIds);
     }
 
     query += `
