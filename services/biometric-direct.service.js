@@ -36,6 +36,110 @@ try {
         return null;
       }
     };
+
+    // Patch readWithBuffer to request chunks sequentially and drain multi-packet TCP frames
+    // so large terminals (60k+ logs) don't drop chunks or time out mid-transfer.
+    const { MAX_CHUNK, COMMANDS } = require('node-zklib/constants');
+    const { createTCPHeader, exportErrorMessage, checkNotEventTCP, decodeTCPHeader } = require('node-zklib/utils');
+    ZKLibTCP.prototype.readWithBuffer = function (reqData, cb = null) {
+      return new Promise(async (resolve, reject) => {
+        this.replyId++;
+        const buf = createTCPHeader(COMMANDS.CMD_DATA_WRRQ, this.sessionId, this.replyId, reqData);
+        let reply = null;
+        try {
+          reply = await this.requestData(buf);
+        } catch (err) {
+          return reject(err);
+        }
+
+        const header = decodeTCPHeader(reply.subarray(0, 16));
+        if (header.commandId === COMMANDS.CMD_DATA) {
+          return resolve({ data: reply.subarray(16), mode: 8 });
+        }
+        if (header.commandId !== COMMANDS.CMD_ACK_OK && header.commandId !== COMMANDS.CMD_PREPARE_DATA) {
+          return reject(new Error('ERROR_IN_UNHANDLE_CMD ' + exportErrorMessage(header.commandId)));
+        }
+
+        const recvData = reply.subarray(16);
+        const size = recvData.readUIntLE(1, 4);
+        const remain = size % MAX_CHUNK;
+        const numberChunks = Math.round(size - remain) / MAX_CHUNK;
+        const totalChunkCount = numberChunks + (remain > 0 ? 1 : 0);
+
+        if (totalChunkCount === 0) {
+          return resolve({ data: Buffer.from([]), err: null });
+        }
+
+        let currentChunk = 0;
+        let replyData = Buffer.from([]);
+        let totalBuffer = Buffer.from([]);
+        let realTotalBuffer = Buffer.from([]);
+        let settled = false;
+        const chunkTimeoutMs = 30000;
+
+        let timer = null;
+        const resetTimer = () => {
+          if (timer) clearTimeout(timer);
+          timer = setTimeout(() => {
+            internalCallback(replyData, new Error(`TIME OUT !! ${totalChunkCount - currentChunk} PACKETS REMAIN !`));
+          }, chunkTimeoutMs);
+        };
+
+        const internalCallback = (data, err = null) => {
+          if (settled) return;
+          settled = true;
+          if (timer) clearTimeout(timer);
+          if (this.socket) {
+            this.socket.removeListener('data', handleOnData);
+            this.socket.removeListener('close', handleOnClose);
+          }
+          resolve({ data, err });
+        };
+
+        const requestNextChunk = () => {
+          if (settled || currentChunk >= totalChunkCount) return;
+          const start = currentChunk * MAX_CHUNK;
+          const chunkSize = (currentChunk === numberChunks) ? remain : MAX_CHUNK;
+          this.sendChunkRequest(start, chunkSize);
+          resetTimer();
+        };
+
+        const handleOnClose = () => {
+          internalCallback(replyData, new Error('Socket is disconnected unexpectedly'));
+        };
+
+        const handleOnData = (chunk) => {
+          if (settled || checkNotEventTCP(chunk)) return;
+          resetTimer();
+          totalBuffer = Buffer.concat([totalBuffer, chunk]);
+
+          while (totalBuffer.length >= 8) {
+            const packetLength = totalBuffer.readUIntLE(4, 2);
+            if (totalBuffer.length < 8 + packetLength) break;
+
+            realTotalBuffer = Buffer.concat([realTotalBuffer, totalBuffer.subarray(16, 8 + packetLength)]);
+            totalBuffer = totalBuffer.subarray(8 + packetLength);
+
+            const expectedLen = ((currentChunk === numberChunks) ? remain : MAX_CHUNK) + 8;
+            if (realTotalBuffer.length === expectedLen) {
+              replyData = Buffer.concat([replyData, realTotalBuffer.subarray(8)]);
+              realTotalBuffer = Buffer.from([]);
+              currentChunk += 1;
+              cb && cb(replyData.length, size);
+
+              if (currentChunk >= totalChunkCount) {
+                return internalCallback(replyData);
+              }
+              requestNextChunk();
+            }
+          }
+        };
+
+        this.socket.once('close', handleOnClose);
+        this.socket.on('data', handleOnData);
+        requestNextChunk();
+      });
+    };
   }
 
   const ZKLibUDP = require('node-zklib/zklibudp');
@@ -579,12 +683,16 @@ async function syncSingleDevice(device, forceFullSync = false) {
       }
 
       // 3. Fetch logs from device with timeout to allow large log dumps (70k+ logs)
+      let timeoutHandle;
       const res = await Promise.race([
-        zk.getAttendances(),
-        new Promise((_, reject) =>
-          setTimeout(() => reject(new Error(`Timeout of 90s exceeded reading logs from ${host}:${port}`)), 90000)
-        )
+        zk.getAttendances().finally(() => clearTimeout(timeoutHandle)),
+        new Promise((_, reject) => {
+          timeoutHandle = setTimeout(() => reject(new Error(`Timeout of 300s exceeded reading logs from ${host}:${port}`)), 300000);
+        })
       ]);
+      if (res && res.err) {
+        throw new Error(`Incomplete log read from ${host}:${port} (${res.data ? res.data.length : 0} partial records): ${res.err.message || res.err}`);
+      }
       const records = (res && res.data) ? res.data : (Array.isArray(res) ? res : []);
 
       console.log(`📥 [DirectBiometric] Fetched ${records.length} logs from Device #${device.device_id} (${device.name})`);
