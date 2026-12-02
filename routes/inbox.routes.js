@@ -5,6 +5,7 @@ const { db } = require("../config/database");
 const { auth } = require("../middleware/auth");
 const { findEmployeeByUserId } = require("../utils/helpers");
 const { updateNotificationStatus } = require("../utils/inbox-helper");
+const { getSubordinateEmployeeIds } = require("../utils/org-tree");
 
 // Helper function to convert HH:MM to MySQL DATETIME
 function parseTime(dateStr, timeStr) {
@@ -44,16 +45,26 @@ router.get("/", auth, async (req, res) => {
             return res.status(403).json({ error: "Access denied. Valid HRMS user role required." });
         }
 
-        // Scope filter: ONLY Reporting Manager and HR can receive/view requests for their team
+        // Scope filter: Reporting Manager (org-tree for Timesheets, direct reports for other types) and HR/Admin
+        let managerScopeClause = "";
+        let managerScopeParams = [];
         if (userRole === "admin" || userRole === "hr") {
             if (req.query.viewAll === "false" || req.query.myReportsOnly === "true") {
                 whereClause += " AND (e.reporting_manager_id = ? OR n.manager_id = ?)";
                 params.push(emp ? emp.id : 0, emp ? emp.id : 0);
             }
         } else if (userRole === "manager") {
-            // Manager MUST strictly see ONLY requests from their direct reporting team members
-            whereClause += " AND e.reporting_manager_id = ? AND n.employee_id != ?";
-            params.push(emp ? emp.id : 0, emp ? emp.id : 0);
+            const subordinateIds = await getSubordinateEmployeeIds(c, emp ? emp.id : 0, false);
+            if (subordinateIds.length > 0) {
+                const placeholders = subordinateIds.map(() => "?").join(",");
+                managerScopeClause = ` AND ((n.request_type = 'Timesheet Request' AND n.employee_id IN (${placeholders})) OR (n.request_type != 'Timesheet Request' AND e.reporting_manager_id = ?)) AND n.employee_id != ?`;
+                managerScopeParams = [...subordinateIds, emp ? emp.id : 0, emp ? emp.id : 0];
+            } else {
+                managerScopeClause = " AND e.reporting_manager_id = ? AND n.employee_id != ?";
+                managerScopeParams = [emp ? emp.id : 0, emp ? emp.id : 0];
+            }
+            whereClause += managerScopeClause;
+            params.push(...managerScopeParams);
         } else {
             // Regular employee can ONLY see their own requests (cannot see or approve other employees)
             whereClause += " AND n.employee_id = ?";
@@ -147,7 +158,7 @@ router.get("/", auth, async (req, res) => {
         const [rows] = await c.query(dataQuery, dataParams);
 
         // Stats calculation (skip if skipStats is true)
-        let stats = { 
+        let stats = {
             totalRequests: total, unread: 0, pending: 0, approved: 0, rejected: 0,
             leaveCount: 0, compOffCount: 0, attendanceCount: 0, timesheetCount: 0, resignationCount: 0,
             wfhCount: 0, remoteCount: 0
@@ -192,9 +203,9 @@ router.get("/", auth, async (req, res) => {
                     statsParams.push(emp ? emp.id : 0, emp ? emp.id : 0);
                 }
             } else {
-                // Manager role: strictly direct reporting team members
-                statsQuery += " AND e.reporting_manager_id = ? AND n.employee_id != ?";
-                statsParams.push(emp ? emp.id : 0, emp ? emp.id : 0);
+                // Manager role: org-tree subordinates for Timesheet Request, direct reports for other types
+                statsQuery += managerScopeClause;
+                statsParams.push(...managerScopeParams);
             }
             const [statsRows] = await c.query(statsQuery, statsParams);
             if (statsRows && statsRows[0]) {
@@ -637,7 +648,7 @@ router.post("/attendance/action", auth, async (req, res) => {
             const workMode = metadata.work_mode || "Office";
             const location = metadata.location || "Office";
             const reason = metadata.reason || "Regularized";
-            
+
             const firstCheckIn = parseTime(dateStr, metadata.first_check_in);
             const lastCheckOut = parseTime(dateStr, metadata.last_check_out);
 
@@ -698,7 +709,7 @@ router.post("/attendance/action", auth, async (req, res) => {
         let metadata = {};
         try {
             metadata = notification.metadata ? (typeof notification.metadata === 'string' ? JSON.parse(notification.metadata) : notification.metadata) : {};
-        } catch (jsonErr) {}
+        } catch (jsonErr) { }
 
         if (action === "Reject") {
             metadata.rejection_reason = remarks || "Rejected by Manager";
