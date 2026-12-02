@@ -1,17 +1,24 @@
 <div class="documents-tab-wrapper">
-  <!-- CATEGORY FILTER CHIPS -->
-  <div class="category-chips-bar">
-    <button 
-      *ngFor="let cat of categories" 
-      class="chip-btn" 
-      [class.active]="activeCategory === cat" 
-      (click)="selectCategory(cat)"
-    >
-      <ion-icon [name]="getCategoryIcon(cat)" *ngIf="cat !== 'All'"></ion-icon>
-      <ion-icon name="apps-outline" *ngIf="cat === 'All'"></ion-icon>
-      <span>{{ cat }}</span>
-      <span class="badge" *ngIf="cat === 'All'">{{ allDocuments.length }}</span>
-      <span class="badge" *ngIf="cat !== 'All'">{{ getCategoryCount(cat) }}</span>
+  <!-- TOP BAR: CATEGORY FILTER CHIPS + UPLOAD BUTTON -->
+  <div class="documents-top-bar">
+    <div class="category-chips-bar">
+      <button 
+        *ngFor="let cat of categories" 
+        class="chip-btn" 
+        [class.active]="activeCategory === cat" 
+        (click)="selectCategory(cat)"
+      >
+        <ion-icon [name]="getCategoryIcon(cat)" *ngIf="cat !== 'All'"></ion-icon>
+        <ion-icon name="apps-outline" *ngIf="cat === 'All'"></ion-icon>
+        <span>{{ cat }}</span>
+        <span class="badge" *ngIf="cat === 'All'">{{ allDocuments.length }}</span>
+        <span class="badge" *ngIf="cat !== 'All'">{{ getCategoryCount(cat) }}</span>
+      </button>
+    </div>
+
+    <button class="upload-primary-btn" *ngIf="canUploadDocuments" (click)="openUploadModal()">
+      <ion-icon name="cloud-upload-outline"></ion-icon>
+      <span>Upload Document</span>
     </button>
   </div>
 
@@ -21,55 +28,309 @@
     <p>Loading documents...</p>
   </div>
 
-  <!-- EMPTY STATE -->
-  <div class="placeholder-container" *ngIf="!isLoading && getFilteredDocuments().length === 0">
-    <div class="empty-icon-wrap">
-      <ion-icon name="folder-open-outline"></ion-icon>
+  <ng-container *ngIf="!isLoading">
+    <!-- DOCUMENTS PENDING FOR UPLOAD -->
+    <div class="pending-documents-card" *ngIf="canUploadDocuments && getPendingDocumentTypes().length > 0">
+      <div class="pending-header">
+        <h3 class="pending-title">Documents pending for upload</h3>
+        <span class="pending-count">
+          {{ getPendingDocumentTypes().length }} {{ getPendingDocumentTypes().length === 1 ? 'document' : 'documents' }}
+        </span>
+        <p class="pending-subtitle">List of all the documents that need to be uploaded or verified</p>
+      </div>
+
+      <div class="pending-list">
+        <div class="pending-doc-row" *ngFor="let docType of getPendingDocumentTypes()">
+          <div class="pending-doc-info">
+            <div class="pending-doc-icon">
+              <ion-icon name="document-text-outline"></ion-icon>
+            </div>
+            <div class="pending-doc-text">
+              <div class="pending-doc-name-row">
+                <span class="pending-doc-name">{{ docType.name }}</span>
+                <span class="mandatory-badge" *ngIf="docType.is_required">Mandatory</span>
+              </div>
+              <p class="pending-doc-desc" *ngIf="docType.description">{{ docType.description }}</p>
+            </div>
+          </div>
+
+          <button class="add-details-btn" (click)="openUploadModal(docType)">
+            <ion-icon name="add-outline"></ion-icon>
+            <span>Add details</span>
+          </button>
+        </div>
+      </div>
     </div>
-    <h3>No {{ activeCategory === 'All' ? '' : activeCategory }} Documents Found</h3>
-    <p>There are no uploaded documents under this section.</p>
-  </div>
 
-  <!-- DOCUMENT GRID -->
-  <div class="documents-grid" *ngIf="!isLoading && getFilteredDocuments().length > 0">
-    <div class="doc-card" *ngFor="let doc of getFilteredDocuments()">
-      <div class="doc-header">
-        <div class="doc-type-icon" [class]="doc.document_category?.toLowerCase() || 'other'">
-          <ion-icon [name]="getFileIcon(doc.mime_type)"></ion-icon>
+    <!-- UPLOADED DOCUMENTS SECTION HEADER -->
+    <div class="uploaded-section-header" *ngIf="getFilteredDocuments().length > 0">
+      <h3>Uploaded Documents</h3>
+      <span>{{ getFilteredDocuments().length }} {{ getFilteredDocuments().length === 1 ? 'document' : 'documents' }}</span>
+    </div>
+
+    <!-- EMPTY STATE -->
+    <div class="placeholder-container" *ngIf="getFilteredDocuments().length === 0">
+      <div class="empty-icon-wrap">
+        <ion-icon name="folder-open-outline"></ion-icon>
+      </div>
+      <h3>No {{ activeCategory === 'All' ? '' : activeCategory }} Uploaded Documents Found</h3>
+      <p>
+        {{ canUploadDocuments
+          ? 'Click "+ Add details" on a pending document above or use Upload Document.'
+          : 'There are no uploaded documents under this section.' }}
+      </p>
+    </div>
+
+    <!-- DOCUMENT GRID -->
+    <div class="documents-grid" *ngIf="getFilteredDocuments().length > 0">
+      <div class="doc-card" *ngFor="let doc of getFilteredDocuments()">
+        <div class="doc-header">
+          <div class="doc-type-icon" [class]="doc.document_category?.toLowerCase() || 'other'">
+            <ion-icon [name]="getFileIcon(doc.mime_type)"></ion-icon>
+          </div>
+          <div class="doc-meta-top">
+            <span class="category-badge" [class]="doc.document_category?.toLowerCase() || 'other'">
+              {{ doc.document_category || 'Other' }}
+            </span>
+            <span class="version-badge" *ngIf="doc.version > 1">v{{ doc.version }}</span>
+          </div>
         </div>
-        <div class="doc-meta-top">
-          <span class="category-badge" [class]="doc.document_category?.toLowerCase() || 'other'">
-            {{ doc.document_category || 'Other' }}
+
+        <div class="doc-body">
+          <h4 class="doc-name" [title]="doc.document_name">{{ doc.document_name }}</h4>
+          <p class="doc-type">{{ doc.document_type_name }}</p>
+          
+          <div class="doc-details">
+            <span class="fy-tag" *ngIf="doc.financial_year">
+              <ion-icon name="calendar-outline"></ion-icon> {{ doc.financial_year }}
+            </span>
+            <span class="size-tag">
+              <ion-icon name="document-text-outline"></ion-icon> {{ formatFileSize(doc.file_size) }}
+            </span>
+          </div>
+
+          <!-- EXTRACTED / UPLOADED DOCUMENT DETAILS -->
+          <div class="doc-extracted-details" *ngIf="getParsedDocDetails(doc).length > 0">
+            <div class="detail-item" *ngFor="let item of getParsedDocDetails(doc)">
+              <span class="detail-label">{{ item.label }}</span>
+              <span class="detail-value" [title]="item.value">{{ item.value }}</span>
+            </div>
+          </div>
+
+          <p class="doc-date">Uploaded: {{ doc.uploaded_at | date:'mediumDate' }}</p>
+          <p class="doc-remarks" *ngIf="getPlainRemarks(doc)"><em>Note: {{ getPlainRemarks(doc) }}</em></p>
+        </div>
+
+        <div class="doc-actions">
+          <button class="action-btn preview-btn" (click)="previewDocument(doc)" title="Preview Document">
+            <ion-icon name="eye-outline"></ion-icon>
+            <span>Preview</span>
+          </button>
+          <button class="action-btn download-btn" (click)="downloadDocument(doc)" title="Download Document">
+            <ion-icon name="download-outline"></ion-icon>
+            <span>Download</span>
+          </button>
+          <button class="action-btn replace-btn" *ngIf="canUploadDocuments" (click)="openReplaceModal(doc)" title="Update / Replace Document">
+            <ion-icon name="refresh-outline"></ion-icon>
+          </button>
+        </div>
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- LEFT-SIDE DRAWER: UPLOAD DOCUMENT DETAILS -->
+  <ion-modal
+    [isOpen]="showUploadModal"
+    (didDismiss)="closeUploadModal()"
+    cssClass="left-drawer-ion-modal"
+  >
+    <ng-template>
+      <div class="left-drawer-panel">
+        <div class="drawer-header">
+          <h3>Upload {{ selectedUploadDocType?.name || 'Document' }} Details</h3>
+          <button class="drawer-close-btn" (click)="closeUploadModal()" aria-label="Close">
+            <ion-icon name="close-outline"></ion-icon>
+          </button>
+        </div>
+
+      <div class="drawer-body">
+        <!-- Document Type Selector (when not locked from "+ Add details") -->
+        <div class="drawer-field-group" *ngIf="!isDocTypeLocked">
+          <label>Document Type <span class="req">*</span></label>
+          <select
+            [(ngModel)]="uploadModel.document_type_id"
+            (ngModelChange)="onDocTypeChange($event)"
+          >
+            <option value="">Select Document Type...</option>
+            <option *ngFor="let type of documentTypes" [value]="type.id">
+              {{ type.name }} ({{ type.category }}){{ type.is_required ? ' - Mandatory' : '' }}
+            </option>
+          </select>
+        </div>
+
+        <!-- Document Heading -->
+        <div class="drawer-doc-heading" *ngIf="selectedUploadDocType">
+          <span class="doc-badge-icon">
+            <ion-icon [name]="getCategoryIcon(selectedUploadDocType.category)"></ion-icon>
           </span>
-          <span class="version-badge" *ngIf="doc.version > 1">v{{ doc.version }}</span>
+          <span class="doc-heading-name">{{ selectedUploadDocType.name }}</span>
+        </div>
+
+        <!-- Dashed File Upload Button -->
+        <div class="drawer-upload-section">
+          <input
+            type="file"
+            id="empDocFileInput"
+            accept=".png,.jpg,.jpeg,.doc,.docx,.pdf,.xlsx,.xls"
+            (change)="onUploadFileSelected($event)"
+            hidden
+          />
+          <label for="empDocFileInput" class="dashed-upload-btn" [class.has-file]="!!uploadFileName">
+            <ion-icon name="cloud-upload-outline"></ion-icon>
+            <span *ngIf="!uploadFileName">Upload {{ selectedUploadDocType?.name || 'Document' }}</span>
+            <span *ngIf="uploadFileName" class="selected-file-label">
+              {{ uploadFileName }} ({{ formatFileSize(uploadFileSize) }})
+            </span>
+          </label>
+          <p class="upload-helper-text">
+            Supported file types are .png, .jpg, .jpeg, .doc, .docx, .pdf, .xlsx, .xls Max file size supported is 20 MB
+          </p>
+
+          <!-- OCR STATUS BANNER -->
+          <div class="ocr-status-banner" *ngIf="isOcrScanning || ocrStatusMessage" [class]="ocrStatusType">
+            <div class="ocr-status-left">
+              <ion-spinner name="crescent" *ngIf="isOcrScanning"></ion-spinner>
+              <ion-icon name="sparkles-outline" *ngIf="!isOcrScanning && ocrStatusType === 'success'"></ion-icon>
+              <ion-icon name="information-circle-outline" *ngIf="!isOcrScanning && ocrStatusType !== 'success'"></ion-icon>
+              <span>{{ ocrStatusMessage }}</span>
+            </div>
+            <button
+              type="button"
+              class="ocr-rescan-btn"
+              *ngIf="!isOcrScanning && uploadModel.file"
+              (click)="runOcrExtraction(uploadModel.file)"
+            >
+              Re-scan
+            </button>
+          </div>
+        </div>
+
+        <!-- 2-Column Dynamic Details Form -->
+        <div class="drawer-form-grid" *ngIf="activeDetailFields.length > 0">
+          <div class="drawer-field-group" *ngFor="let field of activeDetailFields">
+            <label>{{ field.label }}</label>
+
+            <input
+              *ngIf="field.type === 'text'"
+              type="text"
+              [(ngModel)]="uploadDetails[field.key]"
+              [placeholder]="field.placeholder || ''"
+            />
+
+            <input
+              *ngIf="field.type === 'date'"
+              type="date"
+              [(ngModel)]="uploadDetails[field.key]"
+              [placeholder]="field.placeholder || ''"
+            />
+
+            <select
+              *ngIf="field.type === 'select'"
+              [(ngModel)]="uploadDetails[field.key]"
+            >
+              <option value="">Select</option>
+              <option *ngFor="let opt of field.options" [value]="opt">{{ opt }}</option>
+            </select>
+          </div>
         </div>
       </div>
 
-      <div class="doc-body">
-        <h4 class="doc-name" [title]="doc.document_name">{{ doc.document_name }}</h4>
-        <p class="doc-type">{{ doc.document_type_name }}</p>
-        
-        <div class="doc-details">
-          <span class="fy-tag" *ngIf="doc.financial_year">
-            <ion-icon name="calendar-outline"></ion-icon> {{ doc.financial_year }}
-          </span>
-          <span class="size-tag">
-            <ion-icon name="document-text-outline"></ion-icon> {{ formatFileSize(doc.file_size) }}
-          </span>
-        </div>
-
-        <p class="doc-date">Uploaded: {{ doc.uploaded_at | date:'mediumDate' }}</p>
-        <p class="doc-remarks" *ngIf="doc.remarks"><em>Note: {{ doc.remarks }}</em></p>
-      </div>
-
-      <div class="doc-actions">
-        <button class="action-btn preview-btn" (click)="previewDocument(doc)" title="Preview Document">
-          <ion-icon name="eye-outline"></ion-icon>
-          <span>Preview</span>
+      <div class="drawer-footer">
+        <button class="btn-cancel" (click)="closeUploadModal()" [disabled]="isSubmittingUpload">Cancel</button>
+        <button
+          class="btn-save"
+          (click)="submitUpload()"
+          [disabled]="!uploadModel.document_type_id || !uploadModel.file || isSubmittingUpload"
+        >
+          <ion-spinner name="crescent" *ngIf="isSubmittingUpload"></ion-spinner>
+          <span>{{ isSubmittingUpload ? 'Saving...' : 'Save' }}</span>
         </button>
-        <button class="action-btn download-btn" (click)="downloadDocument(doc)" title="Download Document">
-          <ion-icon name="download-outline"></ion-icon>
-          <span>Download</span>
+      </div>
+      </div>
+    </ng-template>
+  </ion-modal>
+
+  <!-- REPLACE DOCUMENT MODAL -->
+  <div class="form-modal-overlay" *ngIf="showReplaceModal">
+    <div class="form-modal-card">
+      <div class="modal-header">
+        <div class="header-title">
+          <ion-icon name="refresh-outline"></ion-icon>
+          <h3>Update / Replace Document</h3>
+        </div>
+        <button class="close-modal-btn" (click)="closeReplaceModal()">
+          <ion-icon name="close-outline"></ion-icon>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group col">
+            <label>Document Title</label>
+            <input
+              type="text"
+              [(ngModel)]="replaceModel.document_name"
+              placeholder="Document title"
+            />
+          </div>
+          <div class="form-group col">
+            <label>Financial Year (Optional)</label>
+            <select [(ngModel)]="replaceModel.financial_year">
+              <option value="">N/A</option>
+              <option *ngFor="let fy of financialYears" [value]="fy">{{ fy }}</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>New File (Optional if updating details only)</label>
+          <div class="file-picker-box">
+            <input
+              type="file"
+              id="empDocReplaceFileInput"
+              accept=".png,.jpg,.jpeg,.doc,.docx,.pdf,.xlsx,.xls"
+              (change)="onReplaceFileSelected($event)"
+              hidden
+            />
+            <label for="empDocReplaceFileInput" class="file-picker-label">
+              <ion-icon name="document-attach-outline"></ion-icon>
+              <div class="file-picker-text">
+                <span class="file-name">{{ replaceFileName || 'Click to choose replacement file' }}</span>
+                <span class="file-size" *ngIf="replaceFileSize">{{ formatFileSize(replaceFileSize) }}</span>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Remarks / Notes</label>
+          <textarea
+            rows="2"
+            [(ngModel)]="replaceModel.remarks"
+            placeholder="Add any notes..."
+          ></textarea>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn-secondary" (click)="closeReplaceModal()" [disabled]="isSubmittingReplace">Cancel</button>
+        <button
+          class="btn-primary"
+          (click)="submitReplace()"
+          [disabled]="isSubmittingReplace"
+        >
+          <ion-spinner name="crescent" *ngIf="isSubmittingReplace"></ion-spinner>
+          <span>{{ isSubmittingReplace ? 'Updating...' : 'Save Changes' }}</span>
         </button>
       </div>
     </div>

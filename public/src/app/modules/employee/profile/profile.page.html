@@ -247,7 +247,8 @@
         <app-profile-tab *ngSwitchCase="'profile'" [currentEmployee]="currentEmployee"
           [isOwnProfile]="isOwnProfile"></app-profile-tab>
         <app-job-tab *ngSwitchCase="'job'" [currentEmployee]="currentEmployee"></app-job-tab>
-        <app-document-tab *ngSwitchCase="'documents'" [currentEmployee]="currentEmployee"></app-document-tab>
+        <app-document-tab *ngSwitchCase="'documents'" [currentEmployee]="currentEmployee"
+          [isOwnProfile]="isOwnProfile"></app-document-tab>
         <app-assets-tab *ngSwitchCase="'assets'" [currentEmployee]="currentEmployee"></app-assets-tab>
         <app-leaves-tab *ngSwitchCase="'leaves'" [currentEmployee]="currentEmployee"></app-leaves-tab>
       </ng-container>

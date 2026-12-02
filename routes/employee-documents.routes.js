@@ -29,6 +29,16 @@ const upload = multer({
     limits: { fileSize: 25 * 1024 * 1024 } // 25MB max
 });
 
+/**
+ * Returns true if user is admin/hr or owns the target employee_id.
+ */
+async function canAccessEmployeeDocs(user, targetEmployeeId) {
+    const userRole = (user?.role || '').toLowerCase();
+    if (['admin', 'hr'].includes(userRole)) return true;
+    const currentEmp = await findEmployeeByUserId(user?.id);
+    return !!(currentEmp && Number(currentEmp.id) === Number(targetEmployeeId));
+}
+
 /* ==========================================================================
    DOCUMENT TYPES MASTER API
    ========================================================================== */
@@ -227,9 +237,9 @@ router.get("/employee-documents/:employeeId", auth, async (req, res) => {
 
 /**
  * POST /api/employee-documents/upload
- * Upload individual document (HR/Admin only)
+ * Upload individual document (HR/Admin or employee for own profile)
  */
-router.post("/employee-documents/upload", auth, hr, upload.single("file"), async (req, res) => {
+router.post("/employee-documents/upload", auth, upload.single("file"), async (req, res) => {
     try {
         if (!req.file) {
             return res.status(400).json({ error: "No document file uploaded" });
@@ -240,6 +250,12 @@ router.post("/employee-documents/upload", auth, hr, upload.single("file"), async
         if (!employee_id || !document_type_id) {
             if (fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
             return res.status(400).json({ error: "employee_id and document_type_id are required" });
+        }
+
+        const allowed = await canAccessEmployeeDocs(req.user, employee_id);
+        if (!allowed) {
+            if (fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+            return res.status(403).json({ error: "Access denied. You can only upload your own documents." });
         }
 
         const connection = await db();
@@ -583,7 +599,7 @@ router.post("/employee-documents/bulk-form16", auth, hr, upload.single("zip_file
  * PUT /api/employee-documents/:id
  * Replace document file or update details (HR/Admin only)
  */
-router.put("/employee-documents/:id", auth, hr, upload.single("file"), async (req, res) => {
+router.put("/employee-documents/:id", auth, upload.single("file"), async (req, res) => {
     try {
         const docId = parseInt(req.params.id);
         const { document_name, remarks, financial_year } = req.body;
@@ -597,6 +613,11 @@ router.put("/employee-documents/:id", auth, hr, upload.single("file"), async (re
         }
 
         const doc = existing[0];
+        const allowed = await canAccessEmployeeDocs(req.user, doc.employee_id);
+        if (!allowed) {
+            if (req.file && fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+            return res.status(403).json({ error: "Access denied. You can only update your own documents." });
+        }
         let newFilePath = doc.file_path;
         let newFileSize = doc.file_size;
         let newMimeType = doc.mime_type;
