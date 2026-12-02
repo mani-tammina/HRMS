@@ -112,6 +112,9 @@ router.get("/", auth, async (req, res) => {
         const allowedSortFields = ["created_at", "priority", "status", "is_read"];
         const actualSortField = allowedSortFields.includes(sortField) ? `n.${sortField}` : "n.created_at";
 
+        // Deduplicate notifications that share the same (request_type, request_id)
+        whereClause += " AND (n.request_id IS NULL OR NOT EXISTS (SELECT 1 FROM inbox_notifications n2 WHERE n2.request_type = n.request_type AND n2.request_id = n.request_id AND n2.is_archived = n.is_archived AND n2.notification_id < n.notification_id))";
+
         // Fast total count (always join employees so whereClause works with e.reporting_manager_id and search)
         let countQuery = "SELECT COUNT(*) as total FROM inbox_notifications n LEFT JOIN employees e ON n.employee_id = e.id" + whereClause;
         const [countRows] = await c.query(countQuery, params);
@@ -167,6 +170,13 @@ router.get("/", auth, async (req, res) => {
                 FROM inbox_notifications n
                 LEFT JOIN employees e ON n.employee_id = e.id
                 WHERE n.is_archived = 0
+                AND (n.request_id IS NULL OR NOT EXISTS (
+                    SELECT 1 FROM inbox_notifications n2
+                    WHERE n2.request_type = n.request_type
+                      AND n2.request_id = n.request_id
+                      AND n2.is_archived = n.is_archived
+                      AND n2.notification_id < n.notification_id
+                ))
             `;
             const statsParams = [];
             if (isMonthSelected) {

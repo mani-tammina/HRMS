@@ -255,6 +255,7 @@
         left: 8%;
         animation-delay: 0s;
       }
+
       &.spark-2 {
         top: 260px;
         right: 9%;
@@ -262,6 +263,7 @@
         background: #818CF8;
         box-shadow: 0 0 8px 2px rgba(129, 140, 248, 0.6);
       }
+
       &.spark-3 {
         top: 520px;
         left: 6%;
@@ -269,6 +271,7 @@
         width: 5px;
         height: 5px;
       }
+
       &.spark-4 {
         top: 560px;
         right: 7%;
@@ -357,7 +360,7 @@
             img {
               width: 18px;
               height: 18px;
-              object-fit: contain;
+              object-fit: scale-down;
               transition: transform 0.2s ease;
             }
 
@@ -430,7 +433,7 @@
               .profile-pic {
                 width: 100%;
                 height: 100%;
-                object-fit: cover;
+                object-fit: scale-down;
                 display: block;
                 transition: transform 0.3s ease;
               }
@@ -767,6 +770,7 @@
     background: transparent;
 
     ::ng-deep {
+
       .details-card,
       .ion-card,
       ion-card,
@@ -786,9 +790,11 @@
   0% {
     transform: translate(0, 0) scale(1);
   }
+
   50% {
     transform: translate(6px, -14px) scale(1.04);
   }
+
   100% {
     transform: translate(-5px, -8px) scale(0.98);
   }
@@ -798,9 +804,11 @@
   0% {
     transform: translate(0, 0);
   }
+
   50% {
     transform: translate(-8px, -16px);
   }
+
   100% {
     transform: translate(6px, -6px);
   }
@@ -810,9 +818,11 @@
   0% {
     transform: translate(0, 0) scale(1);
   }
+
   50% {
     transform: translate(7px, -12px) scale(1.03);
   }
+
   100% {
     transform: translate(-6px, -16px) scale(0.97);
   }
@@ -822,9 +832,11 @@
   0% {
     transform: translate(0, 0) rotate(45deg);
   }
+
   50% {
     transform: translate(-7px, -15px) rotate(48deg);
   }
+
   100% {
     transform: translate(8px, -8px) rotate(42deg);
   }
@@ -834,9 +846,11 @@
   0% {
     transform: translate(0, 0) scale(1);
   }
+
   50% {
     transform: translate(8px, -14px) scale(1.06);
   }
+
   100% {
     transform: translate(-6px, -10px) scale(0.96);
   }
@@ -846,9 +860,11 @@
   0% {
     transform: translate(0, 0) rotate(0deg);
   }
+
   50% {
     transform: translate(-6px, -16px) rotate(3deg);
   }
+
   100% {
     transform: translate(6px, -10px) rotate(-2deg);
   }
@@ -858,6 +874,7 @@
   from {
     transform: rotate(0deg);
   }
+
   to {
     transform: rotate(360deg);
   }
@@ -868,6 +885,7 @@
     transform: scale(0.92);
     opacity: 0.6;
   }
+
   100% {
     transform: scale(1.08);
     opacity: 1;
@@ -879,9 +897,11 @@
     transform: translateY(0) scale(0.85);
     opacity: 0.35;
   }
+
   50% {
     opacity: 0.85;
   }
+
   100% {
     transform: translateY(-24px) scale(1.2);
     opacity: 0.35;
@@ -892,6 +912,7 @@
   0% {
     transform: translate(0, 0) scale(1);
   }
+
   100% {
     transform: translate(40px, 30px) scale(1.08);
   }
@@ -901,6 +922,7 @@
   0% {
     transform: translate(0, 0) scale(1);
   }
+
   100% {
     transform: translate(-40px, -35px) scale(1.12);
   }
@@ -911,6 +933,7 @@
     opacity: 0;
     transform: translateY(12px);
   }
+
   100% {
     opacity: 1;
     transform: translateY(0);
@@ -922,6 +945,7 @@
     opacity: 0;
     transform: scale(0.88);
   }
+
   100% {
     opacity: 1;
     transform: scale(1);
@@ -933,6 +957,7 @@
     opacity: 0;
     transform: translateY(8px);
   }
+
   100% {
     opacity: 1;
     transform: translateY(0);
@@ -944,6 +969,7 @@
     opacity: 0;
     transform: translateY(12px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -1001,7 +1027,7 @@
       .preview-img {
         width: 100%;
         height: 100%;
-        object-fit: cover;
+        object-fit: scale-down;
         border-radius: vars.$radius-md;
       }
 
@@ -1143,6 +1169,7 @@
 @media (max-width: 1100px) {
   .profile-page-content {
     .animated-bg-layer {
+
       .shape-pos-3,
       .shape-pos-4,
       .shape-pos-5,
@@ -1150,10 +1177,12 @@
       .micro-spark {
         display: none; // Reduce decorative shapes on medium screens
       }
+
       .shape-pos-1 {
         left: 10px;
         opacity: 0.6;
       }
+
       .shape-pos-2 {
         right: 10px;
         opacity: 0.6;
@@ -1199,10 +1228,12 @@
 @media (max-width: 768px) {
   .profile-page-content {
     .animated-bg-layer {
+
       .abstract-shape,
       .micro-spark {
         display: none !important; // Hide floating shapes on mobile to avoid clutter & overflow
       }
+
       .ambient-orb {
         opacity: 0.35; // Keep subtle glowing gradients only
       }
@@ -1271,6 +1302,7 @@
 // ─────────────────────────────────────────────────────────────
 
 @media (prefers-reduced-motion: reduce) {
+
   *,
   *::before,
   *::after {

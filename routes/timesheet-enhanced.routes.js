@@ -12,20 +12,17 @@ const { createInboxNotification, updateNotificationStatus } = require("../utils/
 const { getAncestorManagerIds, getSubordinateEmployeeIds } = require("../utils/org-tree");
 
 async function notifyReportingChain(c, emp, referenceId, title, message, metadata) {
-  const managerIds = await getAncestorManagerIds(c, emp.id);
-  for (const mgrId of managerIds) {
-    await createInboxNotification(
-      c,
-      emp.id,
-      mgrId,
-      "Timesheet Request",
-      referenceId,
-      title,
-      message,
-      "Medium",
-      metadata
-    );
-  }
+  await createInboxNotification(
+    c,
+    emp.id,
+    emp.reporting_manager_id || null,
+    "Timesheet Request",
+    referenceId,
+    title,
+    message,
+    "Medium",
+    metadata
+  );
 }
 const multer = require("multer");
 const path = require("path");
