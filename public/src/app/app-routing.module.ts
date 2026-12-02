@@ -130,6 +130,14 @@ const routes: Routes = [
     data: { role: ['admin', 'hr', 'finance'] }
   },
   {
+    path: '502',
+    loadComponent: () => import('./modules/auth/server-error/server-error.page').then(m => m.ServerErrorPage)
+  },
+  {
+    path: 'server-error',
+    loadComponent: () => import('./modules/auth/server-error/server-error.page').then(m => m.ServerErrorPage)
+  },
+  {
     path: '**',
     redirectTo: 'login'
   }

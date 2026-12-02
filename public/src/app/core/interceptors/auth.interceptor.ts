@@ -1,5 +1,6 @@
 import { inject } from '@angular/core';
 import { HttpInterceptorFn, HttpErrorResponse, HttpClient, HttpRequest, HttpHandlerFn, HttpEvent } from '@angular/common/http';
+import { Router } from '@angular/router';
 import { RouteGuardService } from '../services/route-guard.service';
 import { environment } from 'src/environments/environment';
 import { catchError, switchMap, throwError, BehaviorSubject, filter, take, Observable } from 'rxjs';
@@ -10,6 +11,7 @@ const refreshTokenSubject = new BehaviorSubject<string | null>(null);
 export const authInterceptor: HttpInterceptorFn = (req: HttpRequest<any>, next: HttpHandlerFn): Observable<HttpEvent<any>> => {
   const routeGuardService = inject(RouteGuardService);
   const http = inject(HttpClient);
+  const router = inject(Router);
   const env = environment;
 
   // Skip refresh requests to prevent infinite loops
@@ -31,6 +33,12 @@ export const authInterceptor: HttpInterceptorFn = (req: HttpRequest<any>, next: 
 
   return next(authReq).pipe(
     catchError((error) => {
+      if (error instanceof HttpErrorResponse && error.status === 502) {
+        const currentUrl = router.url;
+        if (!currentUrl.startsWith('/502') && !currentUrl.startsWith('/server-error')) {
+          router.navigate(['/502'], { queryParams: { returnUrl: currentUrl } });
+        }
+      }
       if (error instanceof HttpErrorResponse && error.status === 401) {
         const currentToken = localStorage.getItem('access_token') || localStorage.getItem('token');
         if (currentToken) {

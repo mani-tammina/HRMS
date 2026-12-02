@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>502 Bad Gateway | Interact</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg-page: #f8f9fd;
+      --text-primary: #0f172a;
+      --text-secondary: #334155;
+      --text-muted: #475569;
+      --danger: #dc2626;
+      --danger-pill: #e11d2e;
+      --indigo-dark: #2e1065;
+      --indigo-mid: #4338ca;
+      --violet-accent: #7c3aed;
+      --info-bg: #f3f4fc;
+      --info-border: #dce0f3;
+      --info-icon: #7c83f7;
+    }
+
+    html,
+    body {
+      height: 100%;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      background: radial-gradient(circle at 50% 45%, #ffffff 0%, #f4f6fc 60%, #eceef9 100%);
+      color: var(--text-primary);
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .page-shell {
+      position: relative;
+      min-height: 100vh;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 96px 24px 72px;
+      overflow: hidden;
+    }
+
+    /* Decorative corner waves */
+    .wave-top-left {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 520px;
+      max-width: 65vw;
+      height: auto;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .wave-bottom-right {
+      position: fixed;
+      bottom: 0;
+      right: 0;
+      width: 540px;
+      max-width: 70vw;
+      height: auto;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* Brand Header */
+    .brand-header {
+      position: fixed;
+      top: 24px;
+      left: 32px;
+      z-index: 10;
+      display: inline-flex;
+      align-items: center;
+      text-decoration: none;
+    }
+
+    .brand-logo-svg {
+      height: 36px;
+      width: auto;
+      display: block;
+    }
+
+    /* Main 2-column content */
+    .error-container {
+      position: relative;
+      z-index: 5;
+      width: 100%;
+      max-width: 1080px;
+      display: grid;
+      grid-template-columns: minmax(280px, 1fr) minmax(320px, 1.05fr);
+      align-items: center;
+      gap: 48px;
+    }
+
+    /* Left Illustration */
+    .illustration-wrap {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .server-illustration {
+      width: 100%;
+      max-width: 440px;
+      height: auto;
+      filter: drop-shadow(0 18px 34px rgba(30, 27, 75, 0.08));
+    }
+
+    /* Right Content */
+    .error-content {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 164px;
+      padding: 10px 36px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #ef233c 0%, #d90429 100%);
+      color: #ffffff;
+      font-size: 2.35rem;
+      font-weight: 800;
+      line-height: 1.05;
+      letter-spacing: 0.02em;
+      box-shadow: 0 10px 24px rgba(217, 4, 41, 0.28);
+      margin-bottom: 18px;
+    }
+
+    .error-title {
+      font-size: clamp(2rem, 3.8vw, 2.85rem);
+      font-weight: 800;
+      color: #0b1120;
+      line-height: 1.15;
+      letter-spacing: -0.025em;
+      margin-bottom: 4px;
+    }
+
+    .error-subtitle {
+      font-size: clamp(1.35rem, 2.4vw, 1.85rem);
+      font-weight: 700;
+      color: var(--danger);
+      line-height: 1.25;
+      margin-bottom: 14px;
+    }
+
+    .error-lead {
+      font-size: 1.02rem;
+      font-weight: 500;
+      color: #1e293b;
+      line-height: 1.5;
+      max-width: 460px;
+      margin-bottom: 20px;
+    }
+
+    .info-box {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      text-align: left;
+      background: var(--info-bg);
+      border: 1px solid var(--info-border);
+      border-radius: 12px;
+      padding: 16px 18px;
+      max-width: 500px;
+      margin-bottom: 26px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+    }
+
+    .info-icon {
+      flex-shrink: 0;
+      width: 24px;
+      height: 24px;
+      margin-top: 2px;
+      color: var(--info-icon);
+    }
+
+    .info-text {
+      font-size: 0.875rem;
+      line-height: 1.55;
+      color: var(--text-secondary);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 16px;
+      width: 100%;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      min-width: 176px;
+      height: 48px;
+      padding: 0 24px;
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: transform 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease, border-color 0.16s ease;
+    }
+
+    .btn svg {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #2e1065 0%, #3730a3 100%);
+      color: #ffffff;
+      border: 1px solid transparent;
+      box-shadow: 0 8px 18px rgba(46, 16, 101, 0.25);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 10px 22px rgba(46, 16, 101, 0.32);
+    }
+
+    .btn-secondary {
+      background: #ffffff;
+      color: #1e1b4b;
+      border: 1.5px solid #312e81;
+      box-shadow: 0 4px 10px rgba(15, 23, 42, 0.05);
+    }
+
+    .btn-secondary:hover {
+      background: #f5f3ff;
+      transform: translateY(-1px);
+    }
+
+    .btn:active {
+      transform: translateY(0);
+    }
+
+    .spin {
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      from {
+        transform: rotate(0deg);
+      }
+
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    @media (max-width: 860px) {
+      .page-shell {
+        padding: 96px 20px 64px;
+      }
+
+      .error-container {
+        grid-template-columns: 1fr;
+        gap: 28px;
+      }
+
+      .server-illustration {
+        max-width: 320px;
+      }
+
+      .brand-header {
+        top: 18px;
+        left: 20px;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .status-badge {
+        font-size: 1.9rem;
+        min-width: 140px;
+        padding: 8px 28px;
+      }
+
+      .actions {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .btn {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <!-- Top-Left Decorative Wave -->
+  <svg class="wave-top-left" viewBox="0 0 560 220" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <linearGradient id="tlGrad1" x1="0" y1="0" x2="520" y2="200" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#2e1065" />
+        <stop offset="55%" stop-color="#4c1d95" />
+        <stop offset="100%" stop-color="#7c3aed" />
+      </linearGradient>
+      <linearGradient id="tlGrad2" x1="0" y1="0" x2="480" y2="140" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#a78bfa" stop-opacity="0.45" />
+        <stop offset="100%" stop-color="#c4b5fd" stop-opacity="0.15" />
+      </linearGradient>
+    </defs>
+    <path d="M0 0H560C470 54 370 110 245 128C135 144 62 175 0 218V0Z" fill="url(#tlGrad2)" />
+    <path d="M0 0H510C415 36 335 88 210 105C105 119 44 150 0 184V0Z" fill="url(#tlGrad1)" />
+  </svg>
+
+  <!-- Bottom-Right Decorative Wave -->
+  <svg class="wave-bottom-right" viewBox="0 0 560 220" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <linearGradient id="brGrad1" x1="560" y1="220" x2="60" y2="40" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#2e1065" />
+        <stop offset="55%" stop-color="#4c1d95" />
+        <stop offset="100%" stop-color="#7c3aed" />
+      </linearGradient>
+      <linearGradient id="brGrad2" x1="560" y1="220" x2="20" y2="10" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#a78bfa" stop-opacity="0.5" />
+        <stop offset="100%" stop-color="#ddd6fe" stop-opacity="0.18" />
+      </linearGradient>
+    </defs>
+    <path d="M560 220H0C115 182 225 148 338 98C425 59 498 28 560 0V220Z" fill="url(#brGrad2)" />
+    <path d="M560 220H88C198 188 295 154 395 106C465 72 518 46 560 22V220Z" fill="url(#brGrad1)" />
+  </svg>
+
+  <!-- Interact Brand Logo -->
+  <a href="/Home" class="brand-header" aria-label="Interact Home">
+    <svg class="brand-logo-svg" viewBox="0 0 220 56" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="interactT1" x1="4" y1="6" x2="48" y2="52" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#00d2ff" />
+          <stop offset="55%" stop-color="#3a7bd5" />
+          <stop offset="100%" stop-color="#9d4edd" />
+        </linearGradient>
+      </defs>
+      <!-- 4-block Interact T mark -->
+      <rect x="4" y="6" width="13" height="11" rx="1.5" fill="#22d3ee" />
+      <rect x="19" y="6" width="13" height="11" rx="1.5" fill="#38bdf8" />
+      <rect x="34" y="6" width="13" height="11" rx="1.5" fill="#a855f7" />
+      <path d="M19 20H32V45L19 52V20Z" fill="url(#interactT1)" />
+      <!-- White "interact" wordmark -->
+      <text x="58" y="39" fill="#ffffff" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="31" font-weight="800" letter-spacing="-0.6">interact</text>
+    </svg>
+  </a>
+
+  <main class="page-shell">
+    <section class="error-container" aria-labelledby="error-heading">
+      <!-- Left: Server & Warning Illustration -->
+      <div class="illustration-wrap">
+        <svg class="server-illustration" viewBox="0 0 460 390" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Server gateway error illustration">
+          <defs>
+            <linearGradient id="blobGrad" x1="50" y1="40" x2="360" y2="330" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#e0e7ff" stop-opacity="0.85" />
+              <stop offset="100%" stop-color="#ede9fe" stop-opacity="0.45" />
+            </linearGradient>
+            <linearGradient id="rackBody" x1="70" y1="90" x2="210" y2="310" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#3b3f8c" />
+              <stop offset="100%" stop-color="#252862" />
+            </linearGradient>
+            <linearGradient id="rackFace" x1="70" y1="90" x2="180" y2="310" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#43479c" />
+              <stop offset="100%" stop-color="#2a2d6e" />
+            </linearGradient>
+            <linearGradient id="screenGrad" x1="210" y1="125" x2="365" y2="255" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#4f63b8" />
+              <stop offset="100%" stop-color="#3b488f" />
+            </linearGradient>
+            <linearGradient id="warnGrad" x1="230" y1="190" x2="230" y2="325" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#ff3b47" />
+              <stop offset="100%" stop-color="#dc2626" />
+            </linearGradient>
+          </defs>
+
+          <!-- Soft organic backdrop -->
+          <path d="M98 76C146 38 228 42 284 72C340 102 396 154 388 220C380 286 318 328 238 332C158 336 68 312 46 244C24 176 50 114 98 76Z" fill="url(#blobGrad)" />
+
+          <!-- Exclamation accent lines -->
+          <path d="M338 80L344 58" stroke="#ef4444" stroke-width="6" stroke-linecap="round" />
+          <path d="M356 90L370 72" stroke="#ef4444" stroke-width="6" stroke-linecap="round" />
+          <path d="M366 108L386 102" stroke="#ef4444" stroke-width="6" stroke-linecap="round" />
+
+          <!-- Floating Cloud Monitor -->
+          <rect x="206" y="128" width="154" height="114" rx="12" fill="#2e3570" />
+          <rect x="213" y="135" width="140" height="100" rx="8" fill="url(#screenGrad)" />
+          <!-- Cloud upload icon inside monitor -->
+          <path d="M298 197H268C259.7 197 253 190.3 253 182C253 174.5 258.5 168.3 265.7 167.2C268.3 159.5 275.6 154 284.2 154C295 154 303.8 162.8 303.8 173.6C303.8 174.4 303.7 175.2 303.6 176C308.4 177.5 312 182 312 187.4C312 192.7 305.7 197 298 197Z" fill="#93c5fd" fill-opacity="0.45" stroke="#bfdbfe" stroke-width="2.5" />
+          <path d="M283 190V172M283 172L276 179M283 172L290 179" stroke="#e0f2fe" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+          <!-- Mini warning on screen -->
+          <path d="M332 210L342 226H322L332 210Z" fill="#94a3b8" fill-opacity="0.7" />
+          <rect x="331" y="216" width="2" height="5" rx="1" fill="#1e293b" />
+          <circle cx="332" cy="223" r="1" fill="#1e293b" />
+
+          <!-- Ground shadow -->
+          <ellipse cx="220" cy="336" rx="172" ry="11" fill="#c7d2fe" fill-opacity="0.55" />
+
+          <!-- Background foliage left -->
+          <path d="M58 326C40 296 36 260 44 236C62 252 74 282 72 326H58Z" fill="#3b488f" />
+          <path d="M70 326C72 288 86 254 102 238C106 266 96 298 84 326H70Z" fill="#4f63b8" />
+
+          <!-- 3-Tier Server Rack -->
+          <!-- Tier 1 -->
+          <rect x="64" y="96" width="144" height="62" rx="9" fill="url(#rackFace)" />
+          <rect x="78" y="114" width="38" height="7" rx="3.5" fill="#1e2152" />
+          <rect x="78" y="130" width="38" height="7" rx="3.5" fill="#1e2152" />
+          <rect x="122" y="114" width="18" height="7" rx="3.5" fill="#1e2152" />
+          <rect x="122" y="130" width="18" height="7" rx="3.5" fill="#1e2152" />
+          <circle cx="164" cy="126" r="4.5" fill="#ef4444" />
+          <circle cx="178" cy="126" r="4.5" fill="#fbbf24" />
+          <circle cx="192" cy="126" r="4.5" fill="#f97316" />
+
+          <!-- Tier 2 -->
+          <rect x="64" y="168" width="144" height="62" rx="9" fill="url(#rackFace)" />
+          <rect x="78" y="186" width="38" height="7" rx="3.5" fill="#1e2152" />
+          <rect x="78" y="202" width="38" height="7" rx="3.5" fill="#1e2152" />
+          <rect x="122" y="186" width="18" height="7" rx="3.5" fill="#1e2152" />
+          <rect x="122" y="202" width="18" height="7" rx="3.5" fill="#1e2152" />
+          <circle cx="164" cy="198" r="4.5" fill="#60a5fa" />
+          <circle cx="178" cy="198" r="4.5" fill="#34d399" />
+          <circle cx="192" cy="198" r="4.5" fill="#a78bfa" />
+
+          <!-- Tier 3 -->
+          <rect x="64" y="240" width="144" height="72" rx="9" fill="url(#rackBody)" />
+          <rect x="78" y="260" width="38" height="7" rx="3.5" fill="#1e2152" />
+          <rect x="78" y="276" width="38" height="7" rx="3.5" fill="#1e2152" />
+          <rect x="122" y="260" width="18" height="7" rx="3.5" fill="#1e2152" />
+          <rect x="122" y="276" width="18" height="7" rx="3.5" fill="#1e2152" />
+
+          <!-- Gear Icon bottom-left -->
+          <g transform="translate(56, 260)">
+            <path d="M36 6L41 12.5L49 11L51 19L59 22L56 30L61 36L54 41L55 49L47 51L44 59L36 56L30 61L25 54L17 55L15 47L7 44L10 36L5 30L12 25L11 17L19 15L22 7L30 10L36 6Z" fill="#e0e7ff" stroke="#c7d2fe" stroke-width="2" />
+            <circle cx="33" cy="33" r="11" fill="#312e81" />
+          </g>
+
+          <!-- Potted Plant bottom-right -->
+          <g transform="translate(308, 224)">
+            <path d="M36 78C36 54 32 32 18 16C34 22 44 42 44 78H36Z" fill="#10b981" />
+            <path d="M44 78C44 48 54 20 72 10C66 32 56 54 50 78H44Z" fill="#059669" />
+            <path d="M32 78C20 62 6 52 0 42C14 44 28 58 38 78H32Z" fill="#34d399" />
+            <path d="M50 78C60 62 74 54 84 46C74 58 64 68 54 78H50Z" fill="#10b981" />
+            <path d="M22 76H62L57 108H27L22 76Z" fill="#4f46e5" />
+            <rect x="19" y="72" width="46" height="7" rx="3.5" fill="#6366f1" />
+          </g>
+
+          <!-- Prominent Red Warning Triangle -->
+          <path d="M214 196C221 184 239 184 246 196L302 296C309 308 300 323 286 323H174C160 323 151 308 158 296L214 196Z" fill="#ffffff" stroke="#e2e8f0" stroke-width="4" />
+          <path d="M218 206C223 197 237 197 242 206L292 294C297 303 290 314 280 314H180C170 314 163 303 168 294L218 206Z" fill="url(#warnGrad)" />
+          <rect x="224" y="232" width="12" height="44" rx="6" fill="#ffffff" />
+          <circle cx="230" cy="291" r="7" fill="#ffffff" />
+        </svg>
+      </div>
+
+      <!-- Right: Error Message & Actions -->
+      <div class="error-content">
+        <div class="status-badge">502</div>
+        <h1 id="error-heading" class="error-title">Server Error</h1>
+        <h2 class="error-subtitle">Bad Gateway</h2>
+        <p class="error-lead">
+          Web server received an invalid response while acting as a gateway or proxy server.
+        </p>
+
+        <div class="info-box" role="note">
+          <svg class="info-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z" />
+          </svg>
+          <p class="info-text">
+            There is a problem with the page you are looking for, and it cannot be displayed. When the Web server (while acting as a gateway or proxy) contacted the upstream content server, it received an invalid response from the content server.
+          </p>
+        </div>
+
+        <div class="actions">
+          <a href="/Home" class="btn btn-primary">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z" />
+            </svg>
+            Go to Home
+          </a>
+          <button type="button" class="btn btn-secondary" id="retryBtn" onclick="retryPage()">
+            <svg id="retryIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+              <polyline points="21 3 21 9 15 9" />
+            </svg>
+            Try Again
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    function retryPage() {
+      var icon = document.getElementById('retryIcon');
+      if (icon) {
+        icon.classList.add('spin');
+      }
+      window.location.reload();
+    }
+  </script>
+</body>
+
+</html>
