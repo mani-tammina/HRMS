@@ -37,7 +37,7 @@
 
   <!-- Rows -->
   <ion-row *ngFor="let log of currentMonthreport" class="table-row"
-    [ngClass]="{'weekoff-row': log.status === 'weekend', 'holiday-row': log.status === 'holiday', 'leave-row': log.status === 'on-leave', 'leave-pending-row': log.status === 'on-leave' && log.isLeavePending, 'penalty-row': (log.status === 'penalty' || log.status === 'absent') && !log.isNoAttendance && !isNoAttendanceEmployee}">
+    [ngClass]="{'weekoff-row': log.status === 'weekend', 'holiday-row': log.status === 'holiday', 'leave-row': log.status === 'on-leave', 'leave-pending-row': log.status === 'on-leave' && log.isLeavePending, 'penalty-row': (log.status === 'penalty' || log.status === 'absent' || log.isHalfDayPenalty) && !log.isNoAttendance && !isNoAttendanceEmployee}">
     <ion-col size="2">
       {{ log.attendance_date | date:'EEE, dd MMM' }}
       <ng-container *ngIf="log.status === 'holiday'">
@@ -48,13 +48,14 @@
       </ng-container>
       <ng-container *ngIf="log.status === 'half-day'">
         <span class="badge-leave"
-          [style.background]="log.isLeavePending ? '#fef3c7' : '#e2e8f0'"
-          [style.color]="log.isLeavePending ? '#b45309' : '#0f172a'"
-          [style.borderColor]="log.isLeavePending ? '#fde68a' : '#cbd5e1'"
-          [title]="log.isLeavePending ? ((log.leaveType || 'Half Day') + ' (Pending Approval)') : (log.leaveType || 'Half Day')"
+          [style.background]="log.isHalfDayPenalty ? '#fee2e2' : (log.isLeavePending ? '#fef3c7' : '#e2e8f0')"
+          [style.color]="log.isHalfDayPenalty ? '#b91c1c' : (log.isLeavePending ? '#b45309' : '#0f172a')"
+          [style.borderColor]="log.isHalfDayPenalty ? '#fca5a5' : (log.isLeavePending ? '#fde68a' : '#cbd5e1')"
+          [title]="log.isHalfDayPenalty ? ((log.leaveType || 'Half Day') + ' + Half-Day Penalty (No Log)') : (log.isLeavePending ? ((log.leaveType || 'Half Day') + ' (Pending Approval)') : (log.leaveType || 'Half Day'))"
           style="font-weight: 700; border: 1px solid;">
           {{ getHalfDayNotation(log) }}
         </span>
+        <span *ngIf="log.isHalfDayPenalty" class="badge-penalty" style="margin-left: 4px;">HALF PENALTY</span>
       </ng-container>
       <ng-container *ngIf="log.status === 'weekend'">
         <span class="badge-woff">W-OFF</span>
@@ -159,7 +160,7 @@
         </div>
 
         <!-- Regularization Button for HR -->
-        <ion-button *ngIf="isHRView && (log.status === 'penalty' || log.status === 'absent') && !log.isNoAttendance && !isNoAttendanceEmployee" fill="clear"
+        <ion-button *ngIf="isHRView && (log.status === 'penalty' || log.status === 'absent' || log.isHalfDayPenalty) && !log.isNoAttendance && !isNoAttendanceEmployee" fill="clear"
           color="primary" class="regularize-btn" (click)="openRegularizeModal(log); $event.stopPropagation()">
           <ion-icon name="create-outline" slot="icon-only"></ion-icon>
         </ion-button>

@@ -377,6 +377,23 @@ export class AttendanceLogComponent implements OnInit, OnDestroy, OnChanges {
     });
   }
 
+  private isPastPenaltyThreshold(date: string): boolean {
+    const now = new Date();
+    const logD = new Date(date);
+    const shiftStartStr = this.shiftPolicy?.start_time || '09:00:00';
+    const [sh, sm, ss] = shiftStartStr.split(':').map(Number);
+    const shiftStart = new Date(logD);
+    shiftStart.setHours(sh || 9, sm || 0, ss || 0, 0);
+
+    const userLeavePlanId = this.employeeProfile?.leave_plan_id || this.employeeProfile?.LeavePlanId;
+    const config = this.missingLogConfigs.find(c => c.leave_plan_id === userLeavePlanId);
+    const thresholdHours = config ? config.threshold_hours : 24;
+
+    const penaltyThreshold = new Date(shiftStart);
+    penaltyThreshold.setHours(penaltyThreshold.getHours() + thresholdHours);
+    return now > penaltyThreshold;
+  }
+
   getHalfDayNotation(log: any): string {
     if (!log) return 'HD';
     if (log.halfCode) {
@@ -529,14 +546,32 @@ export class AttendanceLogComponent implements OnInit, OnDestroy, OnChanges {
           );
 
           if (leaveDetail && leaveDetail.isHalfDay) {
+            const isToday = this.islogToday(date);
+            let halfCode = leaveDetail.halfCode;
+            let isHalfDayPenalty = false;
+            let otherHalfStatus: 'present' | 'absent' | 'penalty' = hasRealLogs ? 'present' : 'absent';
+
+            if (!hasRealLogs && !isToday && !isNoAttendance && !isWeekOff && !holiday) {
+              const isPenalty = (existing?.other_half_status === 'penalty') || (existing?.status === 'penalty') || this.isPastPenaltyThreshold(date);
+              const sess = String(leaveDetail.halfDaySession || '').toLowerCase();
+              const marker = isPenalty ? 'PEN' : 'A';
+              halfCode = (sess.includes('first') || sess.includes('1st'))
+                ? `${leaveDetail.typeCode}:${marker}`
+                : `${marker}:${leaveDetail.typeCode}`;
+              isHalfDayPenalty = isPenalty;
+              otherHalfStatus = isPenalty ? 'penalty' : 'absent';
+            }
+
             return {
               ...(existing || {}),
               attendance_date: date,
               status: 'half-day',
               leaveType: leaveDetail.leaveType,
-              halfCode: leaveDetail.halfCode,
+              halfCode,
               leaveStatus: leaveDetail.status,
               isLeavePending: leaveDetail.isPending,
+              isHalfDayPenalty,
+              otherHalfStatus,
               noLogs: !hasRealLogs
             };
           }
@@ -612,13 +647,7 @@ export class AttendanceLogComponent implements OnInit, OnDestroy, OnChanges {
               }
             }
             if (updatedExisting.status === 'half-day' || updatedExisting.status === 'half_day') {
-              if (!leaveDetail?.isHalfDay && !updatedExisting.isHalfDay && !updatedExisting.leaveCode) {
-                const nLower = String(updatedExisting.notes || '').toLowerCase();
-                const isRealLeave = ['sick', 'casual', 'maternity', 'marriage', 'privilege', 'earned', 'lop', 'ul', 'loss of pay'].some(t => nLower.includes(t));
-                if (!isRealLeave) {
-                  updatedExisting.status = 'present';
-                }
-              }
+              updatedExisting.status = 'half-day';
             }
             if (existing.status === 'on-leave') {
               updatedExisting.noLogs = true;
@@ -655,24 +684,7 @@ export class AttendanceLogComponent implements OnInit, OnDestroy, OnChanges {
           }
 
           let defaultStatus = 'absent';
-          const now = new Date();
-          const logD = new Date(date);
-
-          // Get shift start time for this day (fallback to 09:00:00)
-          const shiftStartStr = this.shiftPolicy?.start_time || '09:00:00';
-          const [sh, sm, ss] = shiftStartStr.split(':').map(Number);
-          const shiftStart = new Date(logD);
-          shiftStart.setHours(sh, sm, ss || 0, 0);
-
-          // Penalty kicks in based on missing log configuration for user's leave plan
-          const userLeavePlanId = this.employeeProfile?.leave_plan_id || this.employeeProfile?.LeavePlanId;
-          const config = this.missingLogConfigs.find(c => c.leave_plan_id === userLeavePlanId);
-          const thresholdHours = config ? config.threshold_hours : 24; // Default to 24 (previously 48 in code, but user said 24)
-
-          const penaltyThreshold = new Date(shiftStart);
-          penaltyThreshold.setHours(penaltyThreshold.getHours() + thresholdHours);
-
-          if (now > penaltyThreshold) {
+          if (this.isPastPenaltyThreshold(date)) {
             defaultStatus = 'penalty';
           } else {
             // If it's today, handle 'not-in-yet' or present from today punches
@@ -1055,7 +1067,7 @@ export class AttendanceLogComponent implements OnInit, OnDestroy, OnChanges {
       for (let i = 0; i < streamPunches.length; i++) {
         const p = streamPunches[i];
         const isAutoOut = (p.notes || '').includes('OUT Missing') || (p.notes || '').includes('Auto Clock-Out');
-        
+
         let punchType = (p.punch_type || p.direction || '').toLowerCase();
         if (punchType === 'auto' || !punchType || (isBioStream && punchType !== 'in' && punchType !== 'out')) {
           punchType = currentIn ? 'out' : 'in';
@@ -1439,7 +1451,7 @@ export class AttendanceLogComponent implements OnInit, OnDestroy, OnChanges {
 
     const statusMap: { [key: string]: string } = {
       present: 'On Time', absent: 'Absent',
-      'half-day': log.isLeavePending ? 'Half Day (Pending)' : 'Half Day',
+      'half-day': log.isHalfDayPenalty ? 'Half Day Penalty' : (log.isLeavePending ? 'Half Day (Pending)' : 'Half Day'),
       late: 'Late Arrival',
       'on-leave': log.isLeavePending ? 'On Leave (Pending)' : 'On Leave',
       'not-in-yet': 'NOT-IN-YET',
