@@ -197,34 +197,31 @@ export class MePage implements OnInit, AfterViewInit, OnDestroy {
       .subscribe(report => {
         if (report && report.length > 0) {
           const isNoAtt = (this.employeeProfile?.attendance_policy_name || "").toLowerCase().includes("no attendance") || Number(this.employeeProfile?.attendance_policy_id) === 6 || report.some((l: any) => l.isNoAttendance);
-          // Fallback client summary calculation only if monthlySummary was not loaded from API summary
-          if (!this.monthlySummary || (!this.monthlySummary.total_days && !this.monthlySummary.absent_days)) {
-            const full_present_days = report.filter(log => log.status === "present").length;
-            const half_day_logs = report.filter(log => log.status === "half-day" || log.status === "half_day");
-            const half_days_count = half_day_logs.length;
-            const half_present_days = half_day_logs.filter(log => log.otherHalfStatus !== 'absent' && log.otherHalfStatus !== 'penalty').length * 0.5;
-            const half_leave_days = half_day_logs.filter(log => Boolean(log.leaveType || log.halfCode)).length * 0.5;
-            const half_absent_days = half_day_logs.filter(log => log.otherHalfStatus === 'absent').length * 0.5;
-            const half_penalty_days = half_day_logs.filter(log => log.isHalfDayPenalty || log.otherHalfStatus === 'penalty').length * 0.5;
-            const std_absent_days = report.filter(log => log.status === "absent" && log.notes !== "LOP").length;
-            const full_leave_days = report.filter(log => log.status === "on-leave").length;
-            const explicit_lop = report.filter(log => log.status === "absent" && log.notes === "LOP").length;
-            const penalty_days = report.filter(log => log.status === "penalty").length;
+          const full_present_days = report.filter(log => log.status === "present").length;
+          const half_day_logs = report.filter(log => log.status === "half-day" || log.status === "half_day");
+          const half_days_count = half_day_logs.length;
+          const half_present_days = half_day_logs.filter(log => log.otherHalfStatus !== 'absent' && log.otherHalfStatus !== 'penalty').length * 0.5;
+          const half_leave_days = half_day_logs.filter(log => Boolean(log.leaveType || log.halfCode)).length * 0.5;
+          const half_absent_days = half_day_logs.filter(log => log.otherHalfStatus === 'absent').length * 0.5;
+          const half_penalty_days = half_day_logs.filter(log => log.isHalfDayPenalty || log.otherHalfStatus === 'penalty').length * 0.5;
+          const std_absent_days = report.filter(log => log.status === "absent" && log.notes !== "LOP").length;
+          const full_leave_days = report.filter(log => log.status === "on-leave").length;
+          const explicit_lop = report.filter(log => log.status === "absent" && log.notes === "LOP").length;
+          const penalty_days = report.filter(log => log.status === "penalty").length;
 
-            const penaltyRate = Number(this.shift_policy?.penalty_value) || 1.0;
-            const finalPenalty = isNoAtt ? 0 : (penalty_days * penaltyRate) + half_penalty_days;
-            const finalAbsent = std_absent_days + explicit_lop + penalty_days + half_absent_days + half_penalty_days;
-            const lop_days = std_absent_days + explicit_lop + half_absent_days + finalPenalty;
+          const penaltyRate = Number(this.shift_policy?.penalty_value) || 1.0;
+          const finalPenalty = isNoAtt ? 0 : (penalty_days * penaltyRate) + half_penalty_days;
+          const finalAbsent = std_absent_days + explicit_lop + penalty_days + half_absent_days + half_penalty_days;
+          const lop_days = std_absent_days + explicit_lop + half_absent_days + finalPenalty;
 
-            this.monthlySummary = {
-              ...this.monthlySummary,
-              present_days: full_present_days + half_present_days,
-              absent_days: finalAbsent,
-              leave_days: full_leave_days + half_leave_days,
-              lop_days,
-              half_days: half_days_count
-            };
-          }
+          this.monthlySummary = {
+            ...this.monthlySummary,
+            present_days: full_present_days + half_present_days,
+            absent_days: finalAbsent,
+            leave_days: full_leave_days + half_leave_days,
+            lop_days,
+            half_days: half_days_count
+          };
         }
       });
 

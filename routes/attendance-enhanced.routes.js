@@ -2481,6 +2481,7 @@ async function getUnifiedAttendanceListAndSummary(c, targetEmpId, startDate, end
     present_days: present_days,
     absent_days: absent_days,
     half_days: half_day_count,
+    penalty_days: penalty_count,
     leave_days: leave_days,
     weekend_days: weekend_days,
     holiday_days: holiday_days,
@@ -2508,6 +2509,7 @@ async function getUnifiedAttendanceListAndSummary(c, targetEmpId, startDate, end
       FROM payroll_attendance_snapshots pas
       JOIN payroll_cycles pc ON pas.cycle_id = pc.id
       WHERE pas.employee_id = ? AND pc.year = ? AND pc.month = ?
+        AND (UPPER(COALESCE(pc.status, '')) IN ('FINALIZED', 'LOCKED', 'PROCESSED', 'PAID', 'COMPLETED') OR pc.locked_at IS NOT NULL)
       ORDER BY pas.id DESC
       LIMIT 1
     `, [targetEmpId, rYearNum, rMonthNum]);
