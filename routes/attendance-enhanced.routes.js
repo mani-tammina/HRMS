@@ -2150,7 +2150,7 @@ async function getUnifiedAttendanceListAndSummary(c, targetEmpId, startDate, end
       const dWeekday = dObj.toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase();
       const isDayWeekOff = weekOffDays.includes(dWeekday);
       const cutoffHourVal = Number(cutoffHour) || 12;
-      const morningThreshold = isOvernight ? `${String(Math.floor(cutoffHourVal)).padStart(2, '0')}:${String(Math.round((cutoffHourVal % 1) * 60)).padStart(2, '0')}:00` : '12:00:00';
+    const morningThreshold = isOvernight ? `${String(Math.floor(cutoffHourVal)).padStart(2, '0')}:${String(Math.round((cutoffHourVal % 1) * 60)).padStart(2, '0')}:00` : '12:00:00';
       if ((isOvernight || isDayWeekOff) && bp.first_punch_in) {
         const pTimePart = String(bp.first_punch_in).split(' ')[1] || String(bp.first_punch_in);
         if (pTimePart < morningThreshold) {

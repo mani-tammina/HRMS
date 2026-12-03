@@ -1067,7 +1067,7 @@ export class AttendanceLogComponent implements OnInit, OnDestroy, OnChanges {
       for (let i = 0; i < streamPunches.length; i++) {
         const p = streamPunches[i];
         const isAutoOut = (p.notes || '').includes('OUT Missing') || (p.notes || '').includes('Auto Clock-Out');
-
+        
         let punchType = (p.punch_type || p.direction || '').toLowerCase();
         if (punchType === 'auto' || !punchType || (isBioStream && punchType !== 'in' && punchType !== 'out')) {
           punchType = currentIn ? 'out' : 'in';
