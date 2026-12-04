@@ -2711,27 +2711,94 @@ router.get("/report/team", auth, async (req, res) => {
       `Employee found: ${emp.FirstName} ${emp.LastName} (ID: ${emp.id})`
     );
 
-    const { date } = req.query;
+    const { date, managerId } = req.query;
     const targetDate = date || toMySQLDate(new Date());
     console.log(`Target date: ${targetDate}`);
 
     const c = await db();
 
-    // Determine which team to show based on role
-    // Current logged-in employee is always fetched separately and included first
+    const reportsCountJoin = `LEFT JOIN (
+      SELECT reporting_manager_id, COUNT(*) AS reports_count
+      FROM employees
+      WHERE EmploymentStatus = 'Working' AND reporting_manager_id IS NOT NULL
+      GROUP BY reporting_manager_id
+    ) rc ON rc.reporting_manager_id = e.id`;
+
+    // Determine which team to show based on optional managerId drill-down or role
+    // Current logged-in employee is always fetched separately and included first at top-level
     let team;
 
-    if (req.user.role === "hr") {
+    if (managerId !== undefined && managerId !== null && String(managerId).trim() !== "") {
+      const targetManagerId = parseInt(managerId, 10);
+      if (isNaN(targetManagerId)) {
+        c.end();
+        return res.status(400).json({ error: "Invalid managerId" });
+      }
+
+      const normalizedRole = String(req.user.role || "").toLowerCase().trim();
+      let isSubordinateTree = normalizedRole === "hr" || normalizedRole === "admin" || targetManagerId === emp.id;
+      let isAuthorized = isSubordinateTree;
+
+      if (!isAuthorized) {
+        // Verify targetManagerId is in the logged-in employee's reporting subtree
+        // or in their co-team (same reporting_manager_id) subtree
+        let cursorId = targetManagerId;
+        const visited = new Set([cursorId]);
+        for (let depth = 0; depth < 20 && cursorId; depth++) {
+          const [mgrRows] = await c.query(
+            `SELECT reporting_manager_id FROM employees WHERE id = ? LIMIT 1`,
+            [cursorId]
+          );
+          if (!mgrRows.length || !mgrRows[0].reporting_manager_id) break;
+          const parentId = mgrRows[0].reporting_manager_id;
+          if (parentId === emp.id) {
+            isSubordinateTree = true;
+            isAuthorized = true;
+            break;
+          }
+          if (emp.reporting_manager_id && parentId === emp.reporting_manager_id) {
+            isAuthorized = true;
+            break;
+          }
+          if (visited.has(parentId)) break;
+          visited.add(parentId);
+          cursorId = parentId;
+        }
+      }
+
+      if (!isAuthorized) {
+        c.end();
+        return res.status(403).json({ error: "Unauthorized to view this employee's reporting team" });
+      }
+
+      const [subTeam] = await c.query(
+        `SELECT e.id, e.EmployeeNumber, e.FirstName, e.LastName, e.WorkEmail, e.EmploymentStatus, e.LocationId, e.profile_image, loc.name AS LocationName,
+                CASE WHEN e.id = ? THEN 1 ELSE 0 END AS is_current_user,
+                CASE WHEN ? = 1 AND e.id != ? THEN 1 ELSE 0 END AS can_view_work_report,
+                COALESCE(rc.reports_count, 0) AS reports_count
+         FROM employees e
+         LEFT JOIN locations loc ON e.LocationId = loc.id
+         ${reportsCountJoin}
+         WHERE e.reporting_manager_id = ? AND e.EmploymentStatus = 'Working'
+         ORDER BY e.FirstName, e.LastName`,
+        [emp.id, isSubordinateTree ? 1 : 0, emp.id, targetManagerId]
+      );
+      team = subTeam;
+      console.log(`Drill-down reporting team for managerId=${targetManagerId}: ${team.length}`);
+    } else if (req.user.role === "hr") {
       // HR sees ALL employees INCLUDING themselves
       const [allEmployees] = await c.query(
         `SELECT e.id, e.EmployeeNumber, e.FirstName, e.LastName, e.WorkEmail, e.EmploymentStatus, e.LocationId, e.profile_image, loc.name AS LocationName, e.attendance_policy_id, ap.name AS attendance_policy_name,
-                CASE WHEN e.id = ? THEN 1 ELSE 0 END AS is_current_user
+                CASE WHEN e.id = ? THEN 1 ELSE 0 END AS is_current_user,
+                CASE WHEN e.id != ? THEN 1 ELSE 0 END AS can_view_work_report,
+                COALESCE(rc.reports_count, 0) AS reports_count
          FROM employees e
          LEFT JOIN locations loc ON e.LocationId = loc.id
          LEFT JOIN attendance_policies ap ON e.attendance_policy_id = ap.id
+         ${reportsCountJoin}
          WHERE e.EmploymentStatus = 'Working'
          ORDER BY is_current_user DESC, e.FirstName, e.LastName`,
-        [emp.id]
+        [emp.id, emp.id]
       );
       team = allEmployees;
       console.log(`HR: All employees count (including self): ${team.length}`);
@@ -2739,12 +2806,15 @@ router.get("/report/team", auth, async (req, res) => {
       // Manager/admin: show direct reports PLUS themselves
       const [reportingTeam] = await c.query(
         `SELECT e.id, e.EmployeeNumber, e.FirstName, e.LastName, e.WorkEmail, e.EmploymentStatus, e.LocationId, e.profile_image, loc.name AS LocationName,
-                CASE WHEN e.id = ? THEN 1 ELSE 0 END AS is_current_user
+                CASE WHEN e.id = ? THEN 1 ELSE 0 END AS is_current_user,
+                CASE WHEN e.id != ? THEN 1 ELSE 0 END AS can_view_work_report,
+                COALESCE(rc.reports_count, 0) AS reports_count
                  FROM employees e
                  LEFT JOIN locations loc ON e.LocationId = loc.id
+                 ${reportsCountJoin}
                  WHERE (e.reporting_manager_id = ? OR e.id = ?) AND e.EmploymentStatus = 'Working'
                  ORDER BY is_current_user DESC, e.FirstName, e.LastName`,
-        [emp.id, emp.id, emp.id]
+        [emp.id, emp.id, emp.id, emp.id]
       );
       team = reportingTeam;
       console.log(`Reporting team count (including self): ${team.length}`);
@@ -2753,9 +2823,12 @@ router.get("/report/team", auth, async (req, res) => {
       if (emp.reporting_manager_id) {
         const [coTeam] = await c.query(
           `SELECT e.id, e.EmployeeNumber, e.FirstName, e.LastName, e.WorkEmail, e.EmploymentStatus, e.LocationId, e.profile_image, loc.name AS LocationName,
-                  CASE WHEN e.id = ? THEN 1 ELSE 0 END AS is_current_user
+                  CASE WHEN e.id = ? THEN 1 ELSE 0 END AS is_current_user,
+                  0 AS can_view_work_report,
+                  COALESCE(rc.reports_count, 0) AS reports_count
                      FROM employees e
                      LEFT JOIN locations loc ON e.LocationId = loc.id
+                     ${reportsCountJoin}
                      WHERE e.reporting_manager_id = ? AND e.EmploymentStatus = 'Working'
                      ORDER BY is_current_user DESC, e.FirstName, e.LastName`,
           [emp.id, emp.reporting_manager_id]
@@ -2774,7 +2847,8 @@ router.get("/report/team", auth, async (req, res) => {
           LocationId: emp.LocationId,
           LocationName: null,
           profile_image: emp.profile_image,
-          is_current_user: 1
+          is_current_user: 1,
+          reports_count: 0
         }];
         console.log(`Employee has no reporting manager, showing only self`);
       }

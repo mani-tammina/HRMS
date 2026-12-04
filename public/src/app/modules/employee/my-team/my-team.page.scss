@@ -773,3 +773,142 @@
 .premium-card {
   cursor: pointer;
 }
+
+/* ═══════════════ DRILL-DOWN BREADCRUMB BAR ═══════════════ */
+.team-breadcrumb-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding: 10px 16px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+
+  .back-team-btn {
+    --border-radius: 8px;
+    font-weight: 600;
+    margin: 0;
+  }
+
+  .breadcrumb-trail {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 13px;
+  }
+
+  .breadcrumb-link {
+    background: none;
+    border: none;
+    padding: 4px 6px;
+    border-radius: 6px;
+    color: #1f74bb;
+    font-weight: 600;
+    cursor: pointer;
+    font-size: 13px;
+
+    &:hover {
+      background: #eef5fc;
+      text-decoration: underline;
+    }
+  }
+
+  .breadcrumb-sep {
+    font-size: 14px;
+    color: #94a3b8;
+  }
+
+  .breadcrumb-current {
+    font-weight: 700;
+    color: #1a2535;
+    padding: 4px 6px;
+  }
+}
+
+/* ═══════════════ CARD REPORTING TEAM ACTION ═══════════════ */
+.employee-card-wrapper {
+  display: flex;
+
+  .premium-emp-card {
+    width: 100%;
+  }
+}
+
+.premium-emp-card .card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px dashed #e6ecf4;
+
+
+    .card-pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+
+      ion-icon {
+        font-size: 14px;
+        flex-shrink: 0;
+      }
+
+      &:hover {
+        transform: translateY(-1px);
+      }
+
+      &.work-report-btn {
+        background: #f0fdfa;
+        color: #0f766e;
+        border-color: #99f6e4;
+
+        &:hover {
+          background: #ccfbf1;
+          box-shadow: 0 3px 8px rgba(15, 118, 110, 0.14);
+        }
+      }
+
+      &.reporting-team-btn {
+        background: #eff6ff;
+        color: #1d4ed8;
+        border-color: #bfdbfe;
+
+        &:hover {
+          background: #dbeafe;
+          box-shadow: 0 3px 8px rgba(29, 78, 216, 0.14);
+        }
+
+        .team-count-badge {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          min-width: 18px;
+          height: 18px;
+          padding: 0 5px;
+          border-radius: 999px;
+          background: #1d4ed8;
+          color: #ffffff;
+          font-size: 10px;
+          font-weight: 700;
+        }
+
+        .arrow-ic {
+          font-size: 12px;
+          margin-left: -2px;
+        }
+      }
+    }
+  }

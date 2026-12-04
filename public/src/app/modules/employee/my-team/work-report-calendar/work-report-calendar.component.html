@@ -1,0 +1,185 @@
+<ion-content class="work-report-page">
+  <div class="page-wrapper">
+    <!-- ═══════════ HERO HEADER BANNER ═══════════ -->
+    <div class="hero-banner">
+      <div class="hero-left">
+        <button type="button" class="back-pill-btn" (click)="goBack()">
+          <ion-icon name="arrow-back-outline"></ion-icon>
+          <span>Back to Team</span>
+        </button>
+
+        <div class="employee-identity">
+          <div class="emp-initials-avatar">{{ getEmployeeInitials() }}</div>
+          <div class="emp-text">
+            <h1>{{ employeeName || 'Employee Work Report' }}</h1>
+            <div class="emp-sub-row">
+              <span class="emp-code-badge" *ngIf="employeeNumber">{{ employeeNumber }}</span>
+              <span class="page-subtitle">Monthly Timesheet &amp; Work Log Calendar</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Monthly KPI Summary Pills -->
+      <div class="kpi-strip">
+        <div class="kpi-card total-hours">
+          <span class="kpi-value">{{ monthStats.totalHours | number:'1.0-2' }}h</span>
+          <span class="kpi-label">Total Hours</span>
+        </div>
+        <div class="kpi-card days-logged">
+          <span class="kpi-value">{{ monthStats.daysLogged }}</span>
+          <span class="kpi-label">Days Logged</span>
+        </div>
+        <div class="kpi-card approved">
+          <span class="kpi-value">{{ monthStats.approved }}</span>
+          <span class="kpi-label">Approved</span>
+        </div>
+        <div class="kpi-card pending">
+          <span class="kpi-value">{{ monthStats.pending }}</span>
+          <span class="kpi-label">Pending</span>
+        </div>
+        <div class="kpi-card rejected">
+          <span class="kpi-value">{{ monthStats.rejected }}</span>
+          <span class="kpi-label">Rejected</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="error-banner" *ngIf="errorMessage">
+      <ion-icon name="alert-circle-outline"></ion-icon>
+      <span>{{ errorMessage }}</span>
+    </div>
+
+    <!-- ═══════════ MAIN CALENDAR + DETAILS GRID ═══════════ -->
+    <ion-row class="calendar-layout-row">
+      <!-- LEFT: MONTH CALENDAR -->
+      <ion-col size="12" size-lg="8" size-xl="9" class="calendar-col">
+        <div class="calendar-card">
+          <div class="calendar-top-bar">
+            <div class="month-nav">
+              <button type="button" class="nav-arrow-btn" (click)="prevMonth()" aria-label="Previous month">
+                <ion-icon name="chevron-back-outline"></ion-icon>
+              </button>
+              <h2 class="month-title">{{ currentMonth | date: 'MMMM yyyy' }}</h2>
+              <button type="button" class="nav-arrow-btn" (click)="nextMonth()" aria-label="Next month">
+                <ion-icon name="chevron-forward-outline"></ion-icon>
+              </button>
+              <button type="button" class="today-pill-btn" *ngIf="!isCurrentMonth()" (click)="goToToday()">
+                <ion-icon name="today-outline"></ion-icon>
+                Today
+              </button>
+            </div>
+
+            <div class="status-legend">
+              <span class="legend-item"><span class="dot approved"></span> Approved</span>
+              <span class="legend-item"><span class="dot pending"></span> Pending</span>
+              <span class="legend-item"><span class="dot rejected"></span> Rejected</span>
+            </div>
+          </div>
+
+          <div class="day-header">
+            <div class="day-header-cell" *ngFor="let day of weekDays">{{ day }}</div>
+          </div>
+
+          <div *ngIf="isLoading" class="calendar-loading">
+            <ion-spinner name="crescent"></ion-spinner>
+            <p>Loading {{ currentMonth | date: 'MMMM' }} work reports...</p>
+          </div>
+
+          <div class="day-cell-row" *ngIf="!isLoading">
+            <div
+              class="day-cell"
+              *ngFor="let cd of calendarDays"
+              (click)="onSelectDate(cd)"
+              [ngClass]="{
+                'empty-cell': !cd.date,
+                'highlight-today': isTodayDay(cd),
+                'weekoffs': cd.isOff && cd.date,
+                'selected': selectedDay?.dateKey && selectedDay?.dateKey === cd.dateKey,
+                'has-logs': cd.timesheets.length > 0,
+                'cell-approved': cd.primaryStatus === 'approved',
+                'cell-pending': cd.primaryStatus === 'pending',
+                'cell-rejected': cd.primaryStatus === 'rejected'
+              }">
+              <div class="date-top">
+                <span class="date-num">{{ cd.day }}</span>
+                <span class="hours-pill" *ngIf="cd.timesheets.length > 0">{{ cd.totalHours | number:'1.0-2' }}h</span>
+              </div>
+
+              <div class="cell-footer" *ngIf="cd.date">
+                <span class="status-chip" [ngClass]="getStatusClass(cd.primaryStatus)" *ngIf="cd.timesheets.length > 0">
+                  {{ getStatusLabel(cd.primaryStatus) }}
+                </span>
+                <span class="woff-label" *ngIf="cd.isOff && cd.timesheets.length === 0">W-OFF</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </ion-col>
+
+      <!-- RIGHT: SELECTED DATE DETAILS -->
+      <ion-col size="12" size-lg="4" size-xl="3" class="details-col">
+        <div class="details-card">
+          <div class="details-header">
+            <div class="details-header-top">
+              <span class="details-eyebrow">Selected Date</span>
+              <ion-icon name="calendar-outline"></ion-icon>
+            </div>
+            <h3 class="details-date">{{ (selectedDay?.date | date: 'EEEE, MMM d, yyyy') || 'Pick a date' }}</h3>
+            <p class="details-sub" *ngIf="selectedDay && selectedDay.timesheets.length > 0">
+              {{ selectedDay.timesheets.length }} timesheet{{ selectedDay.timesheets.length > 1 ? 's' : '' }}
+              &bull; {{ selectedDay.totalHours | number:'1.0-2' }}h total
+            </p>
+          </div>
+
+          <div class="details-body">
+            <div class="empty-details" *ngIf="!selectedDay">
+              <div class="empty-icon-ring">
+                <ion-icon name="hand-left-outline"></ion-icon>
+              </div>
+              <h4>Select a Date</h4>
+              <p>Click any date on the calendar to inspect Approved, Pending, or Rejected work logs.</p>
+            </div>
+
+            <div class="empty-details" *ngIf="selectedDay && selectedDay.timesheets.length === 0">
+              <div class="empty-icon-ring muted">
+                <ion-icon name="document-text-outline"></ion-icon>
+              </div>
+              <h4>No Work Logs</h4>
+              <p>No timesheet was submitted for this date.</p>
+            </div>
+
+            <div class="timesheet-list" *ngIf="selectedDay && selectedDay.timesheets.length > 0">
+              <div
+                class="timesheet-summary-card"
+                *ngFor="let ts of selectedDay.timesheets"
+                (click)="openTimesheetPreview(ts)">
+                <div class="ts-card-top">
+                  <span class="ts-type">{{ ts.project_name || (ts.timesheet_type | titlecase) || 'Work Log' }}</span>
+                  <span class="status-chip" [ngClass]="getStatusClass(ts.status)">
+                    {{ getStatusLabel(ts.status) }}
+                  </span>
+                </div>
+
+                <div class="ts-card-meta">
+                  <span class="ts-hours">
+                    <ion-icon name="time-outline"></ion-icon>
+                    {{ ts.total_hours || 0 }}h logged
+                  </span>
+                  <span class="preview-cta">
+                    Open Work Log
+                    <ion-icon name="chevron-forward-outline"></ion-icon>
+                  </span>
+                </div>
+
+                <p class="ts-rejection" *ngIf="ts.status?.toLowerCase() === 'rejected' && ts.rejection_reason">
+                  <strong>Rejection Reason:</strong> {{ ts.rejection_reason }}
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </ion-col>
+    </ion-row>
+  </div>
+</ion-content>

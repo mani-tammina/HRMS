@@ -10,6 +10,13 @@ const routes: Routes = [
   {
     path: '',
     component: MyTeamPage
+  },
+  {
+    path: 'work-report/:employeeId',
+    loadComponent: () =>
+      import('./work-report-calendar/work-report-calendar.component').then(
+        (m) => m.WorkReportCalendarComponent
+      )
   }
 ];
 

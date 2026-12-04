@@ -1138,19 +1138,27 @@ router.get("/manager/team-timesheets/:employeeId", auth, async (req, res) => {
     const manager = await findEmployeeByUserId(req.user.id);
     if (!manager) return res.status(404).json({ error: "Manager not found" });
 
-    const { start_date, end_date, month, year } = req.query;
+    const { start_date, end_date, startDate, endDate, month, year } = req.query;
     const c = await db();
 
-    // Verify the employee is in this manager's Org Tree (direct or indirect subordinate)
-    const subIds = await getSubordinateEmployeeIds(c, manager.id);
-    if (!subIds.includes(Number(req.params.employeeId))) {
-      c.end();
-      return res
-        .status(403)
-        .json({
-          error: "You can only view timesheets for employees in your reporting tree",
-        });
+    const normalizedRole = String(req.user.role || "").toLowerCase().trim();
+    const isHROrAdmin = normalizedRole === "hr" || normalizedRole === "admin";
+
+    // Verify the employee is in this manager's Org Tree (direct or indirect subordinate), unless HR/Admin
+    if (!isHROrAdmin) {
+      const subIds = await getSubordinateEmployeeIds(c, manager.id);
+      if (!subIds.includes(Number(req.params.employeeId))) {
+        c.end();
+        return res
+          .status(403)
+          .json({
+            error: "You can only view timesheets for employees in your reporting tree",
+          });
+      }
     }
+
+    const rangeStart = start_date || startDate;
+    const rangeEnd = end_date || endDate;
 
     let query = `
             SELECT 
@@ -1164,9 +1172,9 @@ router.get("/manager/team-timesheets/:employeeId", auth, async (req, res) => {
         `;
     const params = [req.params.employeeId];
 
-    if (start_date && end_date) {
+    if (rangeStart && rangeEnd) {
       query += " AND t.date BETWEEN ? AND ?";
-      params.push(start_date, end_date);
+      params.push(rangeStart, rangeEnd);
     } else if (month && year) {
       query += " AND MONTH(t.date) = ? AND YEAR(t.date) = ?";
       params.push(month, year);

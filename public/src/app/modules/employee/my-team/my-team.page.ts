@@ -1,6 +1,7 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
-import { NavController, ModalController } from '@ionic/angular';
-import { Router } from '@angular/router';
+import { Component, OnInit, OnDestroy, ViewChild } from '@angular/core';
+import { Subscription } from 'rxjs';
+import { NavController, ModalController, IonContent } from '@ionic/angular';
+import { Router, ActivatedRoute } from '@angular/router';
 import { EmployeeService } from '../../../core/services/employee.service';
 import { AttendanceApiService } from '../../../core/services/attendance-api.service';
 import { environment } from 'src/environments/environment';
@@ -17,6 +18,7 @@ import { TeamWorkReportComponent } from './team-work-report/team-work-report.com
   standalone: false
 })
 export class MyTeamPage implements OnInit, OnDestroy {
+  @ViewChild(IonContent) content?: IonContent;
   teamMembers: any[] = [];
   filteredTeam: any[] = [];
   isLoading = false;
@@ -29,6 +31,9 @@ export class MyTeamPage implements OnInit, OnDestroy {
   userRole: string | null = null;
   teamAttendanceSummary: any = null;
   currentUserId: number | null = null; // ID of the logged-in employee
+  teamStack: Array<{ id: number; name: string; employeeNumber?: string }> = [];
+  private teamSub?: Subscription;
+  private skipNextEnterRefresh = false;
 
   // HR Search
   isHR = false;
@@ -52,10 +57,12 @@ export class MyTeamPage implements OnInit, OnDestroy {
     private attendanceService: AttendanceApiService,
     private navCtrl: NavController,
     private modalCtrl: ModalController,
-    private router: Router
+    private router: Router,
+    private route: ActivatedRoute
   ) { }
 
   ngOnInit() {
+    this.skipNextEnterRefresh = true;
     this.updateRole();
     this.loadTeamMembers();
   }
@@ -102,11 +109,17 @@ export class MyTeamPage implements OnInit, OnDestroy {
     }
 
     this.filteredTeam = filtered;
-    console.log(this.filteredTeam);
   }
 
   ionViewWillEnter() {
     this.startAttendancePolling();
+    if (this.skipNextEnterRefresh) {
+      this.skipNextEnterRefresh = false;
+      return;
+    }
+    // Silent refresh when returning to a cached My Team view
+    this.updateRole();
+    this.loadTeamMembers(this.teamMembers.length === 0);
   }
 
   ionViewWillLeave() {
@@ -115,13 +128,20 @@ export class MyTeamPage implements OnInit, OnDestroy {
 
   ngOnDestroy() {
     this.stopAttendancePolling();
+    this.teamSub?.unsubscribe();
   }
 
-  loadTeamMembers() {
-    this.isLoading = true;
-    const selectedDate = this.selectedDate.split('T')[0];
+  get activeManagerId(): number | undefined {
+    return this.teamStack.length > 0 ? this.teamStack[this.teamStack.length - 1].id : undefined;
+  }
 
-    this.employeeService.getTeamAttendanceReport(selectedDate).subscribe({
+  loadTeamMembers(showSpinner = true) {
+    this.teamSub?.unsubscribe();
+    this.isLoading = showSpinner;
+    const selectedDate = this.selectedDate.split('T')[0];
+    const managerId = this.activeManagerId;
+
+    this.teamSub = this.employeeService.getTeamAttendanceReport(selectedDate, managerId).subscribe({
       next: (res: any) => {
         // Capture the logged-in user's employee id for highlighting
         if (res?.current_user_id) {
@@ -129,17 +149,23 @@ export class MyTeamPage implements OnInit, OnDestroy {
         }
         if (res?.team_members) {
           this.teamMembers = res.team_members;
-        } else {
+        } else if (!managerId) {
           if (this.teamMembers.length === 0) {
             this.fetchBaseTeamList(selectedDate);
             return;
           }
+        } else {
+          this.teamMembers = [];
         }
         this.processAttendanceData(res);
       },
       error: (error: any) => {
         console.error('Error fetching team report:', error);
-        this.fetchBaseTeamList(selectedDate);
+        if (!managerId && this.teamMembers.length === 0) {
+          this.fetchBaseTeamList(selectedDate);
+        } else {
+          this.isLoading = false;
+        }
       }
     });
   }
@@ -225,7 +251,7 @@ export class MyTeamPage implements OnInit, OnDestroy {
     });
 
     this.attendanceStatuses = newStatuses;
-    if (this.originalTeam.length === 0) {
+    if (this.originalTeam.length === 0 && !this.activeManagerId) {
       this.originalTeam = [...this.teamMembers];
     }
     this.applyFilters();
@@ -382,8 +408,81 @@ export class MyTeamPage implements OnInit, OnDestroy {
   }
 
   navigateToMyTeam() {
+    this.teamStack = [];
     this.currentFilter = 'all';
     this.resetToToday();
+  }
+
+  hasReportingTeam(member: any): boolean {
+    return Number(member?.reports_count) > 0 && !this.isCurrentUser(member);
+  }
+
+  canViewWorkReport(member: any): boolean {
+    return Number(member?.can_view_work_report) === 1 && !this.isCurrentUser(member);
+  }
+
+  viewWorkReport(event: Event, member: any) {
+    event.stopPropagation();
+    if (!this.canViewWorkReport(member)) {
+      return;
+    }
+    const id = member.id || member.employee_id || member.EmployeeId;
+    if (!id) return;
+
+    const fullName = `${member.FirstName || ''} ${member.LastName || ''}`.trim();
+    this.router.navigate(['work-report', id], {
+      relativeTo: this.route,
+      state: {
+        employeeName: fullName || member.EmployeeNumber,
+        employeeNumber: member.EmployeeNumber
+      }
+    });
+  }
+
+  viewReportingTeam(event: Event, member: any) {
+    event.stopPropagation();
+    if (!this.hasReportingTeam(member)) {
+      return;
+    }
+    const id = member.id || member.employee_id || member.EmployeeId;
+    if (!id) return;
+
+    const fullName = `${member.FirstName || ''} ${member.LastName || ''}`.trim();
+    this.teamStack = [
+      ...this.teamStack,
+      {
+        id,
+        name: fullName || member.EmployeeNumber || `Employee #${id}`,
+        employeeNumber: member.EmployeeNumber
+      }
+    ];
+    this.searchTerm = '';
+    this.currentFilter = 'all';
+    this.loadTeamMembers();
+    this.content?.scrollToTop(250);
+  }
+
+  navigateBackTeam() {
+    if (this.teamStack.length === 0) return;
+    this.teamStack = this.teamStack.slice(0, -1);
+    this.searchTerm = '';
+    this.currentFilter = 'all';
+    this.loadTeamMembers();
+    this.content?.scrollToTop(250);
+  }
+
+  navigateToBreadcrumb(index: number) {
+    if (index < 0) {
+      if (this.teamStack.length === 0) return;
+      this.teamStack = [];
+    } else {
+      if (index >= this.teamStack.length - 1) return;
+      this.teamStack = this.teamStack.slice(0, index + 1);
+    }
+    this.searchTerm = '';
+    this.currentFilter = 'all';
+    this.loadTeamMembers();
+    this.content?.scrollToTop(250);
   }
 
   onDateChange(event: any) {
@@ -405,9 +504,10 @@ export class MyTeamPage implements OnInit, OnDestroy {
   }
 
   startAttendancePolling() {
+    this.stopAttendancePolling();
     this.pollingInterval = setInterval(() => {
       if (this.isTodaySelected()) {
-        this.loadTeamMembers();
+        this.loadTeamMembers(false);
       }
     }, 180000);
   }
@@ -415,6 +515,7 @@ export class MyTeamPage implements OnInit, OnDestroy {
   stopAttendancePolling() {
     if (this.pollingInterval) {
       clearInterval(this.pollingInterval);
+      this.pollingInterval = null;
     }
   }
 

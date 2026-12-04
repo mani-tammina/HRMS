@@ -161,10 +161,11 @@ export class EmployeeService {
     });
   }
 
-  getTeamAttendanceReport(date?: string): Observable<any> {
+  getTeamAttendanceReport(date?: string, managerId?: number): Observable<any> {
     const token = localStorage.getItem('token') || localStorage.getItem('access_token');
     let params = new HttpParams();
     if (date) params = params.set('date', date);
+    if (managerId !== undefined && managerId !== null) params = params.set('managerId', String(managerId));
     return this.http.get<any>(`${this.ATTENDANCE_API_URL}/report/team`, { params, headers: { Authorization: `Bearer ${token}` } });
   }
 

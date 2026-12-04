@@ -21,172 +21,210 @@
 
 
 
-  <!-- ═══════════ ATTENDANCE REPORTS HEADER ═══════════ -->
-  <div class="reports-header-card">
-    <div class="header-main">
-      <div class="header-title-block">
-        <h3>Attendance Reports</h3>
-        <p class="current-date-label">Showing results for: <strong>{{ selectedDate | date:'fullDate' }}</strong></p>
-      </div>
-
-      <!-- Global Search for HR -->
-      <div class="global-search-wrapper" *ngIf="isHR">
-        <ion-searchbar placeholder="Search employee globally..." [(ngModel)]="globalSearchQuery"
-          (ionInput)="onGlobalSearch()" (ionClear)="resetGlobalSearch()" class="premium-global-search"></ion-searchbar>
-      </div>
-
-      <div class="date-selector">
-        <div class="team-search">
-          <ion-searchbar (ionInput)="filterTeam($event)" [(ngModel)]="searchTerm" placeholder="Filter team..."
-            class="compact-team-search"></ion-searchbar>
+    <!-- ═══════════ ATTENDANCE REPORTS HEADER ═══════════ -->
+    <div class="reports-header-card">
+      <div class="header-main">
+        <div class="header-title-block">
+          <h3>Attendance Reports</h3>
+          <p class="current-date-label">Showing results for: <strong>{{ selectedDate | date:'fullDate' }}</strong></p>
         </div>
-        <ion-button fill="clear" color="primary" class="reset-btn" (click)="resetToToday()" *ngIf="!isTodaySelected()">
-          <ion-icon name="today-outline" slot="start"></ion-icon>
-          Back to Today
-        </ion-button>
-        <div class="date-picker-wrapper">
-          <ion-icon name="calendar-clear-outline" class="picker-filter-icon"></ion-icon>
-          <ion-datetime-button datetime="datetime"></ion-datetime-button>
-          <ion-modal [keepContentsMounted]="true">
-            <ng-template>
-              <ion-datetime id="datetime" presentation="date" [(ngModel)]="selectedDate" [max]="maxDate"
-                (ionChange)="onDateChange($event)"></ion-datetime>
-            </ng-template>
-          </ion-modal>
+
+        <!-- Global Search for HR -->
+        <div class="global-search-wrapper" *ngIf="isHR">
+          <ion-searchbar placeholder="Search employee globally..." [(ngModel)]="globalSearchQuery"
+            (ionInput)="onGlobalSearch()" (ionClear)="resetGlobalSearch()"
+            class="premium-global-search"></ion-searchbar>
+        </div>
+
+        <div class="date-selector">
+          <div class="team-search">
+            <ion-searchbar (ionInput)="filterTeam($event)" [(ngModel)]="searchTerm" placeholder="Filter team..."
+              class="compact-team-search"></ion-searchbar>
+          </div>
+          <ion-button fill="clear" color="primary" class="reset-btn" (click)="resetToToday()"
+            *ngIf="!isTodaySelected()">
+            <ion-icon name="today-outline" slot="start"></ion-icon>
+            Back to Today
+          </ion-button>
+          <div class="date-picker-wrapper">
+            <ion-icon name="calendar-clear-outline" class="picker-filter-icon"></ion-icon>
+            <ion-datetime-button datetime="datetime"></ion-datetime-button>
+            <ion-modal [keepContentsMounted]="true">
+              <ng-template>
+                <ion-datetime id="datetime" presentation="date" [(ngModel)]="selectedDate" [max]="maxDate"
+                  (ionChange)="onDateChange($event)"></ion-datetime>
+              </ng-template>
+            </ion-modal>
+          </div>
         </div>
       </div>
     </div>
-  </div>
 
-  <!-- ═══════════ PREMIUM SUMMARY CARDS ═══════════ -->
-  <div class="summary-scroll-wrapper">
-    <div class="premium-summary-grid">
-      <!-- Total Team -->
-      <div class="premium-card total" (click)="setFilter('all')" [class.active]="currentFilter === 'all'">
-        <div class="card-content">
-          <div class="card-icon"><ion-icon name="people"></ion-icon></div>
-          <div class="card-info">
-            <span class="label">Total Team</span>
-            <span class="value">{{ counts.total || 0 }}</span>
+    <!-- ═══════════ PREMIUM SUMMARY CARDS ═══════════ -->
+    <div class="summary-scroll-wrapper">
+      <div class="premium-summary-grid">
+        <!-- Total Team -->
+        <div class="premium-card total" (click)="setFilter('all')" [class.active]="currentFilter === 'all'">
+          <div class="card-content">
+            <div class="card-icon"><ion-icon name="people"></ion-icon></div>
+            <div class="card-info">
+              <span class="label">Total Team</span>
+              <span class="value">{{ counts.total || 0 }}</span>
+            </div>
           </div>
+          <div class="card-illustration"><ion-icon name="people-circle-outline"></ion-icon></div>
         </div>
-        <div class="card-illustration"><ion-icon name="people-circle-outline"></ion-icon></div>
-      </div>
 
-      <!-- Present -->
-      <div class="premium-card present" (click)="setFilter('present')" [class.active]="currentFilter === 'present'">
-        <div class="card-content">
-          <div class="card-icon"><ion-icon name="person-add"></ion-icon></div>
-          <div class="card-info">
-            <span class="label">Present</span>
-            <span class="value">{{ counts.present || 0 }}</span>
+        <!-- Present -->
+        <div class="premium-card present" (click)="setFilter('present')" [class.active]="currentFilter === 'present'">
+          <div class="card-content">
+            <div class="card-icon"><ion-icon name="person-add"></ion-icon></div>
+            <div class="card-info">
+              <span class="label">Present</span>
+              <span class="value">{{ counts.present || 0 }}</span>
+            </div>
           </div>
+          <div class="card-illustration"><ion-icon name="checkmark-done-circle-outline"></ion-icon></div>
         </div>
-        <div class="card-illustration"><ion-icon name="checkmark-done-circle-outline"></ion-icon></div>
-      </div>
 
-      <!-- Absent -->
-      <div class="premium-card absent" (click)="setFilter('absent')" [class.active]="currentFilter === 'absent'">
-        <div class="card-content">
-          <div class="card-icon"><ion-icon name="calendar-clear"></ion-icon></div>
-          <div class="card-info">
-            <span class="label">Absent</span>
-            <span class="value">{{ counts.absent || 0 }}</span>
+        <!-- Absent -->
+        <div class="premium-card absent" (click)="setFilter('absent')" [class.active]="currentFilter === 'absent'">
+          <div class="card-content">
+            <div class="card-icon"><ion-icon name="calendar-clear"></ion-icon></div>
+            <div class="card-info">
+              <span class="label">Absent</span>
+              <span class="value">{{ counts.absent || 0 }}</span>
+            </div>
           </div>
+          <div class="card-illustration"><ion-icon name="calendar-outline"></ion-icon></div>
         </div>
-        <div class="card-illustration"><ion-icon name="calendar-outline"></ion-icon></div>
-      </div>
 
-      <!-- On Leave -->
-      <div class="premium-card leave" (click)="setFilter('on_leave')" [class.active]="currentFilter === 'on_leave'">
-        <div class="card-content">
-          <div class="card-icon"><ion-icon name="airplane"></ion-icon></div>
-          <div class="card-info">
-            <span class="label">On Leave</span>
-            <span class="value">{{ counts.onLeave || 0 }}</span>
+        <!-- On Leave -->
+        <div class="premium-card leave" (click)="setFilter('on_leave')" [class.active]="currentFilter === 'on_leave'">
+          <div class="card-content">
+            <div class="card-icon"><ion-icon name="airplane"></ion-icon></div>
+            <div class="card-info">
+              <span class="label">On Leave</span>
+              <span class="value">{{ counts.onLeave || 0 }}</span>
+            </div>
           </div>
+          <div class="card-illustration"><ion-icon name="airplane-outline"></ion-icon></div>
         </div>
-        <div class="card-illustration"><ion-icon name="airplane-outline"></ion-icon></div>
-      </div>
 
-      <!-- Not Punched (Not Checked-In) -->
-      <div class="premium-card not-punched" (click)="setFilter('not_punched')"
-        [class.active]="currentFilter === 'not_punched'">
-        <div class="card-content">
-          <div class="card-icon"><ion-icon name="hand-right"></ion-icon></div>
-          <div class="card-info">
-            <span class="label">Not Punched</span>
-            <span class="value">{{ counts.notPunched || 0 }}</span>
+        <!-- Not Punched (Not Checked-In) -->
+        <div class="premium-card not-punched" (click)="setFilter('not_punched')"
+          [class.active]="currentFilter === 'not_punched'">
+          <div class="card-content">
+            <div class="card-icon"><ion-icon name="hand-right"></ion-icon></div>
+            <div class="card-info">
+              <span class="label">Not Punched</span>
+              <span class="value">{{ counts.notPunched || 0 }}</span>
+            </div>
           </div>
+          <div class="card-illustration"><ion-icon name="hand-right-outline"></ion-icon></div>
         </div>
-        <div class="card-illustration"><ion-icon name="hand-right-outline"></ion-icon></div>
       </div>
     </div>
-  </div>
 
-  <!-- ═══════════ TEAM LIST GRID ═══════════ -->
-  <div class="team-section">
+    <!-- ═══════════ DRILL-DOWN BREADCRUMB BAR ═══════════ -->
+    <div class="team-breadcrumb-bar" *ngIf="teamStack.length > 0">
+      <ion-button size="small" fill="outline" color="primary" class="back-team-btn" (click)="navigateBackTeam()">
+        <ion-icon name="arrow-back-outline" slot="start"></ion-icon>
+        Back
+      </ion-button>
+
+      <div class="breadcrumb-trail">
+        <button type="button" class="breadcrumb-link" (click)="navigateToBreadcrumb(-1)">
+          My Team
+        </button>
+        <ng-container *ngFor="let crumb of teamStack; let i = index; let last = last">
+          <ion-icon name="chevron-forward-outline" class="breadcrumb-sep"></ion-icon>
+          <button *ngIf="!last" type="button" class="breadcrumb-link" (click)="navigateToBreadcrumb(i)">
+            {{ crumb.name }}<span *ngIf="crumb.employeeNumber"> ({{ crumb.employeeNumber }})</span>
+          </button>
+          <span *ngIf="last" class="breadcrumb-current">
+            {{ crumb.name }}<span *ngIf="crumb.employeeNumber"> ({{ crumb.employeeNumber }})</span>'s Team
+          </span>
+        </ng-container>
+      </div>
+    </div>
+
+    <!-- ═══════════ TEAM LIST GRID ═══════════ -->
+    <div class="team-section">
 
 
-    <div class="premium-team-grid" *ngIf="!isLoading; else loadingState">
-      <div class="employee-card-wrapper" [class.clickable]="isManager" *ngFor="let member of filteredTeam"
-        (click)="viewEmployeeAttendance(member)">
-        <div class="premium-emp-card" [class.current-user-card]="isCurrentUser(member)">
+      <div class="premium-team-grid" *ngIf="!isLoading; else loadingState">
+        <div class="employee-card-wrapper" [class.clickable]="isManager" *ngFor="let member of filteredTeam"
+          (click)="viewEmployeeAttendance(member)">
+          <div class="premium-emp-card" [class.current-user-card]="isCurrentUser(member)">
 
-          <!-- Left colour strip based on attendance status -->
-          <div class="card-accent" [style.background]="getAccentColor(member.id)"></div>
+            <!-- Left colour strip based on attendance status -->
+            <div class="card-accent" [style.background]="getAccentColor(member.id)"></div>
 
-          <div class="card-body">
+            <div class="card-body">
 
-            <!-- TOP: Avatar + Name + Status -->
-            <div class="card-header-row">
-              <div class="avatar-wrap" [style.border-color]="getAccentColor(member.id)">
-                <ion-avatar class="emp-avatar">
-                  <img [src]="getProfileImage(member)" onerror="this.src='assets/Profile_Picture.png'" />
-                </ion-avatar>
-              </div>
-
-              <div class="emp-info">
-                <div class="name-row">
-                  <span class="emp-name">{{ member.FirstName }} {{ member.LastName }}</span>
-                  <span class="you-badge" *ngIf="isCurrentUser(member)">You</span>
+              <!-- TOP: Avatar + Name + Status -->
+              <div class="card-header-row">
+                <div class="avatar-wrap" [style.border-color]="getAccentColor(member.id)">
+                  <ion-avatar class="emp-avatar">
+                    <img [src]="getProfileImage(member)" onerror="this.src='assets/Profile_Picture.png'" />
+                  </ion-avatar>
                 </div>
-                <span class="emp-number">{{ member.EmployeeNumber || '—' }}</span>
-                <span class="emp-dept" *ngIf="member.ProcessName">{{ member.ProcessName }}</span>
+
+                <div class="emp-info">
+                  <div class="name-row">
+                    <span class="emp-name">{{ member.FirstName }} {{ member.LastName }}</span>
+                    <span class="you-badge" *ngIf="isCurrentUser(member)">You</span>
+                  </div>
+                  <span class="emp-number">{{ member.EmployeeNumber || '—' }}</span>
+                  <span class="emp-dept" *ngIf="member.ProcessName">{{ member.ProcessName }}</span>
+                </div>
+
+                <div class="status-badge" [ngClass]="getDisplayStatusClass(member.id)">
+                  <span class="dot"></span>
+                  <span class="text">{{ getDisplayStatusText(member.id) }}</span>
+                </div>
               </div>
 
-              <div class="status-badge" [ngClass]="getDisplayStatusClass(member.id)">
-                <span class="dot"></span>
-                <span class="text">{{ getDisplayStatusText(member.id) }}</span>
+              <!-- DIVIDER -->
+              <div class="card-divider"></div>
+
+              <!-- BOTTOM: Meta info -->
+              <div class="card-meta">
+                <div class="meta-item">
+                  <ion-icon [name]="getWorkModeIcon(member)"></ion-icon>
+                  <span>{{ getWorkModeText(member) }}</span>
+                </div>
+                <div class="meta-item">
+                  <ion-icon name="mail-outline"></ion-icon>
+                  <span class="meta-mail">{{ member.WorkEmail }}</span>
+                </div>
               </div>
+
+              <!-- CARD ACTIONS (WORK REPORT & REPORTING TEAM DRILL-DOWN) -->
+              <div class="card-actions" *ngIf="hasReportingTeam(member) || canViewWorkReport(member)">
+                  title="View Work Report Calendar" (click)="viewWorkReport($event, member)">
+                  <span>Work Report</span>
+                  </button>
+                    (click)="viewReportingTeam($event, member)">
+                <ion-icon name="people-outline"></ion-icon>
+                <span>Team</span>
+                <span class="team-count-badge">{{ member.reports_count }}</span>
+                <ion-icon name="chevron-forward-outline" class="arrow-ic"></ion-icon>
+                </button>
+              </div>
+
             </div>
-
-            <!-- DIVIDER -->
-            <div class="card-divider"></div>
-
-            <!-- BOTTOM: Meta info -->
-            <div class="card-meta">
-              <div class="meta-item">
-                <ion-icon [name]="getWorkModeIcon(member)"></ion-icon>
-                <span>{{ getWorkModeText(member) }}</span>
-              </div>
-              <div class="meta-item">
-                <ion-icon name="mail-outline"></ion-icon>
-                <span class="meta-mail">{{ member.WorkEmail }}</span>
-              </div>
-            </div>
-
           </div>
         </div>
       </div>
-    </div>
 
-    <div class="empty-state" *ngIf="filteredTeam.length === 0 && !isLoading">
-      <ion-icon name="search-outline"></ion-icon>
-      <h3>No matches found</h3>
-      <p>Try refining your search keyword</p>
+      <div class="empty-state" *ngIf="filteredTeam.length === 0 && !isLoading">
+        <ion-icon name="search-outline"></ion-icon>
+        <h3>No matches found</h3>
+        <p>Try refining your search keyword</p>
+      </div>
     </div>
-  </div>
   </div>
 
   <ng-template #loadingState>
