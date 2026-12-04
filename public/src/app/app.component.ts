@@ -7,6 +7,7 @@ import { AuthService } from './core/services/auth.service';
 import { CustomIconService } from './core/services/custom-icon.service';
 import { MenuController, Platform } from '@ionic/angular';
 import { InboxService } from './modules/inbox/services/inbox.service';
+import { ProjectService } from './core/services/project.service';
 import './core/icons';
 
 @Component({
@@ -24,6 +25,9 @@ export class AppComponent implements OnInit, OnDestroy {
   userRole: string | null = null;
   isAdmin = false;
   userDesignation: string | null = null;
+  userDepartmentId: number | null = null;
+  workTrackDepartmentIds: number[] = [];
+  private workTrackConfigLoaded = false;
   currentUrl: string = '';
 
   public appPages = [
@@ -56,7 +60,7 @@ export class AppComponent implements OnInit, OnDestroy {
         { title: 'Daily Attendance', url: '/biometric/daily-records', icon: 'attendance', roles: ['admin', 'hr', 'networking'] }
       ]
     },
-  
+
   ];
 
   unreadInboxCount = 0;
@@ -70,8 +74,18 @@ export class AppComponent implements OnInit, OnDestroy {
     private customIconService: CustomIconService,
     private menuController: MenuController,
     private platform: Platform,
-    private inboxService: InboxService
+    private inboxService: InboxService,
+    private projectService: ProjectService
   ) {
+    this.projectService.workTrackDepartments$
+      .pipe(takeUntil(this.destroy$))
+      .subscribe((ids) => {
+        if (ids !== null) {
+          this.workTrackDepartmentIds = ids;
+          this.cdr.detectChanges();
+        }
+      });
+
     this.router.events.pipe(takeUntil(this.destroy$)).subscribe((event) => {
       if (event instanceof NavigationEnd) {
         this.currentUrl = event.urlAfterRedirects;
@@ -80,6 +94,7 @@ export class AppComponent implements OnInit, OnDestroy {
         this.userRole = this.routeGuardService.userRole;
         this.isAdmin = (this.userRole === 'admin' || this.userRole === 'hr');
         this.fetchProfileInfoIfNeeded();
+        this.fetchWorkTrackDepartmentsIfNeeded();
         this.fetchUnreadInboxCount();
         this.cdr.detectChanges();
       }
@@ -137,6 +152,8 @@ export class AppComponent implements OnInit, OnDestroy {
         next: (emp) => {
           if (emp) {
             this.userDesignation = (emp.designation_name || emp.designation || 'N/A').toLowerCase();
+            const deptId = emp.DepartmentId ?? emp.department_id ?? null;
+            this.userDepartmentId = deptId !== null ? Number(deptId) : null;
             this.cdr.detectChanges();
           }
         },
@@ -146,6 +163,17 @@ export class AppComponent implements OnInit, OnDestroy {
           }
         }
       });
+    }
+  }
+
+  private fetchWorkTrackDepartmentsIfNeeded() {
+    if (!this.isLoginPage && this.routeGuardService.isLoggedIn && !this.workTrackConfigLoaded) {
+      this.workTrackConfigLoaded = true;
+      this.projectService.getWorkTrackDepartments().pipe(takeUntil(this.destroy$)).subscribe();
+    } else if (this.isLoginPage || !this.routeGuardService.isLoggedIn) {
+      this.workTrackConfigLoaded = false;
+      this.userDesignation = null;
+      this.userDepartmentId = null;
     }
   }
 
@@ -186,49 +214,54 @@ export class AppComponent implements OnInit, OnDestroy {
       return false;
     }
 
-    if (page.title === 'Work Track' && (this.userDesignation?.includes('management'))) {
-      return false;
+      if (page.title === 'Work Track') {
+        if (this.userDesignation?.includes('management')) {
+          return false;
+        }
+        if (!this.userDepartmentId || !this.workTrackDepartmentIds.includes(Number(this.userDepartmentId))) {
+          return false;
+        }
+      }
+
+      if (role === 'admin' && ['Onboarding', 'Org Tree', 'Inbox'].includes(page.title)) {
+        return false;
+      }
+
+      return page.roles.includes(role);
     }
 
-    if (role === 'admin' && ['Onboarding', 'Org Tree', 'Inbox'].includes(page.title)) {
-      return false;
+    isSubmenuActive(page: any): boolean {
+      if (!page.children) return false;
+      return page.children.some((child: any) => {
+        if (!child.url) return false;
+        return this.currentUrl.toLowerCase().includes(child.url.toLowerCase());
+      });
     }
 
-    return page.roles.includes(role);
-  }
+    /**
+     * Get custom SVG icon path for a menu item
+     */
+    getCustomIconPath(iconName: string): string {
+      return this.customIconService.getIconPath(iconName);
+    }
 
-  isSubmenuActive(page: any): boolean {
-    if (!page.children) return false;
-    return page.children.some((child: any) => {
-      if (!child.url) return false;
-      return this.currentUrl.toLowerCase().includes(child.url.toLowerCase());
-    });
-  }
+    toggleSubmenu(page: any) {
+      if (page.children) {
+        page.isExpanded = !page.isExpanded;
+      }
+    }
 
-  /**
-   * Get custom SVG icon path for a menu item
-   */
-  getCustomIconPath(iconName: string): string {
-    return this.customIconService.getIconPath(iconName);
-  }
+    logout() {
+      this.authService.logout().subscribe({
+        next: () => {
+          sessionStorage.clear();
+        },
+        error: (err) => console.error('Logout failed', err)
+      });
+    }
 
-  toggleSubmenu(page: any) {
-    if (page.children) {
-      page.isExpanded = !page.isExpanded;
+    ngOnDestroy() {
+      this.destroy$.next();
+      this.destroy$.complete();
     }
   }
-
-  logout() {
-    this.authService.logout().subscribe({
-      next: () => {
-        sessionStorage.clear();
-      },
-      error: (err) => console.error('Logout failed', err)
-    });
-  }
-
-  ngOnDestroy() {
-    this.destroy$.next();
-    this.destroy$.complete();
-  }
-}

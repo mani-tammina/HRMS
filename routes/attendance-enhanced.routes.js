@@ -2150,7 +2150,7 @@ async function getUnifiedAttendanceListAndSummary(c, targetEmpId, startDate, end
       const dWeekday = dObj.toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase();
       const isDayWeekOff = weekOffDays.includes(dWeekday);
       const cutoffHourVal = Number(cutoffHour) || 12;
-    const morningThreshold = isOvernight ? `${String(Math.floor(cutoffHourVal)).padStart(2, '0')}:${String(Math.round((cutoffHourVal % 1) * 60)).padStart(2, '0')}:00` : '12:00:00';
+      const morningThreshold = isOvernight ? `${String(Math.floor(cutoffHourVal)).padStart(2, '0')}:${String(Math.round((cutoffHourVal % 1) * 60)).padStart(2, '0')}:00` : '12:00:00';
       if ((isOvernight || isDayWeekOff) && bp.first_punch_in) {
         const pTimePart = String(bp.first_punch_in).split(' ')[1] || String(bp.first_punch_in);
         if (pTimePart < morningThreshold) {
@@ -2717,6 +2717,18 @@ router.get("/report/team", auth, async (req, res) => {
 
     const c = await db();
 
+    // Load configured Work Track / Work Report department IDs
+    let configuredDeptSet = new Set();
+    try {
+      const [deptRows] = await c.query(
+        `SELECT department_id FROM work_track_departments`
+      );
+      configuredDeptSet = new Set(deptRows.map((r) => Number(r.department_id)));
+    } catch (_) {
+      // Table may not exist yet before admin configures departments
+      configuredDeptSet = new Set();
+    }
+
     const reportsCountJoin = `LEFT JOIN (
       SELECT reporting_manager_id, COUNT(*) AS reports_count
       FROM employees
@@ -2772,23 +2784,23 @@ router.get("/report/team", auth, async (req, res) => {
       }
 
       const [subTeam] = await c.query(
-        `SELECT e.id, e.EmployeeNumber, e.FirstName, e.LastName, e.WorkEmail, e.EmploymentStatus, e.LocationId, e.profile_image, loc.name AS LocationName,
-                CASE WHEN e.id = ? THEN 1 ELSE 0 END AS is_current_user,
-                CASE WHEN ? = 1 AND e.id != ? THEN 1 ELSE 0 END AS can_view_work_report,
-                COALESCE(rc.reports_count, 0) AS reports_count
+        `SELECT e.id, e.EmployeeNumber, e.FirstName, e.LastName, e.WorkEmail, e.EmploymentStatus, e.LocationId, e.DepartmentId, e.profile_image, loc.name AS LocationName,
+        CASE WHEN e.id = ? THEN 1 ELSE 0 END AS is_current_user,
+        CASE WHEN ? = 1 AND e.id != ? THEN 1 ELSE 0 END AS can_view_work_report,
+        COALESCE(rc.reports_count, 0) AS reports_count
          FROM employees e
          LEFT JOIN locations loc ON e.LocationId = loc.id
-         ${reportsCountJoin}
+         ${ reportsCountJoin }
          WHERE e.reporting_manager_id = ? AND e.EmploymentStatus = 'Working'
          ORDER BY e.FirstName, e.LastName`,
         [emp.id, isSubordinateTree ? 1 : 0, emp.id, targetManagerId]
       );
       team = subTeam;
-      console.log(`Drill-down reporting team for managerId=${targetManagerId}: ${team.length}`);
+      console.log(`Drill - down reporting team for managerId = ${ targetManagerId }: ${ team.length } `);
     } else if (req.user.role === "hr") {
       // HR sees ALL employees INCLUDING themselves
       const [allEmployees] = await c.query(
-        `SELECT e.id, e.EmployeeNumber, e.FirstName, e.LastName, e.WorkEmail, e.EmploymentStatus, e.LocationId, e.profile_image, loc.name AS LocationName, e.attendance_policy_id, ap.name AS attendance_policy_name,
+        `SELECT e.id, e.EmployeeNumber, e.FirstName, e.LastName, e.WorkEmail, e.EmploymentStatus, e.LocationId, e.DepartmentId, e.profile_image, loc.name AS LocationName, e.attendance_policy_id, ap.name AS attendance_policy_name,
                 CASE WHEN e.id = ? THEN 1 ELSE 0 END AS is_current_user,
                 CASE WHEN e.id != ? THEN 1 ELSE 0 END AS can_view_work_report,
                 COALESCE(rc.reports_count, 0) AS reports_count
@@ -2800,41 +2812,41 @@ router.get("/report/team", auth, async (req, res) => {
          ORDER BY is_current_user DESC, e.FirstName, e.LastName`,
         [emp.id, emp.id]
       );
-      team = allEmployees;
-      console.log(`HR: All employees count (including self): ${team.length}`);
+team = allEmployees;
+console.log(`HR: All employees count (including self): ${team.length}`);
     } else if (["manager", "admin"].includes(req.user.role)) {
-      // Manager/admin: show direct reports PLUS themselves
-      const [reportingTeam] = await c.query(
-        `SELECT e.id, e.EmployeeNumber, e.FirstName, e.LastName, e.WorkEmail, e.EmploymentStatus, e.LocationId, e.profile_image, loc.name AS LocationName,
-                CASE WHEN e.id = ? THEN 1 ELSE 0 END AS is_current_user,
-                CASE WHEN e.id != ? THEN 1 ELSE 0 END AS can_view_work_report,
-                COALESCE(rc.reports_count, 0) AS reports_count
+  // Manager/admin: show direct reports PLUS themselves
+  const [reportingTeam] = await c.query(
+        `SELECT e.id, e.EmployeeNumber, e.FirstName, e.LastName, e.WorkEmail, e.EmploymentStatus, e.LocationId, e.DepartmentId, e.profile_image, loc.name AS LocationName,
+    CASE WHEN e.id = ? THEN 1 ELSE 0 END AS is_current_user,
+    CASE WHEN e.id != ? THEN 1 ELSE 0 END AS can_view_work_report,
+    COALESCE(rc.reports_count, 0) AS reports_count
                  FROM employees e
                  LEFT JOIN locations loc ON e.LocationId = loc.id
-                 ${reportsCountJoin}
-                 WHERE (e.reporting_manager_id = ? OR e.id = ?) AND e.EmploymentStatus = 'Working'
+                 ${ reportsCountJoin }
+                 WHERE(e.reporting_manager_id = ? OR e.id = ?) AND e.EmploymentStatus = 'Working'
                  ORDER BY is_current_user DESC, e.FirstName, e.LastName`,
         [emp.id, emp.id, emp.id, emp.id]
       );
       team = reportingTeam;
-      console.log(`Reporting team count (including self): ${team.length}`);
+      console.log(`Reporting team count(including self): ${ team.length }`);
     } else {
       // For employee role, show co-team (people reporting to same manager) PLUS themselves
       if (emp.reporting_manager_id) {
         const [coTeam] = await c.query(
           `SELECT e.id, e.EmployeeNumber, e.FirstName, e.LastName, e.WorkEmail, e.EmploymentStatus, e.LocationId, e.profile_image, loc.name AS LocationName,
-                  CASE WHEN e.id = ? THEN 1 ELSE 0 END AS is_current_user,
-                  0 AS can_view_work_report,
-                  COALESCE(rc.reports_count, 0) AS reports_count
+    CASE WHEN e.id = ? THEN 1 ELSE 0 END AS is_current_user,
+    0 AS can_view_work_report,
+    COALESCE(rc.reports_count, 0) AS reports_count
                      FROM employees e
                      LEFT JOIN locations loc ON e.LocationId = loc.id
-                     ${reportsCountJoin}
+                     ${ reportsCountJoin }
                      WHERE e.reporting_manager_id = ? AND e.EmploymentStatus = 'Working'
                      ORDER BY is_current_user DESC, e.FirstName, e.LastName`,
           [emp.id, emp.reporting_manager_id]
         );
         team = coTeam;
-        console.log(`Co-team count (including self): ${team.length}`);
+        console.log(`Co - team count(including self): ${ team.length }`);
       } else {
         // No manager — just show the employee themselves
         team = [{
@@ -2854,9 +2866,20 @@ router.get("/report/team", auth, async (req, res) => {
       }
     }
 
+    // Restrict Work Report button visibility to employees in configured departments
+    team = team.map((member) => ({
+      ...member,
+      can_view_work_report:
+        Number(member.can_view_work_report) === 1 &&
+        member.DepartmentId != null &&
+        configuredDeptSet.has(Number(member.DepartmentId))
+          ? 1
+          : 0,
+    }));
+
     if (team.length > 0) {
       console.log(
-        `Sample team member EmploymentStatus: ${team[0].EmploymentStatus}`
+        `Sample team member EmploymentStatus: ${ team[0].EmploymentStatus }`
       );
     }
 
@@ -2864,7 +2887,7 @@ router.get("/report/team", auth, async (req, res) => {
 
     if (teamIds.length === 0) {
       c.end();
-      console.log(`No team members found for employee ID: ${emp.id}`);
+      console.log(`No team members found for employee ID: ${ emp.id } `);
       return res.json({
         team_members: [],
         attendance: [],
@@ -2881,17 +2904,17 @@ router.get("/report/team", auth, async (req, res) => {
 
     // Get attendance for team
     const [attendance] = await c.query(
-      `SELECT 
-                a.*,
-                e.EmployeeNumber,
-                e.FirstName,
-                e.LastName,
-                (SELECT COUNT(*) FROM attendance_punches WHERE attendance_id = a.id) as total_punches,
-                (SELECT punch_type FROM attendance_punches WHERE attendance_id = a.id ORDER BY punch_time DESC, id DESC LIMIT 1) as last_web_punch_type,
-                (SELECT punch_time FROM attendance_punches WHERE attendance_id = a.id ORDER BY punch_time DESC, id DESC LIMIT 1) as last_web_punch_time
+      `SELECT
+  a.*,
+    e.EmployeeNumber,
+    e.FirstName,
+    e.LastName,
+    (SELECT COUNT(*) FROM attendance_punches WHERE attendance_id = a.id) as total_punches,
+      (SELECT punch_type FROM attendance_punches WHERE attendance_id = a.id ORDER BY punch_time DESC, id DESC LIMIT 1) as last_web_punch_type,
+        (SELECT punch_time FROM attendance_punches WHERE attendance_id = a.id ORDER BY punch_time DESC, id DESC LIMIT 1) as last_web_punch_time
              FROM attendance a
              INNER JOIN employees e ON a.employee_id = e.id
-             WHERE a.employee_id IN (?) AND a.attendance_date = ?`,
+             WHERE a.employee_id IN(?) AND a.attendance_date = ? `,
       [teamIds, targetDate]
     );
 
@@ -2903,7 +2926,7 @@ router.get("/report/team", auth, async (req, res) => {
         `SELECT bda.*, e.EmployeeNumber, e.FirstName, e.LastName
          FROM biometric_daily_attendance bda
          INNER JOIN employees e ON bda.employee_id = e.id
-         WHERE bda.employee_id IN (?) AND bda.attendance_date = ?`,
+         WHERE bda.employee_id IN(?) AND bda.attendance_date = ? `,
         [teamIds, targetDate]
       );
       bioDailyList = bDaily || [];
@@ -2911,8 +2934,8 @@ router.get("/report/team", auth, async (req, res) => {
       const [bPunches] = await c.query(
         `SELECT bp.employee_id, bp.punch_time, bp.direction, bp.device_id
          FROM biometric_punches bp
-         WHERE bp.employee_id IN (?) AND bp.punch_date = ?
-         ORDER BY bp.employee_id, bp.punch_time ASC`,
+         WHERE bp.employee_id IN(?) AND bp.punch_date = ?
+    ORDER BY bp.employee_id, bp.punch_time ASC`,
         [teamIds, targetDate]
       );
       allBioPunches = bPunches || [];
@@ -2969,20 +2992,20 @@ router.get("/report/team", auth, async (req, res) => {
     // Get approved leaves for team members for today (covering full/partial day)
     // NOTE: WFH and Remote are working arrangements / work modes, NOT leaves! Exclude them from on_leave!
     const [onLeave] = await c.query(
-      `SELECT 
-          l.*, 
-          e.EmployeeNumber, e.FirstName, e.LastName, e.WorkEmail
+      `SELECT
+  l.*,
+    e.EmployeeNumber, e.FirstName, e.LastName, e.WorkEmail
         FROM leaves l
         INNER JOIN employees e ON l.employee_id = e.id
-        WHERE l.employee_id IN (?)
-          AND l.status IN ('approved', 'pending')
-          AND ? BETWEEN l.start_date AND l.end_date
-          AND (l.leave_type IS NULL OR (
-            l.leave_type NOT IN ('WFH', 'Remote', 'Work From Home', 'Remote Login')
+        WHERE l.employee_id IN(?)
+          AND l.status IN('approved', 'pending')
+  AND ? BETWEEN l.start_date AND l.end_date
+  AND(l.leave_type IS NULL OR(
+    l.leave_type NOT IN('WFH', 'Remote', 'Work From Home', 'Remote Login')
             AND l.leave_type NOT LIKE '%WFH%'
             AND l.leave_type NOT LIKE '%Remote%'
             AND l.leave_type NOT LIKE '%Work From Home%'
-          ))`,
+  ))`,
       [teamIds, targetDate]
     );
 
@@ -2990,20 +3013,20 @@ router.get("/report/team", auth, async (req, res) => {
     let wfhRemoteRecords = [];
     try {
       const [wfhRemote] = await c.query(
-        `SELECT 
-            l.*, 
-            e.EmployeeNumber, e.FirstName, e.LastName, e.WorkEmail
+        `SELECT
+  l.*,
+    e.EmployeeNumber, e.FirstName, e.LastName, e.WorkEmail
           FROM leaves l
           INNER JOIN employees e ON l.employee_id = e.id
-          WHERE l.employee_id IN (?)
-            AND l.status IN ('approved', 'pending')
-            AND ? BETWEEN l.start_date AND l.end_date
-            AND (
-              l.leave_type IN ('WFH', 'Remote', 'Work From Home', 'Remote Login')
+          WHERE l.employee_id IN(?)
+            AND l.status IN('approved', 'pending')
+  AND ? BETWEEN l.start_date AND l.end_date
+  AND(
+    l.leave_type IN('WFH', 'Remote', 'Work From Home', 'Remote Login')
               OR l.leave_type LIKE '%WFH%'
               OR l.leave_type LIKE '%Remote%'
               OR l.leave_type LIKE '%Work From Home%'
-            )`,
+  )`,
         [teamIds, targetDate]
       );
       wfhRemoteRecords = wfhRemote || [];
@@ -3057,19 +3080,19 @@ router.get("/report/team", auth, async (req, res) => {
         existing.total_hours = bd.gross_hours || existing.total_hours || '0.00';
         existing.total_work_hours = bd.gross_hours || existing.total_work_hours || '0.00';
         if (bd.first_punch_in && !existing.first_in) {
-          existing.first_in = `${targetDate} ${String(bd.first_punch_in).substring(0, 8)}`;
+          existing.first_in = `${ targetDate } ${ String(bd.first_punch_in).substring(0, 8) } `;
           existing.first_check_in = existing.first_in;
         }
       } else {
         const empInfo = teamMap.get(bd.employee_id) || bd;
         attendanceMap.set(bd.employee_id, {
-          id: `bio_${bd.id}`,
+          id: `bio_${ bd.id } `,
           employee_id: bd.employee_id,
           attendance_date: targetDate,
-          first_in: bd.first_punch_in ? `${targetDate} ${String(bd.first_punch_in).substring(0, 8)}` : null,
-          last_out: bd.last_punch_out ? `${targetDate} ${String(bd.last_punch_out).substring(0, 8)}` : null,
-          first_check_in: bd.first_punch_in ? `${targetDate} ${String(bd.first_punch_in).substring(0, 8)}` : null,
-          last_check_out: bd.last_punch_out ? `${targetDate} ${String(bd.last_punch_out).substring(0, 8)}` : null,
+          first_in: bd.first_punch_in ? `${ targetDate } ${ String(bd.first_punch_in).substring(0, 8) } ` : null,
+          last_out: bd.last_punch_out ? `${ targetDate } ${ String(bd.last_punch_out).substring(0, 8) } ` : null,
+          first_check_in: bd.first_punch_in ? `${ targetDate } ${ String(bd.first_punch_in).substring(0, 8) } ` : null,
+          last_check_out: bd.last_punch_out ? `${ targetDate } ${ String(bd.last_punch_out).substring(0, 8) } ` : null,
           total_hours: bd.gross_hours || '0.00',
           gross_hours: bd.gross_hours || '0.00',
           total_work_hours: bd.gross_hours || '0.00',
@@ -3118,7 +3141,7 @@ router.get("/report/team", auth, async (req, res) => {
         const empInfo = teamMap.get(empId);
         if (empInfo) {
           attendanceMap.set(empId, {
-            id: `bio_p_${empId}`,
+            id: `bio_p_${ empId } `,
             employee_id: empId,
             attendance_date: targetDate,
             first_in: bp.first_punch,
@@ -3190,28 +3213,28 @@ router.get("/report/all", auth, hr, async (req, res) => {
     const c = await db();
 
     let query = `
-            SELECT 
-                a.*,
-                e.EmployeeNumber,
-                e.FirstName,
-                e.LastName,
-                e.WorkEmail,
-                d.name as department_name,
-                des.name as designation_name
+  SELECT
+  a.*,
+    e.EmployeeNumber,
+    e.FirstName,
+    e.LastName,
+    e.WorkEmail,
+    d.name as department_name,
+    des.name as designation_name
             FROM attendance a
             INNER JOIN employees e ON a.employee_id = e.id
             LEFT JOIN departments d ON e.DepartmentId = d.id
             LEFT JOIN designations des ON e.DesignationId = des.id
-            WHERE 1=1
-        `;
+            WHERE 1 = 1
+    `;
 
     const params = [];
 
     if (date) {
-      query += ` AND a.attendance_date = ?`;
+      query += ` AND a.attendance_date = ? `;
       params.push(date);
     } else if (startDate && endDate) {
-      query += ` AND a.attendance_date BETWEEN ? AND ?`;
+      query += ` AND a.attendance_date BETWEEN ? AND ? `;
       params.push(startDate, endDate);
     }
 
@@ -3248,13 +3271,13 @@ async function calculateAndUpdateHours(connection, attendanceId) {
   // Get all web punches for this attendance
   const [punches] = await connection.query(
     `SELECT id, punch_type, punch_time, notes, 'web' as source FROM attendance_punches
-         WHERE attendance_id = ? AND (notes IS NULL OR notes != 'Biometric Check-In')
+         WHERE attendance_id = ? AND(notes IS NULL OR notes != 'Biometric Check-In')
          ORDER BY punch_time ASC, id ASC`,
     [attendanceId]
   );
 
   const [attRows] = await connection.query(
-    `SELECT employee_id, DATE_FORMAT(attendance_date, '%Y-%m-%d') as att_date FROM attendance WHERE id = ?`,
+    `SELECT employee_id, DATE_FORMAT(attendance_date, '%Y-%m-%d') as att_date FROM attendance WHERE id = ? `,
     [attendanceId]
   );
 
@@ -3265,13 +3288,13 @@ async function calculateAndUpdateHours(connection, attendanceId) {
     try {
       const [bioPunches] = await connection.query(
         `SELECT bp.id, bp.direction, bp.device_id, DATE_FORMAT(bp.punch_time, '%Y-%m-%d %H:%i:%s') as punch_time, 'Biometric' as notes, 'biometric' as source,
-                (SELECT bar.raw_payload FROM biometric_attendance_raw bar WHERE bar.employee_id = bp.employee_id AND bar.punch_time = bp.punch_time LIMIT 1) as raw_payload
+    (SELECT bar.raw_payload FROM biometric_attendance_raw bar WHERE bar.employee_id = bp.employee_id AND bar.punch_time = bp.punch_time LIMIT 1) as raw_payload
          FROM biometric_punches bp
-         WHERE bp.employee_id = ? AND (
-           bp.punch_date = ? 
-           OR (DATE(bp.punch_time) = DATE_ADD(?, INTERVAL 1 DAY) AND HOUR(bp.punch_time) < 7)
+         WHERE bp.employee_id = ? AND(
+      bp.punch_date = ?
+        OR(DATE(bp.punch_time) = DATE_ADD(?, INTERVAL 1 DAY) AND HOUR(bp.punch_time) < 7)
          )
-         AND NOT (DATE(bp.punch_time) = ? AND HOUR(bp.punch_time) < 7 AND bp.punch_date < ?)
+         AND NOT(DATE(bp.punch_time) = ? AND HOUR(bp.punch_time) < 7 AND bp.punch_date < ?)
          ORDER BY bp.punch_time ASC`,
         [empId, attDate, attDate, attDate, attDate]
       );
@@ -3298,11 +3321,11 @@ async function calculateAndUpdateHours(connection, attendanceId) {
   await connection.query(
     `UPDATE attendance 
          SET first_check_in = COALESCE(?, first_check_in),
-             last_check_out = ?, 
-             total_work_hours = ?, 
-             total_break_hours = ?, 
-             gross_hours = ?
-         WHERE id = ?`,
+    last_check_out = ?,
+    total_work_hours = ?,
+    total_break_hours = ?,
+    gross_hours = ?
+      WHERE id = ? `,
     [
       earliestPunch,
       lastValidOut,
@@ -3353,14 +3376,14 @@ router.post("/checkin", auth, async (req, res) => {
     const [activePunch] = await c.query(
       `SELECT ap.id 
              FROM attendance_punches ap
-             WHERE ap.employee_id = ? AND ap.punch_date = ? 
-             ORDER BY ap.punch_time DESC LIMIT 1`,
+             WHERE ap.employee_id = ? AND ap.punch_date = ?
+    ORDER BY ap.punch_time DESC LIMIT 1`,
       [emp.id, today]
     );
 
     if (activePunch.length > 0) {
       const [lastPunch] = await c.query(
-        `SELECT punch_type FROM attendance_punches WHERE id = ?`,
+        `SELECT punch_type FROM attendance_punches WHERE id = ? `,
         [activePunch[0].id]
       );
 
@@ -3389,7 +3412,7 @@ router.post("/checkin", auth, async (req, res) => {
 
     // Get or create attendance record for today
     let [attendance] = await c.query(
-      `SELECT id FROM attendance WHERE employee_id = ? AND attendance_date = ?`,
+      `SELECT id FROM attendance WHERE employee_id = ? AND attendance_date = ? `,
       [emp.id, today]
     );
 
@@ -3398,9 +3421,9 @@ router.post("/checkin", auth, async (req, res) => {
     if (attendance.length === 0) {
       // Create new attendance record
       const [result] = await c.query(
-        `INSERT INTO attendance 
-                 (employee_id, attendance_date, punch_date, first_check_in, work_mode, location, status, source)
-                 VALUES (?, ?, ?, ?, ?, ?, 'present', 'web')`,
+        `INSERT INTO attendance
+    (employee_id, attendance_date, punch_date, first_check_in, work_mode, location, status, source)
+  VALUES(?, ?, ?, ?, ?, ?, 'present', 'web')`,
         [emp.id, today, today, now, selectedMode, location || selectedMode]
       );
       attendanceId = result.insertId;
@@ -3409,13 +3432,13 @@ router.post("/checkin", auth, async (req, res) => {
 
       // Update first_check_in if this is the actual first punch
       const [punchCount] = await c.query(
-        `SELECT COUNT(*) as count FROM attendance_punches WHERE attendance_id = ?`,
+        `SELECT COUNT(*) as count FROM attendance_punches WHERE attendance_id = ? `,
         [attendanceId]
       );
 
       if (punchCount[0].count === 0) {
         await c.query(
-          `UPDATE attendance SET first_check_in = ?, work_mode = ?, location = ? WHERE id = ?`,
+          `UPDATE attendance SET first_check_in = ?, work_mode = ?, location = ? WHERE id = ? `,
           [now, selectedMode, location || selectedMode, attendanceId]
         );
       }
@@ -3423,9 +3446,9 @@ router.post("/checkin", auth, async (req, res) => {
 
     // Insert punch record
     await c.query(
-      `INSERT INTO attendance_punches 
-             (attendance_id, employee_id, punch_type, punch_time, punch_date, ip_address, device_info, location, notes)
-             VALUES (?, ?, 'in', ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO attendance_punches
+    (attendance_id, employee_id, punch_type, punch_time, punch_date, ip_address, device_info, location, notes)
+  VALUES(?, ?, 'in', ?, ?, ?, ?, ?, ?)`,
       [
         attendanceId,
         emp.id,
@@ -3443,7 +3466,7 @@ router.post("/checkin", auth, async (req, res) => {
 
     res.json({
       success: true,
-      message: `Checked in successfully as ${selectedMode}`,
+      message: `Checked in successfully as ${ selectedMode } `,
       work_mode: selectedMode,
       check_in_time: now,
       location: location || selectedMode,
@@ -3487,7 +3510,7 @@ router.post("/checkout", auth, async (req, res) => {
        FROM attendance_punches ap
        JOIN attendance a ON ap.attendance_id = a.id
        WHERE ap.employee_id = ?
-       ORDER BY ap.punch_time DESC, ap.id DESC
+    ORDER BY ap.punch_time DESC, ap.id DESC
        LIMIT 1`,
       [emp.id]
     );
@@ -3502,7 +3525,7 @@ router.post("/checkout", auth, async (req, res) => {
       workMode = latestWebPunch[0].work_mode || "Office";
     } else {
       const [attendance] = await c.query(
-        `SELECT id, work_mode FROM attendance WHERE employee_id = ? AND attendance_date = ?`,
+        `SELECT id, work_mode FROM attendance WHERE employee_id = ? AND attendance_date = ? `,
         [emp.id, today]
       );
       if (attendance.length > 0) {
@@ -3528,8 +3551,8 @@ router.post("/checkout", auth, async (req, res) => {
     // Check last punch
     const [lastPunch] = await c.query(
       `SELECT punch_type, punch_time FROM attendance_punches 
-             WHERE attendance_id = ? 
-             ORDER BY punch_time DESC, id DESC LIMIT 1`,
+             WHERE attendance_id = ?
+    ORDER BY punch_time DESC, id DESC LIMIT 1`,
       [attendanceId]
     );
 
@@ -3546,7 +3569,7 @@ router.post("/checkout", auth, async (req, res) => {
       const [newerBioIn] = await c.query(
         `SELECT punch_time FROM biometric_punches
          WHERE employee_id = ? AND punch_date = ? AND direction != 'out' AND punch_time > ?
-         ORDER BY punch_time DESC LIMIT 1`,
+    ORDER BY punch_time DESC LIMIT 1`,
         [emp.id, shiftDate, lastOutTime]
       );
       if (newerBioIn.length === 0) {
@@ -3562,9 +3585,9 @@ router.post("/checkout", auth, async (req, res) => {
 
     // Insert punch out record
     await c.query(
-      `INSERT INTO attendance_punches 
-             (attendance_id, employee_id, punch_type, punch_time, punch_date, ip_address, device_info, notes)
-             VALUES (?, ?, 'out', ?, ?, ?, ?, ?)`,
+      `INSERT INTO attendance_punches
+    (attendance_id, employee_id, punch_type, punch_time, punch_date, ip_address, device_info, notes)
+  VALUES(?, ?, 'out', ?, ?, ?, ?, ?)`,
       [attendanceId, emp.id, now, shiftDate, ip_address, device_info, notes]
     );
 
@@ -3573,7 +3596,7 @@ router.post("/checkout", auth, async (req, res) => {
 
     // Get total hours for response
     const [updatedAttendance] = await c.query(
-      `SELECT gross_hours FROM attendance WHERE id = ?`,
+      `SELECT gross_hours FROM attendance WHERE id = ? `,
       [attendanceId]
     );
 
@@ -3612,8 +3635,8 @@ router.get("/me", auth, async (req, res) => {
     // Get attendance records
     const [attendance] = await c.query(
       `SELECT a.* FROM attendance a
-             WHERE a.employee_id = ? AND a.attendance_date BETWEEN ? AND ? 
-             ORDER BY a.attendance_date DESC`,
+             WHERE a.employee_id = ? AND a.attendance_date BETWEEN ? AND ?
+    ORDER BY a.attendance_date DESC`,
       [emp.id, startDate || "2020-01-01", endDate || "2099-12-31"]
     );
 
@@ -3622,7 +3645,7 @@ router.get("/me", auth, async (req, res) => {
       const [punches] = await c.query(
         `SELECT punch_type, punch_time FROM attendance_punches
                  WHERE attendance_id = ?
-                 ORDER BY punch_time ASC`,
+    ORDER BY punch_time ASC`,
         [att.id]
       );
 
@@ -3673,8 +3696,8 @@ function parseAttendanceDateTime(attendanceDate, value) {
   const raw = String(value).trim();
 
   if (/^\d{2}:\d{2}(:\d{2})?$/.test(raw)) {
-    const seconds = raw.length === 5 ? `${raw}:00` : raw;
-    return `${attendanceDate} ${seconds}`;
+    const seconds = raw.length === 5 ? `${ raw }:00` : raw;
+    return `${ attendanceDate } ${ seconds } `;
   }
 
   const date = new Date(raw);
@@ -3686,7 +3709,7 @@ function parseAttendanceDateTime(attendanceDate, value) {
   const hh = String(date.getHours()).padStart(2, "0");
   const mi = String(date.getMinutes()).padStart(2, "0");
   const ss = String(date.getSeconds()).padStart(2, "0");
-  return `${yyyy}-${mm}-${dd} ${hh}:${mi}:${ss}`;
+  return `${ yyyy } -${ mm } -${ dd } ${ hh }:${ mi }:${ ss } `;
 }
 
 async function getPayrollPeriodLockStatus(connection, attendanceDate) {
@@ -3695,7 +3718,7 @@ async function getPayrollPeriodLockStatus(connection, attendanceDate) {
     `SELECT lock_status
      FROM payroll_period_locks
      WHERE payroll_period = ?
-     LIMIT 1`,
+    LIMIT 1`,
     [payrollPeriod]
   );
 
@@ -3796,14 +3819,14 @@ router.post("/regularization/backdate", auth, manager, async (req, res) => {
     const lock = await getPayrollPeriodLockStatus(c, attendanceDate);
     if (lock.is_locked) {
       return res.status(400).json({
-        error: `Payroll period ${lock.payroll_period} is ${lock.lock_status}; regularization not allowed`
+        error: `Payroll period ${ lock.payroll_period } is ${ lock.lock_status }; regularization not allowed`
       });
     }
 
     const role = String(req.user.role || "").toUpperCase();
     const regularizedNote = reason
-      ? `[REGULARIZED ${role} user:${req.user.id}] ${reason}`
-      : `[REGULARIZED ${role} user:${req.user.id}]`;
+      ? `[REGULARIZED ${ role } user:${ req.user.id }] ${ reason } `
+      : `[REGULARIZED ${ role } user:${ req.user.id }]`;
 
     await c.beginTransaction();
 
@@ -3811,7 +3834,7 @@ router.post("/regularization/backdate", auth, manager, async (req, res) => {
       `SELECT id, notes
        FROM attendance
        WHERE employee_id = ? AND attendance_date = ?
-       LIMIT 1`,
+    LIMIT 1`,
       [employeeId, attendanceDate]
     );
 
@@ -3819,32 +3842,32 @@ router.post("/regularization/backdate", auth, manager, async (req, res) => {
     if (!existing.length) {
       const [ins] = await c.query(
         `INSERT INTO attendance
-          (employee_id, attendance_date, punch_date, first_check_in, last_check_out, work_mode, location, status, notes)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    (employee_id, attendance_date, punch_date, first_check_in, last_check_out, work_mode, location, status, notes)
+  VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [employeeId, attendanceDate, attendanceDate, firstCheckIn, lastCheckOut, workMode, location, status, regularizedNote]
       );
       attendanceId = ins.insertId;
     } else {
       attendanceId = existing[0].id;
       const mergedNotes = existing[0].notes
-        ? `${existing[0].notes}\n${regularizedNote}`
+        ? `${ existing[0].notes } \n${ regularizedNote } `
         : regularizedNote;
 
       await c.query(
         `UPDATE attendance
          SET punch_date = ?, first_check_in = ?, last_check_out = ?, work_mode = ?, location = ?, status = ?, notes = ?
-         WHERE id = ?`,
+    WHERE id = ? `,
         [attendanceDate, firstCheckIn, lastCheckOut, workMode, location, status, mergedNotes, attendanceId]
       );
     }
 
-    await c.query(`DELETE FROM attendance_punches WHERE attendance_id = ?`, [attendanceId]);
+    await c.query(`DELETE FROM attendance_punches WHERE attendance_id = ? `, [attendanceId]);
 
     if (firstCheckIn) {
       await c.query(
         `INSERT INTO attendance_punches
-          (attendance_id, employee_id, punch_type, punch_time, punch_date, notes)
-         VALUES (?, ?, 'in', ?, ?, ?)`,
+    (attendance_id, employee_id, punch_type, punch_time, punch_date, notes)
+  VALUES(?, ?, 'in', ?, ?, ?)`,
         [attendanceId, employeeId, firstCheckIn, attendanceDate, regularizedNote]
       );
     }
@@ -3852,8 +3875,8 @@ router.post("/regularization/backdate", auth, manager, async (req, res) => {
     if (lastCheckOut) {
       await c.query(
         `INSERT INTO attendance_punches
-          (attendance_id, employee_id, punch_type, punch_time, punch_date, notes)
-         VALUES (?, ?, 'out', ?, ?, ?)`,
+    (attendance_id, employee_id, punch_type, punch_time, punch_date, notes)
+  VALUES(?, ?, 'out', ?, ?, ?)`,
         [attendanceId, employeeId, lastCheckOut, attendanceDate, regularizedNote]
       );
     }
@@ -3864,7 +3887,7 @@ router.post("/regularization/backdate", auth, manager, async (req, res) => {
       await c.query(
         `UPDATE attendance
          SET total_work_hours = 0, total_break_hours = 0, gross_hours = 0
-         WHERE id = ?`,
+         WHERE id = ? `,
         [attendanceId]
       );
     }
@@ -3920,8 +3943,8 @@ router.get("/regularization/history/:employeeId", auth, manager, async (req, res
       `SELECT id, employee_id, attendance_date, first_check_in, last_check_out, total_work_hours, gross_hours, work_mode, location, status, notes, updated_at
        FROM attendance
        WHERE employee_id = ?
-         AND DATE_FORMAT(attendance_date, '%Y-%m') = ?
-       ORDER BY attendance_date DESC`,
+    AND DATE_FORMAT(attendance_date, '%Y-%m') = ?
+      ORDER BY attendance_date DESC`,
       [employeeId, month]
     );
 
@@ -4026,7 +4049,7 @@ router.get("/remote-clockin/pending", auth, async (req, res) => {
     if (req.user.role === 'manager') {
       const managerEmp = await findEmployeeByUserId(req.user.id);
       if (managerEmp) {
-        query += ` AND e.reporting_manager_id = ?`;
+        query += ` AND e.reporting_manager_id = ? `;
         params.push(managerEmp.id);
       }
     }
@@ -4062,7 +4085,7 @@ router.put("/remote-clockin/:id/decide", auth, async (req, res) => {
     const currentReq = requestRows[0];
 
     await c.query(
-      `UPDATE leaves SET status = ?, remarks = ?, approved_by = ?, updated_at = NOW() WHERE id = ?`,
+      `UPDATE leaves SET status = ?, remarks = ?, approved_by = ?, updated_at = NOW() WHERE id = ? `,
       [decision, rejected_reason || (decision === 'approved' ? 'Approved' : 'Rejected'), req.user.id, requestId]
     );
 
@@ -4075,7 +4098,7 @@ router.put("/remote-clockin/:id/decide", auth, async (req, res) => {
       );
     }
 
-    return res.json({ success: true, message: `Remote clock-in request ${decision} successfully` });
+    return res.json({ success: true, message: `Remote clock -in request ${ decision } successfully` });
   } catch (error) {
     console.error("Error deciding remote clockin request:", error);
     return res.status(500).json({ error: error.message });

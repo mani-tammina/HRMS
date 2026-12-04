@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { ToastController } from '@ionic/angular';
 import { ProjectService, Project } from 'src/app/core/services/project.service';
 import { EmployeeService } from 'src/app/core/services/employee.service';
+import { AdminService } from 'src/app/core/services/admin.service';
 
 @Component({
   selector: 'app-projects',
@@ -25,10 +26,18 @@ export class ProjectsPage implements OnInit {
   managerSearchTerm = '';
   selectedManager: any = null;
 
+  // Work Track & Work Report Department Configuration
+  showDeptConfig = false;
+  departments: any[] = [];
+  selectedDeptIds: number[] = [];
+  loadingDeptConfig = false;
+  savingDeptConfig = false;
+
   constructor(
     private fb: FormBuilder,
     private projectService: ProjectService,
     private employeeService: EmployeeService,
+    private adminService: AdminService,
     private toastCtrl: ToastController,
     private router: Router
   ) { }
@@ -37,6 +46,7 @@ export class ProjectsPage implements OnInit {
     this.initForm();
     this.getProjects();
     this.loadEmployees();
+    this.loadDepartmentConfig();
   }
 
   private initForm() {
@@ -193,5 +203,67 @@ export class ProjectsPage implements OnInit {
   async showToast(message: string, color: 'success' | 'danger' | 'warning' | 'primary' = 'primary') {
     const toast = await this.toastCtrl.create({ message, duration: 2000, color, position: 'top' });
     toast.present();
+  }
+
+  /* ===================== WORK TRACK DEPARTMENT CONFIG ===================== */
+
+  toggleDeptConfig() {
+    this.showDeptConfig = !this.showDeptConfig;
+  }
+
+  loadDepartmentConfig() {
+    this.loadingDeptConfig = true;
+    this.adminService.getDepartments().subscribe({
+      next: (depts: any) => {
+        this.departments = Array.isArray(depts) ? depts : (depts?.data || depts?.departments || []);
+        this.projectService.getWorkTrackDepartments(true).subscribe({
+          next: (ids: number[]) => {
+            this.selectedDeptIds = [...ids];
+            this.loadingDeptConfig = false;
+          },
+          error: () => {
+            this.loadingDeptConfig = false;
+          }
+        });
+      },
+      error: () => {
+        this.loadingDeptConfig = false;
+      }
+    });
+  }
+
+  isDeptSelected(deptId: number): boolean {
+    return this.selectedDeptIds.includes(Number(deptId));
+  }
+
+  toggleDeptSelection(deptId: number) {
+    const id = Number(deptId);
+    if (this.selectedDeptIds.includes(id)) {
+      this.selectedDeptIds = this.selectedDeptIds.filter((d) => d !== id);
+    } else {
+      this.selectedDeptIds = [...this.selectedDeptIds, id];
+    }
+  }
+
+  selectAllDepts() {
+    this.selectedDeptIds = this.departments.map((d) => Number(d.id)).filter((id) => !isNaN(id));
+  }
+
+  clearAllDepts() {
+    this.selectedDeptIds = [];
+  }
+
+  saveDepartmentConfig() {
+    this.savingDeptConfig = true;
+    this.projectService.saveWorkTrackDepartments(this.selectedDeptIds).subscribe({
+      next: () => {
+        this.savingDeptConfig = false;
+        this.showToast('Department visibility configuration saved', 'success');
+      },
+      error: () => {
+        this.savingDeptConfig = false;
+        this.showToast('Failed to save department configuration', 'danger');
+      }
+    });
   }
 }

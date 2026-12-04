@@ -769,3 +769,121 @@ $col-actions : 72px;
     .col-actions { order: 6; margin-left: auto; }
   }
 }
+
+/* ═══════════════ WORK TRACK DEPARTMENT CONFIG ═══════════════ */
+.dept-config-card {
+  background: #ffffff;
+  border: 1px solid #dbe4f0;
+  border-radius: 14px;
+  padding: 18px 20px;
+  margin-bottom: 18px;
+  box-shadow: 0 4px 14px rgba(15, 41, 66, 0.06);
+
+  .dept-config-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 14px;
+
+    h3 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      color: #0f2942;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+
+      ion-icon {
+        color: #1f74bb;
+        font-size: 18px;
+      }
+    }
+
+    p {
+      margin: 4px 0 0;
+      font-size: 12.5px;
+      color: #64748b;
+    }
+
+    .dept-config-quick-actions {
+      display: flex;
+      gap: 8px;
+    }
+  }
+
+  .dept-loading {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 16px 0;
+    color: #64748b;
+    font-size: 13px;
+  }
+
+  .dept-chip-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 16px;
+
+    .dept-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #334155;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+
+      ion-icon {
+        font-size: 16px;
+        color: #94a3b8;
+      }
+
+      &:hover {
+        border-color: #1f74bb;
+        background: #eff6ff;
+      }
+
+      &.selected {
+        background: #eff6ff;
+        border-color: #1f74bb;
+        color: #1d4ed8;
+
+        ion-icon {
+          color: #1d4ed8;
+        }
+      }
+    }
+  }
+
+  .dept-config-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding-top: 12px;
+    border-top: 1px solid #eef2f6;
+
+    .dept-summary {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #475569;
+    }
+
+    .dept-footer-btns {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+  }
+}

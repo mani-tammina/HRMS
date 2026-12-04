@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { BehaviorSubject, Observable, of, map, tap, catchError } from 'rxjs';
 import { environment } from 'src/environments/environment';
 
 export interface Project {
@@ -39,6 +39,8 @@ export interface ProjectAssignment {
 @Injectable({ providedIn: 'root' })
 export class ProjectService {
   private readonly BASE_URL = `${environment.apiURL}/api/projects`;
+  private workTrackDepartmentsSubject = new BehaviorSubject<number[] | null>(null);
+  workTrackDepartments$ = this.workTrackDepartmentsSubject.asObservable();
 
   constructor(private http: HttpClient) { }
 
@@ -96,5 +98,39 @@ export class ProjectService {
 
   deleteAssignment(assignmentId: number): Observable<any> {
     return this.http.delete(`${this.BASE_URL}/assignments/${assignmentId}`);
+  }
+
+  /* ================= WORK TRACK DEPARTMENT CONFIG ================= */
+
+  getWorkTrackDepartments(force = false): Observable<number[]> {
+    const cached = this.workTrackDepartmentsSubject.value;
+    if (!force && cached !== null) {
+      return of(cached);
+    }
+    return this.http
+      .get<{ success: boolean; department_ids: number[] }>(
+        `${this.BASE_URL}/config/work-track-departments`
+      )
+      .pipe(
+        map((res) => (Array.isArray(res?.department_ids) ? res.department_ids.map(Number) : [])),
+        tap((ids) => this.workTrackDepartmentsSubject.next(ids)),
+        catchError(() => of([]))
+      );
+  }
+
+  saveWorkTrackDepartments(departmentIds: number[]): Observable<any> {
+    return this.http
+      .put<{ success: boolean; department_ids: number[] }>(
+        `${this.BASE_URL}/config/work-track-departments`,
+        { department_ids: departmentIds }
+      )
+      .pipe(
+        tap((res) => {
+          const ids = Array.isArray(res?.department_ids)
+            ? res.department_ids.map(Number)
+            : departmentIds;
+          this.workTrackDepartmentsSubject.next(ids);
+        })
+      );
   }
 }

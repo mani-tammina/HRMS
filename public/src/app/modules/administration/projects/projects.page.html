@@ -10,6 +10,10 @@
       </div>
     </ion-title>
     <ion-buttons slot="end">
+      <ion-button (click)="toggleDeptConfig()" class="header-action-btn">
+        <ion-icon slot="start" name="settings-outline"></ion-icon>
+        Work Track Depts ({{ selectedDeptIds.length }})
+      </ion-button>
       <ion-button (click)="openCreateForm()" class="header-action-btn">
         <ion-icon slot="start" name="add-circle-outline"></ion-icon>
         New Project
@@ -19,6 +23,53 @@
 </ion-header>
 
 <ion-content class="ion-padding page-containerOn">
+
+  <!-- ── Work Track & Work Report Department Configuration ── -->
+  <div class="dept-config-card" *ngIf="showDeptConfig">
+    <div class="dept-config-header">
+      <div>
+        <h3>
+          <ion-icon name="settings-outline"></ion-icon>
+          Work Track &amp; My Team Work Report — Department Visibility
+        </h3>
+        <p>Only employees in the selected departments will see <strong>Work Track</strong> in the side menu and have the <strong>Work Report</strong> button in My Team.</p>
+      </div>
+      <div class="dept-config-quick-actions">
+        <ion-button size="small" fill="outline" color="primary" (click)="selectAllDepts()">Select All</ion-button>
+        <ion-button size="small" fill="outline" color="medium" (click)="clearAllDepts()">Clear</ion-button>
+      </div>
+    </div>
+
+    <div class="dept-loading" *ngIf="loadingDeptConfig">
+      <ion-spinner name="crescent"></ion-spinner>
+      <span>Loading departments...</span>
+    </div>
+
+    <div class="dept-chip-grid" *ngIf="!loadingDeptConfig">
+      <button
+        type="button"
+        class="dept-chip"
+        *ngFor="let dept of departments"
+        [class.selected]="isDeptSelected(dept.id)"
+        (click)="toggleDeptSelection(dept.id)">
+        <ion-icon [name]="isDeptSelected(dept.id) ? 'checkmark-circle' : 'add-circle'"></ion-icon>
+        <span>{{ dept.name || dept.DepartmentName }}</span>
+      </button>
+    </div>
+
+    <div class="dept-config-footer">
+      <span class="dept-summary">
+        {{ selectedDeptIds.length }} department{{ selectedDeptIds.length === 1 ? '' : 's' }} selected
+      </span>
+      <div class="dept-footer-btns">
+        <ion-button size="small" fill="clear" color="medium" (click)="toggleDeptConfig()">Close</ion-button>
+        <ion-button size="small" color="primary" [disabled]="savingDeptConfig" (click)="saveDepartmentConfig()">
+          <ion-spinner name="crescent" slot="start" *ngIf="savingDeptConfig"></ion-spinner>
+          Save Configuration
+        </ion-button>
+      </div>
+    </div>
+  </div>
 
   <!-- ── Stats Bar ── -->
   <div class="stats-bar" *ngIf="!loadingProjects && projects.length > 0">

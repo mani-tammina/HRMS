@@ -130,6 +130,69 @@ router.get("/", auth, async (req, res) => {
     }
 });
 
+/* ============================================
+   WORK TRACK / WORK REPORT DEPARTMENT CONFIG
+   ============================================ */
+
+async function ensureWorkTrackDeptTable(c) {
+    await c.query(`
+        CREATE TABLE IF NOT EXISTS work_track_departments (
+            department_id INT PRIMARY KEY,
+            updated_by INT NULL,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        )
+    `);
+}
+
+// Get configured departments for Work Track & My Team Work Report
+router.get("/config/work-track-departments", auth, async (req, res) => {
+    try {
+        const c = await db();
+        await ensureWorkTrackDeptTable(c);
+        const [rows] = await c.query(
+            "SELECT department_id FROM work_track_departments ORDER BY department_id ASC"
+        );
+        c.end();
+        res.json({
+            success: true,
+            department_ids: rows.map((r) => Number(r.department_id))
+        });
+    } catch (error) {
+        console.error("Error fetching work track department config:", error);
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+// Update configured departments for Work Track & My Team Work Report
+router.put("/config/work-track-departments", auth, hr, async (req, res) => {
+    try {
+        const rawIds = Array.isArray(req.body?.department_ids) ? req.body.department_ids : [];
+        const departmentIds = [...new Set(rawIds.map((id) => parseInt(id, 10)).filter((id) => !isNaN(id) && id > 0))];
+
+        const c = await db();
+        await ensureWorkTrackDeptTable(c);
+        await c.query("DELETE FROM work_track_departments");
+
+        if (departmentIds.length > 0) {
+            const values = departmentIds.map((deptId) => [deptId, req.user.id]);
+            await c.query(
+                "INSERT INTO work_track_departments (department_id, updated_by) VALUES ?",
+                [values]
+            );
+        }
+
+        c.end();
+        res.json({
+            success: true,
+            message: "Work Track department configuration saved",
+            department_ids: departmentIds
+        });
+    } catch (error) {
+        console.error("Error saving work track department config:", error);
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
 // Get project details
 router.get("/:id", auth, async (req, res) => {
     try {
