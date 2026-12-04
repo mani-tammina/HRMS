@@ -203,14 +203,17 @@
 
               <!-- CARD ACTIONS (WORK REPORT & REPORTING TEAM DRILL-DOWN) -->
               <div class="card-actions" *ngIf="hasReportingTeam(member) || canViewWorkReport(member)">
+                <button type="button" *ngIf="canViewWorkReport(member)" class="card-pill-btn work-report-btn"
                   title="View Work Report Calendar" (click)="viewWorkReport($event, member)">
+                  <ion-icon name="clipboard-outline"></ion-icon>
                   <span>Work Report</span>
-                  </button>
-                    (click)="viewReportingTeam($event, member)">
-                <ion-icon name="people-outline"></ion-icon>
-                <span>Team</span>
-                <span class="team-count-badge">{{ member.reports_count }}</span>
-                <ion-icon name="chevron-forward-outline" class="arrow-ic"></ion-icon>
+                </button>
+                <button type="button" *ngIf="hasReportingTeam(member)" class="card-pill-btn reporting-team-btn"
+                  title="View Reporting Team" (click)="viewReportingTeam($event, member)">
+                  <ion-icon name="people-outline"></ion-icon>
+                  <span>Team</span>
+                  <span class="team-count-badge">{{ member.reports_count }}</span>
+                  <ion-icon name="chevron-forward-outline" class="arrow-ic"></ion-icon>
                 </button>
               </div>
 
