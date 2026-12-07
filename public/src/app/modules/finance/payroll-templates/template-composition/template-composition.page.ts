@@ -266,10 +266,10 @@ export class TemplateCompositionPage implements OnInit {
   isEmployerComponent(comp: any): boolean {
     const code = (comp.component_code || comp.code || '').toUpperCase();
     const name = (comp.component_name || comp.name || '').toUpperCase();
-    return code.includes('EMPLOYER') || name.includes('EMPLOYER') || 
-           code.includes('_ER') || name.includes('_ER') ||
-           code === 'PF_ER' || code === 'ESI_ER' ||
-           (code.includes('PF') && code.includes('EMPLOYER'));
+    return code.includes('EMPLOYER') || name.includes('EMPLOYER') ||
+      code.includes('_ER') || name.includes('_ER') ||
+      code === 'PF_ER' || code === 'ESI_ER' ||
+      (code.includes('PF') && code.includes('EMPLOYER'));
   }
 
   calculateTotals() {
@@ -285,7 +285,7 @@ export class TemplateCompositionPage implements OnInit {
       const n = (name || '').toUpperCase();
       return c === 'SPECIAL_ALLOWANCE' || c === 'SA' || n.includes('SPECIAL ALLOWANCE') || c === 'SPECIAL';
     };
-    
+
     const specialAllowanceComp = this.compositionData.find(c => isSA(c.component_code, c.component_name));
     if (specialAllowanceComp) {
       let sumOfEarnings = 0;
@@ -300,7 +300,7 @@ export class TemplateCompositionPage implements OnInit {
           }
         }
       });
-      
+
       const balance = Math.max(0, this.sampleCTC - sumOfEarnings - sumOfEmployerPortions);
       // Update the component in the list so the UI reflects the balanced amount
       specialAllowanceComp.formula_or_value = balance.toString();
@@ -327,11 +327,46 @@ export class TemplateCompositionPage implements OnInit {
     );
   }
 
+  private isEmployerPfComponent(comp: any): boolean {
+    const code = (comp.component_code || comp.code || '').toUpperCase();
+    const name = (comp.component_name || comp.name || '').toUpperCase();
+    return code === 'PF_ER' || (code.includes('PF') && (code.includes('EMPLOYER') || code.includes('_ER') || name.includes('EMPLOYER')));
+  }
+
+  private isEsiEmployerComponent(comp: any): boolean {
+    const code = (comp.component_code || comp.code || '').toUpperCase();
+    const name = (comp.component_name || comp.name || '').toUpperCase();
+    return code === 'ESI_ER' || (code.includes('ESI') && (code.includes('EMPLOYER') || code.includes('_ER') || name.includes('EMPLOYER')));
+  }
+
+  private isEsiEmployeeComponent(comp: any): boolean {
+    const code = (comp.component_code || comp.code || '').toUpperCase();
+    return code === 'ESI_EE' || (code.includes('ESI') && !this.isEsiEmployerComponent(comp));
+  }
+
   /** Resolve formula_or_value to an actual rupee amount based on sampleCTC or base comp */
   getCalculatedAmount(comp: any, visited: string[] = []): number {
     const code = comp.component_code;
     if (code && visited.includes(code)) return 0; // Prevent circular dependencies
     const newVisited = code ? [...visited, code] : visited;
+
+    if (this.isEsiEmployerComponent(comp)) {
+      const pfComp = this.compositionData.find(c => this.isEmployerPfComponent(c));
+      const monthlyPf = (pfComp ? this.getCalculatedAmount(pfComp, newVisited) : 0) / 12;
+      const monthlyCtc = this.sampleCTC / 12;
+      const monthlyDerivedGross = Math.max(0, monthlyCtc - monthlyPf) / 1.0325;
+      return Math.ceil((monthlyDerivedGross * 3.25) / 100) * 12;
+    }
+
+    if (this.isEsiEmployeeComponent(comp)) {
+      const pfComp = this.compositionData.find(c => this.isEmployerPfComponent(c));
+      const monthlyPf = (pfComp ? this.getCalculatedAmount(pfComp, newVisited) : 0) / 12;
+      const erComp = this.compositionData.find(c => this.isEsiEmployerComponent(c));
+      const monthlyEmployerEsi = (erComp ? this.getCalculatedAmount(erComp, newVisited) : 0) / 12;
+      const monthlyCtc = this.sampleCTC / 12;
+      const monthlyEsiBase = Math.max(0, monthlyCtc - monthlyPf - monthlyEmployerEsi);
+      return Math.ceil((monthlyEsiBase * 0.75) / 100) * 12;
+    }
 
     const rawInput = String(comp.formula_or_value || comp.value || '0').trim();
     const calcType = (comp.calculation_type || '').toUpperCase();
@@ -344,7 +379,7 @@ export class TemplateCompositionPage implements OnInit {
 
       // Ensure percentage_of_code is considered
       let pctOf = (comp.percentage_of_code || '').toUpperCase();
-      
+
       // Fallback if pctOf is not set but formula uses a code (e.g. "40% of BASIC")
       if ((!pctOf || pctOf === '-') && rawInput.toUpperCase().includes('OF ')) {
         const parts = rawInput.toUpperCase().split('OF ');
@@ -362,10 +397,10 @@ export class TemplateCompositionPage implements OnInit {
           const cCode = (c.component_code || '').toUpperCase();
           const cName = (c.component_name || '').toUpperCase();
           const target = pctOf.toUpperCase();
-          return cCode === target || 
-                 cName === target ||
-                 cCode === target.replace(/\s/g, '_') ||
-                 target === cCode.replace(/\s/g, '_');
+          return cCode === target ||
+            cName === target ||
+            cCode === target.replace(/\s/g, '_') ||
+            target === cCode.replace(/\s/g, '_');
         });
         if (baseComp) {
           return (pct / 100) * this.getCalculatedAmount(baseComp, newVisited);

@@ -198,23 +198,25 @@ export class StructureCompositionPage implements OnInit {
       return key ? (calculatedAmts[key] || 0) : 0;
     };
 
-    // 1. Calculate ESI Employer (ESI_ER) first: Gross = (CTC - Employer PF) / 1.0325; ESI_ER = ceil(Gross * 3.25%)
+    // 1. Calculate ESI Employer (ESI_ER) first: monthly roundup * 12
     this.compositionData.forEach(c => {
       if (isEsiEmployer(c.code, c.name)) {
-        const pfm = findEmployerPf();
-        const derivedGross = Math.max(0, ctc - pfm) / 1.0325;
-        calculatedAmts[c.code] = Math.ceil((derivedGross * 3.25) / 100);
+        const monthlyPf = findEmployerPf() / 12;
+        const monthlyCtc = ctc / 12;
+        const monthlyDerivedGross = Math.max(0, monthlyCtc - monthlyPf) / 1.0325;
+        calculatedAmts[c.code] = Math.ceil((monthlyDerivedGross * 3.25) / 100) * 12;
       }
     });
 
-    // 2. Calculate ESI Employee (ESI_EE) second: ceil((CTC - Employer PF - ESI_ER) * 0.75 / 100)
+    // 2. Calculate ESI Employee (ESI_EE) second: monthly roundup * 12
     this.compositionData.forEach(c => {
       if (isEsiEmployee(c.code, c.name)) {
-        const pfm = findEmployerPf();
+        const monthlyPf = findEmployerPf() / 12;
         const erComp = this.compositionData.find(item => isEsiEmployer(item.code, item.name));
-        const employerEsi = erComp ? (calculatedAmts[erComp.code] || 0) : 0;
-        const esiBase = Math.max(0, ctc - pfm - employerEsi);
-        calculatedAmts[c.code] = Math.ceil((esiBase * 0.75) / 100);
+        const monthlyEmployerEsi = (erComp ? (calculatedAmts[erComp.code] || 0) : 0) / 12;
+        const monthlyCtc = ctc / 12;
+        const monthlyEsiBase = Math.max(0, monthlyCtc - monthlyPf - monthlyEmployerEsi);
+        calculatedAmts[c.code] = Math.ceil((monthlyEsiBase * 0.75) / 100) * 12;
       }
     });
 
