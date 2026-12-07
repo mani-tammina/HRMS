@@ -134,12 +134,29 @@ export function applyAnnualCtcProfTaxToPreview(employees: any[]): any[] {
       }
     }
 
+    const isSpecialAllowance = (code?: string, name?: string) => {
+      const c = (code || '').toUpperCase();
+      const n = (name || '').toUpperCase();
+      return c === 'SPECIAL' || c === 'SA' || c === 'SPECIAL_ALLOWANCE' || n.includes('SPECIAL ALLOWANCE');
+    };
+
+    const saIndex = comps.findIndex((c: any) => isSpecialAllowance(c.code, c.name));
+    const calDays = Number(emp.calendar_days) || 0;
+    const paidDays = emp.paid_days !== undefined ? Number(emp.paid_days) : calDays;
+    const prorationFactor = calDays > 0 && paidDays < calDays ? paidDays / calDays : 1;
+    const saDelta = saIndex >= 0 ? Math.round((prevEsiEr - nextEsiEr) * prorationFactor) : 0;
+
+    if (saIndex >= 0 && saDelta !== 0) {
+      comps[saIndex] = { ...comps[saIndex], amount: Math.max(0, (Number(comps[saIndex].amount) || 0) + saDelta) };
+    }
+
     const deductionDelta = (monthlyPt - prevPt) + (nextEsiEe - prevEsiEe);
+    const updatedEarnings = (Number(emp.total_earnings) || 0) + saDelta;
     const updatedDeductions = Math.max(0, (Number(emp.total_deductions) || 0) + deductionDelta);
-    const updatedNet = (Number(emp.total_net) || 0) - deductionDelta;
+    const updatedNet = (Number(emp.total_net) || 0) + saDelta - deductionDelta;
     const updatedPayout =
       emp.total_net_payout !== undefined
-          ? (Number(emp.total_net_payout) || 0) - deductionDelta
+          ? (Number(emp.total_net_payout) || 0) + saDelta - deductionDelta
           : undefined;
 
     return {
@@ -148,6 +165,7 @@ export function applyAnnualCtcProfTaxToPreview(employees: any[]): any[] {
       ...(emp.esi_employer !== undefined ? { esi_employer: nextEsiEr } : {}),
       ...(emp.esi_employee !== undefined ? { esi_employee: nextEsiEe } : {}),
       components: comps,
+      total_earnings: updatedEarnings,
       total_deductions: updatedDeductions,
       total_net: updatedNet,
       ...(updatedPayout !== undefined ? { total_net_payout: updatedPayout } : {})
