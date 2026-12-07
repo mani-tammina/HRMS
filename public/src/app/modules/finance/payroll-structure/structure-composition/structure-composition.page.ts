@@ -220,6 +220,19 @@ export class StructureCompositionPage implements OnInit {
       }
     });
 
+    const isProfTax = (code: string, name = '') => {
+      const c = (code || '').toUpperCase();
+      const n = (name || '').toUpperCase();
+      return c === 'PROF_TAX' || c === 'PT' || c === 'PROFESSIONAL_TAX' || n.includes('PROFESSIONAL TAX');
+    };
+
+    // Professional Tax (Andhra Pradesh annual Gross CTC slabs)
+    this.compositionData.forEach(c => {
+      if (isProfTax(c.code, c.name)) {
+        calculatedAmts[c.code] = ctc <= 180000 ? 0 : ctc <= 240000 ? 1800 : 2400;
+      }
+    });
+
     const isSA = (code: string, name: string) => {
       const c = (code || '').toUpperCase();
       const n = (name || '').toUpperCase();

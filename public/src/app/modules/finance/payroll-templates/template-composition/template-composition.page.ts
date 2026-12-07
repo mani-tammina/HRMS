@@ -344,11 +344,27 @@ export class TemplateCompositionPage implements OnInit {
     return code === 'ESI_EE' || (code.includes('ESI') && !this.isEsiEmployerComponent(comp));
   }
 
+  private isProfTaxComponent(comp: any): boolean {
+    const code = (comp.component_code || comp.code || '').toUpperCase();
+    const name = (comp.component_name || comp.name || '').toUpperCase();
+    return code === 'PROF_TAX' || code === 'PT' || code === 'PROFESSIONAL_TAX' || name.includes('PROFESSIONAL TAX');
+  }
+
+  private calculateProfessionalTax(annualCtc: number): number {
+    if (annualCtc <= 180000) return 0;
+    if (annualCtc <= 240000) return 1800; // ₹150/month
+    return 2400; // ₹200/month
+  }
+
   /** Resolve formula_or_value to an actual rupee amount based on sampleCTC or base comp */
   getCalculatedAmount(comp: any, visited: string[] = []): number {
     const code = comp.component_code;
     if (code && visited.includes(code)) return 0; // Prevent circular dependencies
     const newVisited = code ? [...visited, code] : visited;
+
+    if (this.isProfTaxComponent(comp)) {
+      return this.calculateProfessionalTax(this.sampleCTC);
+    }
 
     if (this.isEsiEmployerComponent(comp)) {
       const pfComp = this.compositionData.find(c => this.isEmployerPfComponent(c));
