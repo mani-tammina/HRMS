@@ -603,43 +603,55 @@ export class PayrollProcessPage implements OnInit {
         this.fullDetailedPreview = [...this.fullDetailedPreview, ...newItems];
 
         const pagination = (res as any).data?.pagination;
-        if ((!pagination || pagination.currentPage >= pagination.pages) && res.data?.estimate?.professionalTax) {
-          res.data.estimate.professionalTax.totalTax = this.fullDetailedPreview.reduce(
-            (sum, emp) => sum + (Number(emp.professional_tax) || 0),
-            0
-          );
-        }
+          if (!pagination || pagination.currentPage >= pagination.pages) {
+            if (res.data?.estimate?.professionalTax) {
+              res.data.estimate.professionalTax.totalTax = this.fullDetailedPreview.reduce(
+                (sum, emp) => sum + (Number(emp.professional_tax) || 0),
+                0
+              );
+            }
+            if (res.data?.estimate?.esi) {
+              res.data.estimate.esi.employeeShare = this.fullDetailedPreview.reduce(
+                (sum, emp) => sum + this.getEmployeeEsi(emp),
+                0
+              );
+              res.data.estimate.esi.employerShare = this.fullDetailedPreview.reduce(
+                (sum, emp) => sum + this.getEmployerEsi(emp),
+                0
+              );
+            }
+          }
 
-        if (res.data?.estimate?.totalNet !== undefined) {
-          if (this.selectedRun) this.selectedRun.total_net = res.data.estimate.totalNet;
-          if (this.latestRun) this.latestRun.total_net = res.data.estimate.totalNet;
-        }
+          if (res.data?.estimate?.totalNet !== undefined) {
+            if (this.selectedRun) this.selectedRun.total_net = res.data.estimate.totalNet;
+            if (this.latestRun) this.latestRun.total_net = res.data.estimate.totalNet;
+          }
 
-        this.isPreviewing = false;
-        if (this.currentStep === 'preview') {
-          this.saveMonthStage(this.selectedMonth, 'preview');
-        }
+          this.isPreviewing = false;
+          if (this.currentStep === 'preview') {
+            this.saveMonthStage(this.selectedMonth, 'preview');
+          }
 
-        // Check if we can load more
-        if (pagination) {
-          this.canLoadMorePreview = pagination.currentPage < pagination.pages;
-        } else {
-          this.canLoadMorePreview = false;
-        }
+          // Check if we can load more
+          if (pagination) {
+            this.canLoadMorePreview = pagination.currentPage < pagination.pages;
+          } else {
+            this.canLoadMorePreview = false;
+          }
 
-        if (event) {
-          event.target.complete();
+          if (event) {
+            event.target.complete();
+          }
+        },
+        error: (err) => {
+          this.isPreviewing = false;
+          this.toaster.showError('Preview failed.');
+          console.error(err);
+          if (event) {
+            event.target.complete();
+          }
         }
-      },
-      error: (err) => {
-        this.isPreviewing = false;
-        this.toaster.showError('Preview failed.');
-        console.error(err);
-        if (event) {
-          event.target.complete();
-        }
-      }
-    });
+      });
   }
 
   loadMorePreview(event: any) {

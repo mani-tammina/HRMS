@@ -26,8 +26,41 @@ export function getMonthlyProfTaxFromCtc(annualCtc: number): number {
   return Math.round(getAnnualProfTaxFromCtc(annualCtc) / 12);
 }
 
+export function isEmployerPfCodeOrName(code?: string, name?: string): boolean {
+  const c = (code || '').toUpperCase();
+  const n = (name || '').toUpperCase();
+  return c === 'PF_ER' || (c.includes('PF') && (c.includes('EMPLOYER') || c.includes('_ER') || n.includes('EMPLOYER')));
+}
+
+export function isEsiEmployerCodeOrName(code?: string, name?: string): boolean {
+  const c = (code || '').toUpperCase();
+  const n = (name || '').toUpperCase();
+  return c === 'ESI_ER' || (c.includes('ESI') && (c.includes('EMPLOYER') || c.includes('_ER') || n.includes('EMPLOYER')));
+}
+
+export function isEsiEmployeeCodeOrName(code?: string, name?: string): boolean {
+  const c = (code || '').toUpperCase();
+  return c === 'ESI_EE' || (c.includes('ESI') && !isEsiEmployerCodeOrName(code, name));
+}
+
+/** Returns Monthly Employer ESI (rounded up) from monthly CTC and monthly Employer PF. */
+export function getMonthlyEsiEmployer(monthlyCtc: number, monthlyPfEmployer: number): number {
+  const derivedGross = Math.max(0, monthlyCtc - monthlyPfEmployer) / 1.0325;
+  return Math.ceil((derivedGross * 3.25) / 100);
+}
+
+/** Returns Monthly Employee ESI (rounded up) from monthly CTC, monthly Employer PF, and monthly Employer ESI. */
+export function getMonthlyEsiEmployee(
+  monthlyCtc: number,
+  monthlyPfEmployer: number,
+  monthlyEsiEmployer: number
+): number {
+  const esiBase = Math.max(0, monthlyCtc - monthlyPfEmployer - monthlyEsiEmployer);
+  return Math.ceil((esiBase * 0.75) / 100);
+}
+
 /**
- * Overrides each preview employee's Professional Tax from their Annual CTC
+ * Overrides each preview employee's Professional Tax, ESI_ER, and ESI_EE from their Annual CTC
  * and adjusts total_deductions / total_net / total_net_payout accordingly.
  */
 export function applyAnnualCtcProfTaxToPreview(employees: any[]): any[] {
@@ -36,8 +69,11 @@ export function applyAnnualCtcProfTaxToPreview(employees: any[]): any[] {
     const annualCtc = Number(emp.annual_ctc || 0);
     if (!annualCtc) return emp;
 
+    const monthlyCtc = annualCtc / 12;
     const monthlyPt = getMonthlyProfTaxFromCtc(annualCtc);
     const comps = Array.isArray(emp.components) ? [...emp.components] : [];
+
+    // 1. Professional Tax
     const ptIndex = comps.findIndex((c: any) => isProfTaxCodeOrName(c.code, c.name));
     const prevPt = Number(
       emp.professional_tax !== undefined
@@ -51,17 +87,66 @@ export function applyAnnualCtcProfTaxToPreview(employees: any[]): any[] {
       comps[ptIndex] = { ...comps[ptIndex], amount: monthlyPt };
     }
 
-    const delta = monthlyPt - prevPt;
-    const updatedDeductions = Math.max(0, (Number(emp.total_deductions) || 0) + delta);
-    const updatedNet = (Number(emp.total_net) || 0) - delta;
+    // 2. ESI Employer & Employee
+    const esiErIndex = comps.findIndex((c: any) => isEsiEmployerCodeOrName(c.code, c.name));
+    const esiEeIndex = comps.findIndex((c: any) => isEsiEmployeeCodeOrName(c.code, c.name));
+    const prevEsiEr = Number(
+      emp.esi_employer !== undefined && emp.esi_employer !== null
+        ? emp.esi_employer
+        : esiErIndex >= 0
+          ? comps[esiErIndex].amount
+          : 0
+    ) || 0;
+    const prevEsiEe = Number(
+      emp.esi_employee !== undefined && emp.esi_employee !== null
+        ? emp.esi_employee
+        : esiEeIndex >= 0
+          ? comps[esiEeIndex].amount
+          : 0
+    ) || 0;
+
+    let nextEsiEr = prevEsiEr;
+    let nextEsiEe = prevEsiEe;
+    const hasEsiField =
+      esiErIndex >= 0 ||
+      esiEeIndex >= 0 ||
+      emp.esi_employer !== undefined ||
+      emp.esi_employee !== undefined;
+
+    if (hasEsiField && (prevEsiEr > 0 || prevEsiEe > 0 || monthlyCtc <= 21000)) {
+      const pfErComp = comps.find((c: any) => isEmployerPfCodeOrName(c.code, c.name));
+      const monthlyPfEr = Number(
+        emp.pf_employer !== undefined && emp.pf_employer !== null && emp.pf_employer !== 0
+          ? emp.pf_employer
+          : pfErComp
+            ? pfErComp.amount
+            : (emp.pf_employee || 0)
+      ) || 0;
+
+      nextEsiEr = getMonthlyEsiEmployer(monthlyCtc, monthlyPfEr);
+      nextEsiEe = getMonthlyEsiEmployee(monthlyCtc, monthlyPfEr, nextEsiEr);
+
+      if (esiErIndex >= 0) {
+        comps[esiErIndex] = { ...comps[esiErIndex], amount: nextEsiEr };
+      }
+      if (esiEeIndex >= 0) {
+        comps[esiEeIndex] = { ...comps[esiEeIndex], amount: nextEsiEe };
+      }
+    }
+
+    const deductionDelta = (monthlyPt - prevPt) + (nextEsiEe - prevEsiEe);
+    const updatedDeductions = Math.max(0, (Number(emp.total_deductions) || 0) + deductionDelta);
+    const updatedNet = (Number(emp.total_net) || 0) - deductionDelta;
     const updatedPayout =
       emp.total_net_payout !== undefined
-        ? (Number(emp.total_net_payout) || 0) - delta
-        : undefined;
+          ? (Number(emp.total_net_payout) || 0) - deductionDelta
+          : undefined;
 
     return {
       ...emp,
       professional_tax: monthlyPt,
+      ...(emp.esi_employer !== undefined ? { esi_employer: nextEsiEr } : {}),
+      ...(emp.esi_employee !== undefined ? { esi_employee: nextEsiEe } : {}),
       components: comps,
       total_deductions: updatedDeductions,
       total_net: updatedNet,

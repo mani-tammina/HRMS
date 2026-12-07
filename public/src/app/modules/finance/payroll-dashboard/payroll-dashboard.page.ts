@@ -6,6 +6,7 @@ import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { PayrollApiService, PayrollDashboardData, PayrollTimelineMonth } from '../../../core/services/payroll-api.service';
 import { ToasterService } from '../../../core/services/toaster.service';
+import { applyAnnualCtcProfTaxToPreview } from '../../../core/utils/payroll-tax.util';
 
 @Component({
   selector: 'app-payroll-dashboard',
@@ -1030,7 +1031,7 @@ export class PayrollDashboardPage implements OnInit {
     }).subscribe({
       next: ({ preview, employeeDirectory, locations }) => {
         this.isExporting = false;
-        const allEmployees = preview?.data?.detailedPreview;
+        const allEmployees = applyAnnualCtcProfTaxToPreview(preview?.data?.detailedPreview || []);
         const listToExport = (allEmployees && allEmployees.length > 0) ? allEmployees : [];
 
         if (!listToExport || listToExport.length === 0) {
