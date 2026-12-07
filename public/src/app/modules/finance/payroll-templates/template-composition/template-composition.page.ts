@@ -6,6 +6,7 @@ import { catchError } from 'rxjs/operators';
 import { PayrollService } from '../../../../core/services/payroll-service.service';
 import { ToasterService } from '../../../../core/services/toaster.service';
 import { EmployeeService } from '../../../../core/services/employee.service';
+import { getAnnualProfTaxFromCtc, isProfTaxCodeOrName } from '../../../../core/utils/payroll-tax.util';
 
 @Component({
   selector: 'app-template-composition',
@@ -345,15 +346,7 @@ export class TemplateCompositionPage implements OnInit {
   }
 
   private isProfTaxComponent(comp: any): boolean {
-    const code = (comp.component_code || comp.code || '').toUpperCase();
-    const name = (comp.component_name || comp.name || '').toUpperCase();
-    return code === 'PROF_TAX' || code === 'PT' || code === 'PROFESSIONAL_TAX' || name.includes('PROFESSIONAL TAX');
-  }
-
-  private calculateProfessionalTax(annualCtc: number): number {
-    if (annualCtc <= 180000) return 0;
-    if (annualCtc <= 240000) return 1800; // ₹150/month
-    return 2400; // ₹200/month
+    return isProfTaxCodeOrName(comp.component_code || comp.code, comp.component_name || comp.name);
   }
 
   /** Resolve formula_or_value to an actual rupee amount based on sampleCTC or base comp */
@@ -363,7 +356,7 @@ export class TemplateCompositionPage implements OnInit {
     const newVisited = code ? [...visited, code] : visited;
 
     if (this.isProfTaxComponent(comp)) {
-      return this.calculateProfessionalTax(this.sampleCTC);
+      return getAnnualProfTaxFromCtc(this.sampleCTC);
     }
 
     if (this.isEsiEmployerComponent(comp)) {
@@ -432,6 +425,9 @@ export class TemplateCompositionPage implements OnInit {
   }
 
   getCalculationLabel(comp: any): string {
+    if (this.isProfTaxComponent(comp)) {
+      return 'Based on Annual CTC';
+    }
     const raw = String(comp.formula_or_value || comp.value || '0').trim();
     const isPct = comp.calculation_type === 'PERCENTAGE' || raw.includes('%');
     if (isPct) {

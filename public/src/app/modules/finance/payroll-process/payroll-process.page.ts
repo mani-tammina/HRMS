@@ -13,6 +13,7 @@ import {
   V2RunSummary
 } from '../../../core/services/payroll-api.service';
 import { ToasterService } from '../../../core/services/toaster.service';
+import { applyAnnualCtcProfTaxToPreview } from '../../../core/utils/payroll-tax.util';
 
 // Step definitions — 6-step flow: Run → Summary → Preview → Validate → Lock → Paid
 type StepKey = 'run' | 'summary' | 'preview' | 'validate' | 'lock' | 'paid';
@@ -254,7 +255,7 @@ export class PayrollProcessPage implements OnInit {
         try {
           localStorage.removeItem(this.getStorageKey(this.selectedMonth));
           localStorage.removeItem(`payroll_steps_${this.selectedMonth}`);
-        } catch (e) {}
+        } catch (e) { }
 
         this.runResult = null;
         this.runList = [];
@@ -400,7 +401,7 @@ export class PayrollProcessPage implements OnInit {
     this.router.navigate(['/finance/dashboard'], { queryParams: { month: this.selectedMonth } });
   }
 
-navigateToExecution() {
+  navigateToExecution() {
     this.router.navigate(['/finance/dashboard'], { queryParams: { month: this.selectedMonth } });
   }
 
@@ -598,8 +599,16 @@ navigateToExecution() {
     }).subscribe({
       next: (res) => {
         this.previewData = res;
-        const newItems = res.data?.detailedPreview || [];
+        const newItems = applyAnnualCtcProfTaxToPreview(res.data?.detailedPreview || []);
         this.fullDetailedPreview = [...this.fullDetailedPreview, ...newItems];
+
+        const pagination = (res as any).data?.pagination;
+        if ((!pagination || pagination.currentPage >= pagination.pages) && res.data?.estimate?.professionalTax) {
+          res.data.estimate.professionalTax.totalTax = this.fullDetailedPreview.reduce(
+            (sum, emp) => sum + (Number(emp.professional_tax) || 0),
+            0
+          );
+        }
 
         if (res.data?.estimate?.totalNet !== undefined) {
           if (this.selectedRun) this.selectedRun.total_net = res.data.estimate.totalNet;
@@ -612,7 +621,6 @@ navigateToExecution() {
         }
 
         // Check if we can load more
-        const pagination = (res as any).data?.pagination;
         if (pagination) {
           this.canLoadMorePreview = pagination.currentPage < pagination.pages;
         } else {
@@ -788,9 +796,9 @@ navigateToExecution() {
       return Number(emp.pf_employee);
     }
     const fromComp = this.getComponentAmount(emp, 'PF Employee Contribution') ||
-                     this.getComponentAmount(emp, 'PF Employee') ||
-                     this.getComponentAmount(emp, 'PF_DEDUCT') ||
-                     this.getComponentAmount(emp, 'PF');
+      this.getComponentAmount(emp, 'PF Employee') ||
+      this.getComponentAmount(emp, 'PF_DEDUCT') ||
+      this.getComponentAmount(emp, 'PF');
     if (fromComp) return Number(fromComp);
     return 0;
   }
@@ -800,9 +808,9 @@ navigateToExecution() {
       return Number(emp.pf_employer);
     }
     const fromComp = this.getComponentAmount(emp, 'PF Employer Contribution') ||
-                     this.getComponentAmount(emp, 'PF Employer') ||
-                     this.getComponentAmount(emp, 'PF_ER') ||
-                     this.getComponentAmount(emp, 'PF_DEDUCT_EMPLOYER');
+      this.getComponentAmount(emp, 'PF Employer') ||
+      this.getComponentAmount(emp, 'PF_ER') ||
+      this.getComponentAmount(emp, 'PF_DEDUCT_EMPLOYER');
     if (fromComp) return Number(fromComp);
     // Statutory standard: Employer PF matches Employee PF
     return this.getEmployeePf(emp);
@@ -813,9 +821,9 @@ navigateToExecution() {
       return Number(emp.esi_employee);
     }
     const fromComp = this.getComponentAmount(emp, 'ESI Employee Contribution') ||
-                     this.getComponentAmount(emp, 'ESI Employee') ||
-                     this.getComponentAmount(emp, 'ESI_EE') ||
-                     this.getComponentAmount(emp, 'ESI');
+      this.getComponentAmount(emp, 'ESI Employee') ||
+      this.getComponentAmount(emp, 'ESI_EE') ||
+      this.getComponentAmount(emp, 'ESI');
     if (fromComp) return Number(fromComp);
     return 0;
   }
@@ -825,8 +833,8 @@ navigateToExecution() {
       return Number(emp.esi_employer);
     }
     const fromComp = this.getComponentAmount(emp, 'ESI Employer Contribution') ||
-                     this.getComponentAmount(emp, 'ESI Employer') ||
-                     this.getComponentAmount(emp, 'ESI_ER');
+      this.getComponentAmount(emp, 'ESI Employer') ||
+      this.getComponentAmount(emp, 'ESI_ER');
     if (fromComp) return Number(fromComp);
     const ee = this.getEmployeeEsi(emp);
     if (ee > 0) return Math.round(ee * (3.25 / 0.75));
@@ -878,7 +886,7 @@ navigateToExecution() {
     }).subscribe({
       next: ({ preview, employeeDirectory, locations }) => {
         this.isExporting = false;
-        const allEmployees = preview?.data?.detailedPreview;
+        const allEmployees = applyAnnualCtcProfTaxToPreview(preview?.data?.detailedPreview || []);
         const listToExport = (allEmployees && allEmployees.length > 0) ? allEmployees : this.fullDetailedPreview;
 
         if (!listToExport || listToExport.length === 0) {

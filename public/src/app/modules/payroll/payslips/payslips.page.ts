@@ -6,6 +6,7 @@ import { EmployeeService } from '../../../core/services/employee.service';
 import { PayrollService } from '../../../core/services/payroll.service';
 import { PayrollApiService } from '../../../core/services/payroll-api.service';
 import { AttendanceApiService } from '../../../core/services/attendance-api.service';
+import { getAnnualProfTaxFromCtc, isProfTaxCodeOrName } from '../../../core/utils/payroll-tax.util';
 
 declare var html2pdf: any;
 
@@ -433,6 +434,9 @@ export class PayslipsPage implements OnInit, OnDestroy {
     const sortedComps = [...components].sort((a, b) => (a.sequence || 0) - (b.sequence || 0));
 
     const getValue = (c: any, visited: string[] = []): number => {
+      if (isProfTaxCodeOrName(c.component_code || c.code, c.component_name || c.name)) {
+        return getAnnualProfTaxFromCtc(ctc);
+      }
       const code = (c.component_code || c.code || '').toUpperCase();
       if (code && visited.includes(code)) return 0;
       const newVisited = code ? [...visited, code] : visited;

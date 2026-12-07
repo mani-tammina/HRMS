@@ -3,6 +3,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
 import { PayrollApiService, PayrollPreviewResponse } from '../../../core/services/payroll-api.service';
 import { ToasterService } from '../../../core/services/toaster.service';
+import { applyAnnualCtcProfTaxToPreview } from '../../../core/utils/payroll-tax.util';
 import { ViewChild } from '@angular/core';
 
 @Component({
@@ -19,7 +20,7 @@ export class PayrollPreviewAllPage implements OnInit {
   isPreviewing: boolean = false;
   previewData: PayrollPreviewResponse | null = null;
   fullDetailedPreview: any[] = [];
-  
+
   previewPage = 1;
   previewLimit = 100; // Increased limit for virtual scroll
   canLoadMorePreview = true;
@@ -45,7 +46,7 @@ export class PayrollPreviewAllPage implements OnInit {
   startPreview() {
     const [year, month] = this.previewMonth.split('-').map(Number);
     this.isPreviewing = true;
-    this.previewData  = null;
+    this.previewData = null;
     this.fullDetailedPreview = [];
     this.previewPage = 1;
     this.canLoadMorePreview = true;
@@ -54,19 +55,19 @@ export class PayrollPreviewAllPage implements OnInit {
   }
 
   loadPreviewData(year: number, month: number, event?: any) {
-    this.payrollApi.previewPayroll({ 
-      year, 
-      month, 
-      page: this.previewPage, 
-      limit: this.previewLimit 
+    this.payrollApi.previewPayroll({
+      year,
+      month,
+      page: this.previewPage,
+      limit: this.previewLimit
     }).subscribe({
       next: (res) => {
         this.previewData = res;
-        const newItems = res.data?.detailedPreview || [];
+        const newItems = applyAnnualCtcProfTaxToPreview(res.data?.detailedPreview || []);
         this.fullDetailedPreview = [...this.fullDetailedPreview, ...newItems];
-        
+
         this.isPreviewing = false;
-        
+
         // Check if we can load more
         const pagination = (res as any).data?.pagination;
         if (pagination) {
@@ -95,7 +96,7 @@ export class PayrollPreviewAllPage implements OnInit {
       if (event && event.target) event.target.complete();
       return;
     }
-    
+
     this.previewPage++;
     const [year, month] = this.previewMonth.split('-').map(Number);
     this.loadPreviewData(year, month, event);
@@ -139,9 +140,9 @@ export class PayrollPreviewAllPage implements OnInit {
       return Number(emp.pf_employee);
     }
     const fromComp = this.getComponentAmount(emp, 'PF Employee Contribution') ||
-                     this.getComponentAmount(emp, 'PF Employee') ||
-                     this.getComponentAmount(emp, 'PF_DEDUCT') ||
-                     this.getComponentAmount(emp, 'PF');
+      this.getComponentAmount(emp, 'PF Employee') ||
+      this.getComponentAmount(emp, 'PF_DEDUCT') ||
+      this.getComponentAmount(emp, 'PF');
     if (fromComp) return Number(fromComp);
     return 0;
   }
@@ -151,9 +152,9 @@ export class PayrollPreviewAllPage implements OnInit {
       return Number(emp.pf_employer);
     }
     const fromComp = this.getComponentAmount(emp, 'PF Employer Contribution') ||
-                     this.getComponentAmount(emp, 'PF Employer') ||
-                     this.getComponentAmount(emp, 'PF_ER') ||
-                     this.getComponentAmount(emp, 'PF_DEDUCT_EMPLOYER');
+      this.getComponentAmount(emp, 'PF Employer') ||
+      this.getComponentAmount(emp, 'PF_ER') ||
+      this.getComponentAmount(emp, 'PF_DEDUCT_EMPLOYER');
     if (fromComp) return Number(fromComp);
     return this.getEmployeePf(emp);
   }
@@ -163,9 +164,9 @@ export class PayrollPreviewAllPage implements OnInit {
       return Number(emp.esi_employee);
     }
     const fromComp = this.getComponentAmount(emp, 'ESI Employee Contribution') ||
-                     this.getComponentAmount(emp, 'ESI Employee') ||
-                     this.getComponentAmount(emp, 'ESI_EE') ||
-                     this.getComponentAmount(emp, 'ESI');
+      this.getComponentAmount(emp, 'ESI Employee') ||
+      this.getComponentAmount(emp, 'ESI_EE') ||
+      this.getComponentAmount(emp, 'ESI');
     if (fromComp) return Number(fromComp);
     return 0;
   }
@@ -175,8 +176,8 @@ export class PayrollPreviewAllPage implements OnInit {
       return Number(emp.esi_employer);
     }
     const fromComp = this.getComponentAmount(emp, 'ESI Employer Contribution') ||
-                     this.getComponentAmount(emp, 'ESI Employer') ||
-                     this.getComponentAmount(emp, 'ESI_ER');
+      this.getComponentAmount(emp, 'ESI Employer') ||
+      this.getComponentAmount(emp, 'ESI_ER');
     if (fromComp) return Number(fromComp);
     const ee = this.getEmployeeEsi(emp);
     if (ee > 0) return Math.round(ee * (3.25 / 0.75));
