@@ -156,8 +156,8 @@ export function applyAnnualCtcProfTaxToPreview(employees: any[]): any[] {
     const updatedNet = (Number(emp.total_net) || 0) + saDelta - deductionDelta;
     const updatedPayout =
       emp.total_net_payout !== undefined
-          ? (Number(emp.total_net_payout) || 0) + saDelta - deductionDelta
-          : undefined;
+        ? (Number(emp.total_net_payout) || 0) + saDelta - deductionDelta
+        : undefined;
 
     return {
       ...emp,
