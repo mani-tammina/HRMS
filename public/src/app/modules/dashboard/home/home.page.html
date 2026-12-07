@@ -461,14 +461,22 @@
           <div class="card-content milestone-card-body">
 
             <!-- Celebration Segment Tab Switcher -->
-            <ion-segment [(ngModel)]="activeCelebrationTab" mode="ios" class="celebration-segment">
-              <ion-segment-button value="birthdays">
-                <ion-label>🎂 Birthdays</ion-label>
-              </ion-segment-button>
-              <ion-segment-button value="anniversaries">
-                <ion-label>🎉 Anniversaries</ion-label>
-              </ion-segment-button>
-            </ion-segment>
+            <div class="celebration-segment" role="tablist" aria-label="Celebrations">
+              <button type="button" role="tab" class="celebration-tab-btn"
+                [class.active]="activeCelebrationTab === 'birthdays'"
+                [attr.aria-selected]="activeCelebrationTab === 'birthdays'"
+                (click)="activeCelebrationTab = 'birthdays'">
+                <span>🎂</span>
+                <span>Birthdays</span>
+              </button>
+              <button type="button" role="tab" class="celebration-tab-btn"
+                [class.active]="activeCelebrationTab === 'anniversaries'"
+                [attr.aria-selected]="activeCelebrationTab === 'anniversaries'"
+                (click)="activeCelebrationTab = 'anniversaries'">
+                <span>🎉</span>
+                <span>Work Anniversaries</span>
+              </button>
+            </div>
 
             <!-- TAB 1: Birthdays -->
             <ng-container *ngIf="activeCelebrationTab === 'birthdays'">

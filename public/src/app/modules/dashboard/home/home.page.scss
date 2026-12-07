@@ -1037,30 +1037,46 @@
       gap: 16px;
 
       .celebration-segment {
-        --background: #f1f5f9;
-        border-radius: 10px;
+        background: #f1f5f9;
+        border: 1px solid #e2e8f0;
+        border-radius: 999px;
         padding: 4px;
         margin-bottom: 4px;
+        width: fit-content;
+        max-width: 100%;
+        align-self: flex-start;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
 
-        ion-segment-button {
-          --indicator-color: #1E73BB;
-          --color: #64748b;
-          --color-checked: #ffffff;
-          --border-radius: 7px;
-          font-weight: 600;
-          min-height: 32px;
-          text-transform: none;
+        .celebration-tab-btn {
+          appearance: none;
+          border: none;
+          background: transparent;
+          color: #64748b;
+          border-radius: 999px;
+          padding: 7px 16px;
           font-size: 13px;
+          font-weight: 600;
+          line-height: 1.2;
+          letter-spacing: 0.01em;
+          white-space: nowrap;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 6px;
+          cursor: pointer;
+          transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
 
-          &::part(indicator-background) {
-            background: #1E73BB !important;
-            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+          &:hover:not(.active) {
+            color: #1e293b;
+            background: rgba(255, 255, 255, 0.65);
           }
 
-          &.segment-button-checked {
-            --background-checked: #1E73BB;
-            --indicator-color: #1E73BB;
+          &.active {
+            background: linear-gradient(135deg, #1E73BB 0%, #2563eb 100%);
             color: #ffffff;
+            box-shadow: 0 2px 6px rgba(30, 115, 187, 0.28);
           }
         }
       }
@@ -1592,6 +1608,7 @@
 
         .holiday-name {
           color: #fef08a;
+
           .holiday-bullet {
             color: #fef08a;
           }
@@ -1693,6 +1710,7 @@
 
       &.no-holiday-banner {
         background: linear-gradient(135deg, #37474f 0%, #455a64 50%, #263238 100%);
+
         .holiday-name {
           color: #eceff1;
         }
@@ -1726,6 +1744,7 @@
 
         &.past {
           background: #94a3b8;
+
           &.active {
             background: #475569;
           }
@@ -3266,29 +3285,46 @@
 // ─────────────────────────────────────────────────────────
 .milestone-card {
   .celebration-segment {
-    --background: #f1f5f9;
-    border-radius: 10px;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    border-radius: 999px;
     padding: 4px;
     margin-bottom: 8px;
+    width: fit-content;
+    max-width: 100%;
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
 
-    ion-segment-button {
-      --indicator-color: #1E73BB;
-      --color: #64748b;
-      --color-checked: #ffffff;
-      --border-radius: 8px;
+    .celebration-tab-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: #64748b;
+      border-radius: 999px;
+      padding: 7px 16px;
+      font-size: 13px;
       font-weight: 600;
-      min-height: 36px;
-      text-transform: none;
+      line-height: 1.2;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
 
-      &::part(indicator-background) {
-        background: #1E73BB !important;
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+      &:hover:not(.active) {
+        color: #1e293b;
+        background: rgba(255, 255, 255, 0.65);
       }
 
-      &.segment-button-checked {
-        --background-checked: #1E73BB;
-        --indicator-color: #1E73BB;
+      &.active {
+        background: linear-gradient(135deg, #1E73BB 0%, #2563eb 100%);
         color: #ffffff;
+        box-shadow: 0 2px 6px rgba(30, 115, 187, 0.28);
       }
     }
   }
@@ -4034,10 +4070,12 @@
 
     .celebration-segment {
       margin-bottom: 4px;
+      width: fit-content;
+      max-width: 100%;
 
-      ion-segment-button {
-        font-size: 13px;
-        min-height: 32px;
+      .celebration-tab-btn {
+        font-size: 12.5px;
+        padding: 6px 12px;
       }
     }
 

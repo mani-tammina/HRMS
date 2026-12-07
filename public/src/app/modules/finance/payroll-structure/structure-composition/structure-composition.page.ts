@@ -174,35 +174,47 @@ export class StructureCompositionPage implements OnInit {
       }
     });
 
-    // 1. Calculate ESI Employee first (because the new Employer formula depends on it)
+    const isEmployerPf = (code: string, name = '') => {
+      const c = (code || '').toUpperCase();
+      const n = (name || '').toUpperCase();
+      return c === 'PF_ER' || (c.includes('PF') && (c.includes('EMPLOYER') || c.includes('_ER') || n.includes('EMPLOYER')));
+    };
+
+    const isEsiEmployer = (code: string, name = '') => {
+      const c = (code || '').toUpperCase();
+      const n = (name || '').toUpperCase();
+      return c === 'ESI_ER' || (c.includes('ESI') && (c.includes('EMPLOYER') || c.includes('_ER') || n.includes('EMPLOYER')));
+    };
+
+    const isEsiEmployee = (code: string, name = '') => {
+      const c = (code || '').toUpperCase();
+      return c === 'ESI_EE' || (c.includes('ESI') && !isEsiEmployer(code, name));
+    };
+
+    const findEmployerPf = () => {
+      const match = this.compositionData.find(item => isEmployerPf(item.code, item.name));
+      if (match) return calculatedAmts[match.code] || 0;
+      const key = Object.keys(calculatedAmts).find(k => isEmployerPf(k));
+      return key ? (calculatedAmts[key] || 0) : 0;
+    };
+
+    // 1. Calculate ESI Employer (ESI_ER) first: Gross = (CTC - Employer PF) / 1.0325; ESI_ER = ceil(Gross * 3.25%)
     this.compositionData.forEach(c => {
-      const code = (c.code || '').toUpperCase();
-      const isESIEmployee = code.includes('ESI') && !code.includes('EMPLOYER');
-      if (isESIEmployee) {
-        let pfm = 0;
-        Object.keys(calculatedAmts).forEach(k => {
-          if (k.toUpperCase().includes('PF') && k.toUpperCase().includes('EMPLOYER')) pfm = calculatedAmts[k];
-        });
-        // User requested: (Gross salary - Employer PF) * 3.25 / 103.25
-        calculatedAmts[c.code] = (ctc - pfm) * (3.25 / 103.25);
+      if (isEsiEmployer(c.code, c.name)) {
+        const pfm = findEmployerPf();
+        const derivedGross = Math.max(0, ctc - pfm) / 1.0325;
+        calculatedAmts[c.code] = Math.ceil((derivedGross * 3.25) / 100);
       }
     });
 
-    // 2. Calculate ESI Employer second (using the Employee ESI calculated above)
+    // 2. Calculate ESI Employee (ESI_EE) second: ceil((CTC - Employer PF - ESI_ER) * 0.75 / 100)
     this.compositionData.forEach(c => {
-      const code = (c.code || '').toUpperCase();
-      const name = (c.name || '').toUpperCase();
-      const isESIEmployer = code.includes('ESI') && (code.includes('EMPLOYER') || name.includes('EMPLOYER'));
-      if (isESIEmployer) {
-        let pfm = 0;
-        let employeeEsi = 0;
-        Object.keys(calculatedAmts).forEach(k => {
-          if (k.toUpperCase().includes('PF') && k.toUpperCase().includes('EMPLOYER')) pfm = calculatedAmts[k];
-          // Getting the Employee ESI calculated above
-          if (k.toUpperCase().includes('ESI') && !k.toUpperCase().includes('EMPLOYER')) employeeEsi = calculatedAmts[k];
-        });
-        // User requested: Gross salry-Employeer PF - Employeeor ESI * 0.75
-        calculatedAmts[c.code] = (ctc - pfm - employeeEsi) * (0.75 / 100);
+      if (isEsiEmployee(c.code, c.name)) {
+        const pfm = findEmployerPf();
+        const erComp = this.compositionData.find(item => isEsiEmployer(item.code, item.name));
+        const employerEsi = erComp ? (calculatedAmts[erComp.code] || 0) : 0;
+        const esiBase = Math.max(0, ctc - pfm - employerEsi);
+        calculatedAmts[c.code] = Math.ceil((esiBase * 0.75) / 100);
       }
     });
 
