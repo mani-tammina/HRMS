@@ -15,55 +15,63 @@
       <ion-row class="attendance-block">
         <!-- Attendance Status Card -->
         <ion-col size="12" size-sm="12" size-md="6" size-lg="4" size-xl="4">
-          <ion-card class="attendance-status">
-            <ion-card-header>
-              <ion-card-title>Attendance Status - {{ currentMonthName }}</ion-card-title>
-            </ion-card-header>
-
-            <ion-card-content>
-              <div class="today-status">
-                Status today:
-                <ion-badge
-                  [ngClass]="status ? status.toLowerCase().split(' ').join('-').replace('(', '').replace(')', '') : ''">
-                  {{ status }}
-                </ion-badge>
-              </div>
-
-              <div class="monthly-stats">
-                <ion-row>
-                  <ion-col size="3" class="text-center">
-                    <p class="stat-label">Present</p>
-                    <p class="stat-value text-success">{{ monthlySummary.present_days }}</p>
-                  </ion-col>
-                  <ion-col size="3" class="text-center">
-                    <p class="stat-label">Absent</p>
-                    <p class="stat-value text-danger">{{ monthlySummary.absent_days }}</p>
-                  </ion-col>
-                  <ion-col size="3" class="text-center">
-                    <p class="stat-label">Leaves</p>
-                    <p class="stat-value text-info">{{ monthlySummary.leave_days }}</p>
-                  </ion-col>
-                  <ion-col size="3" class="text-center">
-                    <p class="stat-label">LOP</p>
-                    <p class="stat-value text-warning">{{ monthlySummary.lop_days }}</p>
-                  </ion-col>
-                </ion-row>
-              </div>
-
-              <div class="today-summary">
-                <div class="label-box">
-                  <span class="l-l">Today:</span>
+          <ion-card class="attendance-status attendance-status-modern">
+            <div class="as-header-row">
+              <div class="as-title-group">
+                <div class="as-icon-badge">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                    <line x1="16" y1="2" x2="16" y2="6"></line>
+                    <line x1="8" y1="2" x2="8" y2="6"></line>
+                    <line x1="3" y1="10" x2="21" y2="10"></line>
+                    <path d="M9 16l2 2 4-4"></path>
+                  </svg>
                 </div>
-                <div class="label-box">
-                  <span class="l-l">Gross:</span>
-                  <span class="l-v">{{ grossHours }}</span>
-                </div>
-                <div class="label-box">
-                  <span class="l-l">Effective:</span>
-                  <span class="l-v">{{ effectiveHours }}</span>
+                <div>
+                  <h3 class="as-title">Attendance Status</h3>
+                  <span class="as-month-sub">{{ currentMonthName }}</span>
                 </div>
               </div>
-            </ion-card-content>
+
+              <ion-badge class="as-live-badge"
+                [ngClass]="status ? status.toLowerCase().split(' ').join('-').replace('(', '').replace(')', '') : ''">
+                <span class="live-dot"></span>
+                {{ status }}
+              </ion-badge>
+            </div>
+
+            <div class="as-stats-grid">
+              <div class="as-stat-tile tile-present">
+                <span class="tile-lbl">Present</span>
+                <strong class="tile-val">{{ monthlySummary.present_days }}</strong>
+              </div>
+              <div class="as-stat-tile tile-absent">
+                <span class="tile-lbl">Absent</span>
+                <strong class="tile-val">{{ monthlySummary.absent_days }}</strong>
+              </div>
+              <div class="as-stat-tile tile-leaves">
+                <span class="tile-lbl">Leaves</span>
+                <strong class="tile-val">{{ monthlySummary.leave_days }}</strong>
+              </div>
+              <div class="as-stat-tile tile-lop">
+                <span class="tile-lbl">LOP</span>
+                <strong class="tile-val">{{ monthlySummary.lop_days }}</strong>
+              </div>
+            </div>
+
+            <div class="as-today-bar">
+              <div class="as-today-metric">
+                <span class="metric-dot gross"></span>
+                <span class="metric-lbl">Gross</span>
+                <strong class="metric-val">{{ grossHours }}</strong>
+              </div>
+              <div class="as-today-divider"></div>
+              <div class="as-today-metric">
+                <span class="metric-dot effective"></span>
+                <span class="metric-lbl">Effective</span>
+                <strong class="metric-val">{{ effectiveHours }}</strong>
+              </div>
+            </div>
           </ion-card>
         </ion-col>
 
@@ -257,8 +265,7 @@
   </ion-grid>
 
   <!-- Logs & Requests Tabs -->
-  <div class="attendance-log-card">
-    <h2>Logs &amp; Requests</h2>
+  <div class="attendance-logs-wrap">
     <div class="tabs-container custom-tabs">
       <button [class.active]="activeTab === 'log'" (click)="setTab('log')">
         Attendance Log
