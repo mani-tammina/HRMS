@@ -282,7 +282,8 @@ export function applyDojProrationToPreview(employees: any[], year: number, month
       emp.paid_days !== undefined && emp.paid_days !== null ? Number(emp.paid_days) : calDays;
 
     if (currentPaidDays <= eligibleDays) {
-      return emp;
+      const cappedLop = Math.max(0, eligibleDays - currentPaidDays);
+      return Number(emp.lop_days || 0) !== cappedLop ? { ...emp, lop_days: cappedLop } : emp;
     }
 
     const newPaidDays = eligibleDays === 0 ? 0 : Math.min(currentPaidDays, eligibleDays);
