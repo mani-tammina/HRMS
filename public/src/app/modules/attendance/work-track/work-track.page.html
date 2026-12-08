@@ -8,8 +8,8 @@
   </div>
 
   <div class="page-content-wrapper">
-    <!-- ======= TOP BAR ======= -->
-    <div class="premium-top-bar">
+    <!-- ======= TOP BAR (Project Assigned View) ======= -->
+    <div class="premium-top-bar" *ngIf="hasProject">
       <div class="title-group">
         <h3 class="main-title">Work Track</h3>
         <p class="sub-title">Track your daily work hours and manage timesheets</p>
@@ -244,8 +244,8 @@
       </ion-card>
     </div>
 
-    <!-- ================= DAILY WORK LOG ================= -->
-    <div class="animate-in delay-1">
+    <!-- ================= DAILY WORK LOG (PROJECT ASSIGNED ONLY) ================= -->
+    <div class="animate-in delay-1" *ngIf="hasProject">
       <ion-card id="daily-work-log-card" class="glass-card worklog-premium">
         <ion-card-header>
           <div class="header-content">
@@ -315,8 +315,7 @@
                 <div class="card-field col-time">
                   <label class="mobile-label">Time Slot</label>
                   <input formControlName="hour" placeholder="e.g. 10:00 AM - 11:00 AM" class="glass-input"
-                    (input)="onTimeSlotChange(i, $event)"
-                    (change)="onTimeSlotChange(i, $event)"
+                    (input)="onTimeSlotChange(i, $event)" (change)="onTimeSlotChange(i, $event)"
                     (blur)="onTimeSlotBlur(i)">
                 </div>
 
@@ -329,9 +328,8 @@
                 <div class="card-field col-hrs">
                   <label class="mobile-label">Hours</label>
                   <input type="text" formControlName="hours" placeholder="e.g. 1hr 32 minutes"
-                    (input)="onHoursChange(i, $event)"
-                    (change)="onHoursChange(i, $event)"
-                    (blur)="onHoursBlur(i)" class="glass-input center">
+                    (input)="onHoursChange(i, $event)" (change)="onHoursChange(i, $event)" (blur)="onHoursBlur(i)"
+                    class="glass-input center">
                 </div>
 
                 <div class="card-field col-action">
@@ -516,5 +514,368 @@
         </ion-card-content>
       </ion-card>
     </div>
+
+    <!-- ======================================================================
+         NORMAL EMPLOYEE REDESIGN (!hasProject)
+    ======================================================================= -->
+    <div *ngIf="!hasProject" class="regular-worktrack-redesign animate-in">
+      <!-- 1. Top Header -->
+      <div class="wt-header-bar">
+        <div class="wt-header-left">
+          <div class="wt-header-icon">
+            <ion-icon name="calendar-outline"></ion-icon>
+          </div>
+          <div>
+            <h2 class="wt-page-title">Work Track</h2>
+            <p class="wt-page-subtitle">Track your daily work hours and manage timesheets</p>
+          </div>
+        </div>
+        <div class="wt-today-pill">
+          <ion-icon name="calendar-outline"></ion-icon>
+          <span>Today, {{ todayDate }}</span>
+        </div>
+      </div>
+
+      <!-- 2. Top 4 KPI Summary Cards -->
+      <div class="wt-kpi-grid">
+        <div class="wt-kpi-card kpi-blue">
+          <div class="kpi-bg-glow"></div>
+          <div class="kpi-icon-circle">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
+              stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"></circle>
+              <polyline points="12 7 12 12 15.5 14"></polyline>
+            </svg>
+          </div>
+          <div class="kpi-info">
+            <span class="kpi-label">This Month Hours</span>
+            <strong class="kpi-value">{{ getTotalHoursSum() }} hrs</strong>
+          </div>
+        </div>
+
+        <div class="wt-kpi-card kpi-green">
+          <div class="kpi-bg-glow"></div>
+          <div class="kpi-icon-circle">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
+              stroke-linejoin="round">
+              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+              <polyline points="22 4 12 14.01 9 11.01"></polyline>
+            </svg>
+          </div>
+          <div class="kpi-info">
+            <span class="kpi-label">Approved Logs</span>
+            <strong class="kpi-value">{{ getApprovedCount() }} {{ getApprovedCount() === 1 ? 'Day' : 'Days' }}</strong>
+          </div>
+        </div>
+
+        <div class="wt-kpi-card kpi-amber">
+          <div class="kpi-bg-glow"></div>
+          <div class="kpi-icon-circle">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
+              stroke-linejoin="round">
+              <path d="M5 22h14"></path>
+              <path d="M5 2h14"></path>
+              <path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22"></path>
+              <path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"></path>
+            </svg>
+          </div>
+          <div class="kpi-info">
+            <span class="kpi-label">Submitted Logs</span>
+            <strong class="kpi-value">{{ getSubmittedLogsCount() }} {{ getSubmittedLogsCount() === 1 ? 'Day' : 'Days'
+              }}</strong>
+          </div>
+        </div>
+
+        <div class="wt-kpi-card kpi-red">
+          <div class="kpi-bg-glow"></div>
+          <div class="kpi-icon-circle">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
+              stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"></circle>
+              <line x1="15" y1="9" x2="9" y2="15"></line>
+              <line x1="9" y1="9" x2="15" y2="15"></line>
+            </svg>
+          </div>
+          <div class="kpi-info">
+            <span class="kpi-label">Rejected Logs</span>
+            <strong class="kpi-value">{{ getRejectedCount() }} {{ getRejectedCount() === 1 ? 'Day' : 'Days' }}</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. Daily Work Log Card -->
+      <div id="daily-work-log-card" class="wt-card wt-daily-log-card">
+        <div class="wt-card-head">
+          <div class="wt-card-head-left">
+            <div class="wt-section-icon blue"><ion-icon name="calendar-clear-outline"></ion-icon></div>
+            <div>
+              <h3 class="wt-card-title">Daily Work Log</h3>
+              <p class="wt-card-sub">Define your tasks and track accurate hours</p>
+            </div>
+          </div>
+
+          <div class="wt-date-row wt-card-head-right">
+            <div class="wt-date-status-badge" *ngIf="selectedDateStatus"
+              [class.is-leave]="selectedDateStatus.toLowerCase().includes('leave')">
+              {{ selectedDateStatus }}
+            </div>
+            <label class="wt-date-label">Work Date <span class="req">*</span></label>
+            <button type="button" class="wt-date-picker-btn" id="open-date-modal-regular">
+              <ion-icon name="calendar-outline"></ion-icon>
+              <span>{{ workTrackForm.get('date')?.value | date:'MMM d, y' }}</span>
+              <ion-icon name="chevron-down-outline" class="chev"></ion-icon>
+            </button>
+          </div>
+        </div>
+
+        <form [formGroup]="workTrackForm" class="wt-log-form">
+
+          <ion-modal trigger="open-date-modal-regular" class="premium-datepicker-modal">
+            <ng-template>
+              <ion-content>
+                <ion-datetime presentation="date" [max]="today" [highlightedDates]="highlightedDates"
+                  [value]="workTrackForm.get('date')?.value" (ionChange)="onDateChange($event)">
+                  <div slot="title">Select Work Date</div>
+                </ion-datetime>
+              </ion-content>
+            </ng-template>
+          </ion-modal>
+
+          <div class="wt-slots-table-wrap" formArrayName="hours_breakdown">
+            <table class="wt-slots-table">
+              <thead>
+                <tr>
+                  <th class="col-num">#</th>
+                  <th class="col-slot">Time Slot</th>
+                  <th class="col-desc">Task Description</th>
+                  <th class="col-hrs">Hours</th>
+                  <th class="col-act"></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let row of breakdowns.controls; let i = index" [formGroupName]="i">
+                  <td class="col-num">{{ i + 1 }}</td>
+                  <td class="col-slot">
+                    <div class="slot-input-wrap">
+                      <ion-icon name="time-outline"></ion-icon>
+                      <input formControlName="hour" placeholder="10:00 AM - 11:00 AM"
+                        (input)="onTimeSlotChange(i, $event)" (change)="onTimeSlotChange(i, $event)"
+                        (blur)="onTimeSlotBlur(i)" />
+                    </div>
+                  </td>
+                  <td class="col-desc">
+                    <textarea formControlName="task" placeholder="Describe your task..."
+                      class="desc-input desc-textarea" rows="1" (input)="autoResizeTextarea($event)"></textarea>
+                  </td>
+                  <td class="col-hrs">
+                    <input type="text" formControlName="hours" placeholder="1 hr" class="hrs-input"
+                      (input)="onHoursChange(i, $event)" (change)="onHoursChange(i, $event)" (blur)="onHoursBlur(i)" />
+                  </td>
+                  <td class="col-act">
+                    <button type="button" class="row-icon-btn danger" (click)="removeRow(i)"
+                      [disabled]="breakdowns.length <= 1" title="Remove Slot">
+                      <ion-icon name="trash-outline"></ion-icon>
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="wt-log-footer">
+            <div class="wt-total-pill">
+              <span>Total Hours:</span>
+              <strong>{{ calculateTotalHoursFormatted() }}</strong>
+            </div>
+
+            <div class="wt-log-footer-right">
+              <button type="button" class="wt-add-slot-btn" (click)="addRow()">
+                <ion-icon name="add-outline"></ion-icon>
+                <span>Add Slot</span>
+              </button>
+
+              <button type="button" class="wt-cancel-edit-btn" *ngIf="isEditing" (click)="cancelEdit()">
+                Cancel Edit
+              </button>
+
+              <button type="button" class="wt-submit-btn" (click)="submit()" [disabled]="loading">
+                <ion-icon [name]="loading ? 'refresh-outline' : 'paper-plane-outline'"></ion-icon>
+                <span>{{ loading ? (isEditing ? 'Resubmitting...' : 'Submitting...') : (isEditing ? 'Resubmit Log' :
+                  'Submit Log') }}</span>
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <!-- 4. My Timesheets Section (Calendar + Table + Monthly Summary) -->
+      <div class="wt-card wt-timesheets-card">
+        <div class="wt-card-head">
+          <div class="wt-card-head-left">
+            <div class="wt-section-icon blue"><ion-icon name="layers-outline"></ion-icon></div>
+            <div>
+              <h3 class="wt-card-title">My Timesheets</h3>
+              <p class="wt-card-sub">Manage your submitted work logs</p>
+            </div>
+          </div>
+
+          <div class="wt-filter-pills">
+            <ion-item lines="none" class="wt-select-pill">
+              <ion-icon name="calendar-outline" slot="start"></ion-icon>
+              <ion-select [value]="selectedMonth" (ionChange)="onMonthChange($event)" interface="popover">
+                <ion-select-option *ngFor="let m of months" [value]="m.value">{{ m.name }}</ion-select-option>
+              </ion-select>
+            </ion-item>
+            <ion-item lines="none" class="wt-select-pill">
+              <ion-icon name="calendar-outline" slot="start"></ion-icon>
+              <ion-select [value]="selectedYear" (ionChange)="onYearChange($event)" interface="popover">
+                <ion-select-option *ngFor="let y of years" [value]="y">{{ y }}</ion-select-option>
+              </ion-select>
+            </ion-item>
+          </div>
+        </div>
+
+        <div class="wt-timesheets-grid">
+          <!-- Left: Mini Calendar -->
+          <div class="wt-mini-calendar">
+            <div class="cal-nav">
+              <button type="button" class="cal-nav-btn" (click)="prevCalendarMonth()">
+                <ion-icon name="chevron-back-outline"></ion-icon>
+              </button>
+              <span class="cal-month-title">{{ getSelectedMonthName() }} {{ selectedYear }}</span>
+              <button type="button" class="cal-nav-btn" (click)="nextCalendarMonth()">
+                <ion-icon name="chevron-forward-outline"></ion-icon>
+              </button>
+            </div>
+
+            <div class="cal-weekdays">
+              <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+            </div>
+
+            <div class="cal-days">
+              <button type="button" *ngFor="let cell of getMiniCalendarCells()" class="cal-day-cell"
+                [class.empty]="!cell.day" [class.selected]="cell.isSelected"
+                [class.today]="cell.isToday && !cell.isSelected" [class.has-log]="cell.hasLog"
+                [class.status-approved]="cell.logStatus === 'approved'"
+                [class.status-submitted]="cell.logStatus === 'submitted'"
+                [class.status-rejected]="cell.logStatus === 'rejected'" [class.disabled]="cell.isFuture"
+                [disabled]="!cell.day || cell.isFuture" (click)="selectCalendarDate(cell)">
+                {{ cell.day || '' }}
+              </button>
+            </div>
+          </div>
+
+          <!-- Center: Timesheets Table -->
+          <div class="wt-ts-table-panel">
+            <div class="wt-ts-loading" *ngIf="loadingList">
+              <ion-spinner name="crescent" color="primary"></ion-spinner>
+              <span>Loading timesheets...</span>
+            </div>
+
+            <div class="wt-ts-table-wrap" *ngIf="!loadingList && myTimesheets.length">
+              <table class="wt-ts-table">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Total Hours</th>
+                    <th>Status</th>
+                    <th class="text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let t of myTimesheets">
+                    <td class="td-date">{{ t.date | date:'MMM dd, y (EEE)' }}</td>
+                    <td class="td-hrs">{{ t.total_hours | number:'1.0-2' }} hrs</td>
+                    <td>
+                      <span class="wt-status-pill" [ngClass]="'status-' + (t.status || 'pending').toLowerCase()">
+                        <svg *ngIf="(t.status || '').toLowerCase() !== 'rejected'" viewBox="0 0 24 24" fill="none"
+                          stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                          <polyline points="20 6 9 17 4 12"></polyline>
+                        </svg>
+                        <svg *ngIf="(t.status || '').toLowerCase() === 'rejected'" viewBox="0 0 24 24" fill="none"
+                          stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                          <line x1="18" y1="6" x2="6" y2="18"></line>
+                          <line x1="6" y1="6" x2="18" y2="18"></line>
+                        </svg>
+                        <span>{{ getDisplayStatus(t.status) }}</span>
+                      </span>
+                    </td>
+                    <td class="td-actions">
+                      <button type="button" class="ts-action-btn"
+                        *ngIf="t.status && (t.status.toLowerCase() === 'submitted' || t.status.toLowerCase() === 'pending' || t.status.toLowerCase() === 'rejected' || t.status.toLowerCase() === 'draft')"
+                        (click)="editTimesheet(t)" title="Edit">
+                        <ion-icon name="create-outline"></ion-icon>
+                      </button>
+                      <button type="button" class="ts-action-btn" (click)="openPreview(t)" title="Preview">
+                        <ion-icon name="eye-outline"></ion-icon>
+                      </button>
+                      <button type="button" class="ts-action-btn" (click)="downloadExcel(t)" title="Download">
+                        <ion-icon name="download-outline"></ion-icon>
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="wt-ts-empty" *ngIf="!loadingList && !myTimesheets.length">
+              <ion-icon name="receipt-outline"></ion-icon>
+              <p>No timesheets found for {{ getSelectedMonthName() }} {{ selectedYear }}. Submit your daily work log
+                above to get started.</p>
+            </div>
+          </div>
+
+          <!-- Right: Monthly Summary -->
+          <div class="wt-monthly-summary">
+            <div class="summary-head">
+              <svg class="summary-chart-icon" viewBox="0 0 24 24" fill="currentColor">
+                <rect x="3" y="14" width="3.5" height="6" rx="1"></rect>
+                <rect x="8.5" y="10" width="3.5" height="10" rx="1"></rect>
+                <rect x="14" y="6" width="3.5" height="14" rx="1"></rect>
+                <rect x="19.5" y="3" width="3.5" height="17" rx="1"></rect>
+              </svg>
+              <h4>Monthly Summary</h4>
+            </div>
+            <div class="summary-pie-body">
+              <div class="pie-chart-ring" [style.background]="getSummaryPieBackground()">
+                <div class="pie-chart-center">
+                  <strong>{{ getTotalHoursSum() }}h</strong>
+                  <span>Logged</span>
+                </div>
+              </div>
+
+              <div class="pie-legend">
+                <div class="legend-item">
+                  <span class="dot approved"></span>
+                  <span class="lbl">Approved</span>
+                  <strong>{{ getApprovedHoursSum() }}h</strong>
+                </div>
+                <div class="legend-item">
+                  <span class="dot submitted"></span>
+                  <span class="lbl">Submitted</span>
+                  <strong>{{ getPendingHoursSum() }}h</strong>
+                </div>
+                <div class="legend-item">
+                  <span class="dot rejected"></span>
+                  <span class="lbl">Rejected</span>
+                  <strong>{{ getRejectedHoursSum() }}h</strong>
+                </div>
+              </div>
+            </div>
+            <svg class="summary-wave" viewBox="0 0 300 50" preserveAspectRatio="none">
+              <path d="M90,50 C145,26 210,38 300,8 L300,50 Z" fill="rgba(147, 197, 253, 0.45)"></path>
+              <path d="M145,50 C200,30 245,36 300,18 L300,50 Z" fill="rgba(96, 165, 250, 0.35)"></path>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </ion-content>
+
+<!-- Work Log Preview Side Drawer Overlay -->
+<div class="wt-preview-backdrop" *ngIf="previewTimesheetData" (click)="closePreview()">
+  <div class="wt-preview-drawer" (click)="$event.stopPropagation()">
+    <app-timesheet-preview [data]="previewTimesheetData" [onClose]="closePreview"></app-timesheet-preview>
+  </div>
+</div>

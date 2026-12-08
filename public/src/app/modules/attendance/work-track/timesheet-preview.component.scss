@@ -251,7 +251,7 @@ ion-header {
 }
 
 .close-btn {
-  --color: vars.$color-text-muted;
+  --color: #{vars.$color-text-muted};
   --padding-start: 8px;
   --padding-end: 8px;
   font-size: 24px;
@@ -259,5 +259,33 @@ ion-header {
 
   &:hover {
     --color: #{vars.$color-danger};
+  }
+}
+
+.native-close-btn {
+  background: transparent;
+  border: none;
+  color: #{vars.$color-text-muted};
+  padding: 8px;
+  margin-left: 4px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  position: relative;
+  z-index: 30;
+  pointer-events: auto;
+  transition: background-color 0.18s ease, color 0.18s ease;
+
+  svg {
+    width: 22px;
+    height: 22px;
+    display: block;
+  }
+
+  &:hover {
+    color: #{vars.$color-danger};
+    background: rgba(239, 68, 68, 0.08);
   }
 }

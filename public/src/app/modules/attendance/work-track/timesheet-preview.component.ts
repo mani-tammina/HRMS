@@ -1,6 +1,6 @@
 import * as ExcelJS from 'exceljs';
 import * as XLSX from 'xlsx';
-import { Component, Input, OnInit, OnChanges, SimpleChanges } from '@angular/core';
+import { Component, Input, OnInit, OnChanges, SimpleChanges, ElementRef, Optional } from '@angular/core';
 import { IonicModule, ModalController } from '@ionic/angular';
 import { CommonModule } from '@angular/common';
 
@@ -75,9 +75,13 @@ import { CommonModule } from '@angular/common';
 })
 export class TimesheetPreviewComponent implements OnInit, OnChanges {
   @Input() data: any;
+  @Input() onClose?: () => void;
   parsedLogs: any[] = [];
 
-  constructor(private modalCtrl: ModalController) { }
+  constructor(
+    @Optional() private modalCtrl: ModalController,
+    private el: ElementRef
+  ) { }
 
   ngOnInit() {
     this.updateLogs();
@@ -211,8 +215,23 @@ export class TimesheetPreviewComponent implements OnInit, OnChanges {
     URL.revokeObjectURL(link.href);
   }
 
-  close() {
-    this.modalCtrl.dismiss().catch(err => console.error('Error closing modal:', err));
+  async close() {
+    try {
+      if (this.onClose) {
+        this.onClose();
+        return;
+      }
+      const ionModal = this.el?.nativeElement?.closest('ion-modal') as any;
+      if (ionModal && typeof ionModal.dismiss === 'function') {
+        await ionModal.dismiss();
+        return;
+      }
+      if (this.modalCtrl) {
+        await this.modalCtrl.dismiss();
+      }
+    } catch (err) {
+      console.error('Error closing modal:', err);
+    }
   }
 
   formatHoursDisplay(hours: any): string {

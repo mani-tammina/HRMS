@@ -92,7 +92,8 @@
                       <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
                     </svg>
                   </div>
-                  <span class="shift-text-label">Shift : {{ (shift_policy?.start_time || shiftTiming?.startTime || '09:00:00') | timeFormat }} - {{
+                  <span class="shift-text-label">Shift : {{ (shift_policy?.start_time || shiftTiming?.startTime ||
+                    '09:00:00') | timeFormat }} - {{
                     (shift_policy?.end_time || shiftTiming?.endTime || '18:00:00') | timeFormat }}</span>
                 </div>
               </div>
@@ -163,8 +164,8 @@
                       [disabled]="clockButton?.loading || remoteClockInLoading || wfhClockInLoading">
                       <ion-spinner *ngIf="remoteClockInLoading" name="crescent"
                         style="width: 14px; height: 14px; margin-right: 4px; vertical-align: middle;"></ion-spinner>
-                      <svg *ngIf="!remoteClockInLoading" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"
-                        stroke-linecap="round" stroke-linejoin="round"
+                      <svg *ngIf="!remoteClockInLoading" viewBox="0 0 24 24" width="14" height="14" fill="none"
+                        stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
                         style="margin-right: 4px; vertical-align: middle;">
                         <path d="M5 12.55a11 11 0 0 1 14.08 0" />
                         <path d="M1.42 9a16 16 0 0 1 21.16 0" />
@@ -431,12 +432,12 @@
           (click)="wfhSetDayType('full')">
           Full Day
         </button>
-        <button type="button" class="sp-toggle-btn" *ngIf="wfhSettings?.wfh_halfday_allowed" [class.sp-toggle-btn--active]="wfhDayType === 'half'"
-          (click)="wfhSetDayType('half')">
+        <button type="button" class="sp-toggle-btn" *ngIf="wfhSettings?.wfh_halfday_allowed"
+          [class.sp-toggle-btn--active]="wfhDayType === 'half'" (click)="wfhSetDayType('half')">
           Half Day
         </button>
-        <button type="button" class="sp-toggle-btn" *ngIf="wfhSettings?.wfh_hourly_allowed" [class.sp-toggle-btn--active]="wfhDayType === 'hourly'"
-          (click)="wfhSetDayType('hourly')">
+        <button type="button" class="sp-toggle-btn" *ngIf="wfhSettings?.wfh_hourly_allowed"
+          [class.sp-toggle-btn--active]="wfhDayType === 'hourly'" (click)="wfhSetDayType('hourly')">
           Hourly WFH
         </button>
       </div>

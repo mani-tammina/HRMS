@@ -1,6 +1,6 @@
 import * as ExcelJS from 'exceljs';
 import * as XLSX from 'xlsx';
-import { Component, OnInit, OnDestroy, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectorRef, HostListener } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subject, forkJoin, takeUntil, catchError, of } from 'rxjs';
 import {
@@ -80,6 +80,7 @@ export class WorkTrackPage implements OnInit, OnDestroy {
 
   myTimesheets: any[] = [];
   loadingList = false;
+  previewTimesheetData: any = null;
 
   // Pagination
   currentPage = 1;
@@ -907,13 +908,13 @@ export class WorkTrackPage implements OnInit, OnDestroy {
     const breakdown = this.workTrackForm.value.hours_breakdown;
     const breakdownTasks = Array.isArray(breakdown)
       ? breakdown
-          .map((b: any) => {
-            const slot = b.hour || b.time_slot || '';
-            const task = b.task || b.task_description || '';
-            return slot ? `[${slot}] ${task}` : task;
-          })
-          .filter((t: string) => t && t.trim())
-          .join(' • ')
+        .map((b: any) => {
+          const slot = b.hour || b.time_slot || '';
+          const task = b.task || b.task_description || '';
+          return slot ? `[${slot}] ${task}` : task;
+        })
+        .filter((t: string) => t && t.trim())
+        .join(' • ')
       : '';
 
     const cleanDate = dateVal ? String(dateVal).split('T')[0] : this.today;
@@ -1174,12 +1175,18 @@ export class WorkTrackPage implements OnInit, OnDestroy {
         break;
       }
     }
-    const modal = await this.modalCtrl.create({
-      component: TimesheetPreviewComponent,
-      cssClass: 'side-custom-popup view-work-log',
-      componentProps: { data: ts },
-    });
-    await modal.present();
+    this.previewTimesheetData = ts;
+  }
+
+  closePreview = () => {
+    this.previewTimesheetData = null;
+  };
+
+  @HostListener('document:keydown.escape')
+  onEscapeKey() {
+    if (this.previewTimesheetData) {
+      this.closePreview();
+    }
   }
 
   /* ================= LOAD LIST ================= */
@@ -1306,11 +1313,11 @@ export class WorkTrackPage implements OnInit, OnDestroy {
     }
 
     const formattedDate = this.formatDateDDMMYYYY(new Date(timesheet.date));
-    let empDisplayName = timesheet?.FullName || 
-                         (timesheet?.FirstName ? `${timesheet.FirstName} ${timesheet.LastName || ''}`.trim() : '') || 
-                         sessionStorage.getItem('userName') || 
-                         sessionStorage.getItem('employee_name') || 
-                         'Employee';
+    let empDisplayName = timesheet?.FullName ||
+      (timesheet?.FirstName ? `${timesheet.FirstName} ${timesheet.LastName || ''}`.trim() : '') ||
+      sessionStorage.getItem('userName') ||
+      sessionStorage.getItem('employee_name') ||
+      'Employee';
     if (empDisplayName.startsWith('Meerasa ')) {
       empDisplayName = empDisplayName.replace(/^Meerasa\s+/, 'M.');
     }
@@ -1458,6 +1465,176 @@ export class WorkTrackPage implements OnInit, OnDestroy {
     if (!this.myTimesheets || !Array.isArray(this.myTimesheets)) return 0;
     const total = this.myTimesheets.reduce((sum, t) => sum + (parseFloat(t?.total_hours) || 0), 0);
     return Math.round(total * 100) / 100;
+  }
+
+  getSubmittedCount(): number {
+    if (!this.myTimesheets || !Array.isArray(this.myTimesheets)) return 0;
+    return this.myTimesheets.filter(t => {
+      const s = (t?.status || '').toLowerCase();
+      return s === 'submitted' || s === 'approved' || s === 'verified';
+    }).length;
+  }
+
+  getPendingLogsCount(): number {
+    if (!this.myTimesheets || !Array.isArray(this.myTimesheets)) return 0;
+    return this.myTimesheets.filter(t => {
+      const s = (t?.status || '').toLowerCase();
+      return s === 'pending' || s === 'draft';
+    }).length;
+  }
+
+  getRejectedCount(): number {
+    if (!this.myTimesheets || !Array.isArray(this.myTimesheets)) return 0;
+    return this.myTimesheets.filter(t => (t?.status || '').toLowerCase() === 'rejected').length;
+  }
+
+  getApprovedHoursSum(): number {
+    if (!this.myTimesheets || !Array.isArray(this.myTimesheets)) return 0;
+    const total = this.myTimesheets
+      .filter(t => {
+        const s = (t?.status || '').toLowerCase();
+        return s === 'approved' || s === 'verified';
+      })
+      .reduce((sum, t) => sum + (parseFloat(t?.total_hours) || 0), 0);
+    return Math.round(total * 100) / 100;
+  }
+
+  getPendingHoursSum(): number {
+    if (!this.myTimesheets || !Array.isArray(this.myTimesheets)) return 0;
+    const total = this.myTimesheets
+      .filter(t => {
+        const s = (t?.status || '').toLowerCase();
+        return s === 'submitted' || s === 'pending' || s === 'draft';
+      })
+      .reduce((sum, t) => sum + (parseFloat(t?.total_hours) || 0), 0);
+    return Math.round(total * 100) / 100;
+  }
+
+  getRejectedHoursSum(): number {
+    if (!this.myTimesheets || !Array.isArray(this.myTimesheets)) return 0;
+    const total = this.myTimesheets
+      .filter(t => (t?.status || '').toLowerCase() === 'rejected')
+      .reduce((sum, t) => sum + (parseFloat(t?.total_hours) || 0), 0);
+    return Math.round(total * 100) / 100;
+  }
+
+  getSummaryPieBackground(): string {
+    const approved = this.getApprovedHoursSum();
+    const pending = this.getPendingHoursSum();
+    const rejected = this.getRejectedHoursSum();
+    const total = approved + pending + rejected;
+    if (total <= 0) {
+      return 'conic-gradient(#e2e8f0 0% 100%)';
+    }
+    const approvedPct = (approved / total) * 100;
+    const submittedPct = approvedPct + (pending / total) * 100;
+    return `conic-gradient(#22c55e 0% ${approvedPct}%, #eab308 ${approvedPct}% ${submittedPct}%, #ef4444 ${submittedPct}% 100%)`;
+  }
+
+  getWorkingDaysInMonth(): number {
+    const daysInMonth = new Date(this.selectedYear, this.selectedMonth, 0).getDate();
+    let count = 0;
+    for (let day = 1; day <= daysInMonth; day++) {
+      const d = new Date(this.selectedYear, this.selectedMonth - 1, day);
+      const iso = this.formatDate(d);
+      if (this.weekOffsMap.size > 0) {
+        if (!this.weekOffsMap.has(iso)) count++;
+      } else if (d.getDay() !== 0 && d.getDay() !== 6) {
+        count++;
+      }
+    }
+    return count;
+  }
+
+  getSelectedMonthName(): string {
+    return this.months.find(m => m.value === this.selectedMonth)?.name || '';
+  }
+
+  getSubmittedLogsCount(): number {
+    if (!this.myTimesheets || !Array.isArray(this.myTimesheets)) return 0;
+    return this.myTimesheets.filter(t => {
+      const s = (t?.status || '').toLowerCase();
+      return s === 'submitted' || s === 'pending' || s === 'draft';
+    }).length;
+  }
+
+  getMiniCalendarCells(): {
+    day: number | null;
+    dateStr: string;
+    isSelected: boolean;
+    isToday: boolean;
+    hasLog: boolean;
+    logStatus: 'approved' | 'submitted' | 'rejected' | '';
+    isFuture: boolean;
+  }[] {
+    const firstDay = new Date(this.selectedYear, this.selectedMonth - 1, 1).getDay();
+    const daysInMonth = new Date(this.selectedYear, this.selectedMonth, 0).getDate();
+    const selectedDate = (this.workTrackForm?.get('date')?.value || '').split('T')[0];
+
+    const logStatusByDate = new Map<string, 'approved' | 'submitted' | 'rejected'>();
+    (this.myTimesheets || []).forEach((t: any) => {
+      const raw = t?.date || t?.week_start_date || t?.created_at;
+      if (raw) {
+        const key = String(raw).split('T')[0];
+        const s = (t?.status || '').toLowerCase();
+        const mapped: 'approved' | 'submitted' | 'rejected' =
+          (s === 'approved' || s === 'verified') ? 'approved' : (s === 'rejected' ? 'rejected' : 'submitted');
+        logStatusByDate.set(key, mapped);
+      }
+    });
+
+    const cells: any[] = [];
+    for (let i = 0; i < firstDay; i++) {
+      cells.push({ day: null, dateStr: '', isSelected: false, isToday: false, hasLog: false, logStatus: '', isFuture: false });
+    }
+    for (let day = 1; day <= daysInMonth; day++) {
+      const d = new Date(this.selectedYear, this.selectedMonth - 1, day);
+      const dateStr = this.formatDate(d);
+      const logStatus = logStatusByDate.get(dateStr) || '';
+      cells.push({
+        day,
+        dateStr,
+        isSelected: dateStr === selectedDate,
+        isToday: dateStr === this.today,
+        hasLog: !!logStatus,
+        logStatus,
+        isFuture: dateStr > this.today
+      });
+    }
+    return cells;
+  }
+
+  prevCalendarMonth() {
+    if (this.selectedMonth === 1) {
+      this.selectedMonth = 12;
+      this.selectedYear -= 1;
+    } else {
+      this.selectedMonth -= 1;
+    }
+    this.loadMyTimesheets();
+  }
+
+  nextCalendarMonth() {
+    if (this.selectedMonth === 12) {
+      this.selectedMonth = 1;
+      this.selectedYear += 1;
+    } else {
+      this.selectedMonth += 1;
+    }
+    this.loadMyTimesheets();
+  }
+
+  selectCalendarDate(cell: { day: number | null; dateStr: string; isFuture: boolean }) {
+    if (!cell.day || cell.isFuture) return;
+    this.workTrackForm.patchValue({ date: cell.dateStr });
+    this.onDateChange({ detail: { value: cell.dateStr } });
+  }
+
+  autoResizeTextarea(event: Event) {
+    const el = event?.target as HTMLTextAreaElement | null;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight}px`;
   }
 
   formatDate(date: Date): string {

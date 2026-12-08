@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { IonicModule } from '@ionic/angular';
 import { WorkTrackPage } from './work-track.page';
+import { TimesheetPreviewComponent } from './timesheet-preview.component';
 import { RouterModule, Routes } from '@angular/router';
 
 const routes: Routes = [
@@ -18,6 +19,7 @@ const routes: Routes = [
     FormsModule,
     ReactiveFormsModule,
     IonicModule,
+    TimesheetPreviewComponent,
     RouterModule.forChild(routes)
   ],
   declarations: [WorkTrackPage]

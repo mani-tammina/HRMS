@@ -587,11 +587,14 @@ ion-modal {
       left: auto;
       width: var(--width);
       height: 100vh;
+      z-index: 10;
+      pointer-events: auto;
       box-shadow: -4px 0 24px rgba(0, 0, 0, 0.12);
     }
 
     // Backdrop only covers the LEFT area (outside the panel)
     &::part(backdrop) {
+      z-index: 1;
       pointer-events: auto;
     }
 
