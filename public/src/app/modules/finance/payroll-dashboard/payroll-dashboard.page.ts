@@ -182,10 +182,12 @@ export class PayrollDashboardPage implements OnInit {
             const eq = this.dashboardData.equation;
             eq.totalPayrollCost = (Number(eq.employeeDeposit) || 0) + (Number(eq.totalDeductions) || 0) + (Number(eq.totalContributions) || 0);
           }
+          let isCancelled = false;
           try {
             if (this.dashboardData.hasActiveRun) {
               localStorage.removeItem(`payroll_cancelled_${month}`);
             } else if (localStorage.getItem(`payroll_cancelled_${month}`) === '1') {
+              isCancelled = true;
               this.zeroOutDashboardData(this.dashboardData);
             }
           } catch (e) { }
@@ -203,6 +205,9 @@ export class PayrollDashboardPage implements OnInit {
             return;
           }
           this.loadStepsState();
+          if (!isCancelled) {
+            this.syncStatutoryCardsFromPreview(month);
+          }
         }
       },
       error: (err) => {
@@ -210,6 +215,90 @@ export class PayrollDashboardPage implements OnInit {
         console.error('Failed to load payroll dashboard', err);
         this.toaster.showError('Failed to load payroll dashboard');
       }
+    });
+  }
+
+  /**
+   * Aligns Payroll Outcome Professional Tax and ESI values with the dry run preview
+   * and Excel export by applying annual-CTC statutory overrides.
+   */
+  private syncStatutoryCardsFromPreview(monthStr: string) {
+    const [year, month] = (monthStr || '').split('-').map(Number);
+    if (!year || !month) return;
+
+    this.payrollApi.previewPayroll({
+      year,
+      month,
+      page: 1,
+      limit: 10000,
+      all: true
+    } as any).pipe(
+      catchError(() => of(null))
+    ).subscribe((previewRes) => {
+      if (!previewRes || this.selectedMonth !== monthStr || !this.dashboardData?.outcome) return;
+      const rawPreview = previewRes?.data?.detailedPreview;
+      if (!Array.isArray(rawPreview) || rawPreview.length === 0) return;
+
+      const previewEmployees = applyAnnualCtcProfTaxToPreview(rawPreview);
+      if (!this.dashboardData.outcome.statutoryCards) {
+        this.dashboardData.outcome.statutoryCards = {};
+      }
+      const cards = this.dashboardData.outcome.statutoryCards;
+
+      const ptEmployees = previewEmployees
+        .map((emp: any) => {
+          const amount = Number(
+            emp.professional_tax !== undefined
+              ? emp.professional_tax
+              : (this.getComponentAmount(emp, 'Professional Tax') ||
+                 this.getComponentAmount(emp, 'PROF_TAX') ||
+                 this.getComponentAmount(emp, 'PT'))
+          ) || 0;
+          return {
+            fullName: emp.full_name || '',
+            employeeNumber: emp.employee_number || '',
+            designation: emp.designation || 'Staff',
+            amount
+          };
+        })
+        .filter((e: any) => e.amount > 0);
+      const totalPt = ptEmployees.reduce((sum: number, e: any) => sum + e.amount, 0);
+
+      cards.professionalTax = {
+        ...(cards.professionalTax || {}),
+        employeesCount: ptEmployees.length,
+        relatedRecordsCount: ptEmployees.length,
+        totalTax: totalPt,
+        amount: totalPt,
+        employees: ptEmployees
+      };
+
+      const esiEmployees = previewEmployees
+        .map((emp: any) => {
+          const employeeShare = this.getEmployeeEsi(emp);
+          const employerShare = this.getEmployerEsi(emp);
+          return {
+            fullName: emp.full_name || '',
+            employeeNumber: emp.employee_number || '',
+            designation: emp.designation || 'Staff',
+            employeeShare,
+            employerShare,
+            totalEsi: employeeShare + employerShare
+          };
+        })
+        .filter((e: any) => e.employeeShare > 0 || e.employerShare > 0);
+      const esiEmpShare = esiEmployees.reduce((sum: number, e: any) => sum + e.employeeShare, 0);
+      const esiErShare = esiEmployees.reduce((sum: number, e: any) => sum + e.employerShare, 0);
+
+      cards.esi = {
+        ...(cards.esi || {}),
+        employeesCount: esiEmployees.length,
+        registeredRecordsCount: esiEmployees.length,
+        employeeShare: esiEmpShare,
+        employerShare: esiErShare,
+        totalEsi: esiEmpShare + esiErShare,
+        employees: esiEmployees
+      };
     });
   }
 
