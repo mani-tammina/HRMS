@@ -90,7 +90,7 @@
           </span>
         </div>
         <div class="batch-card-footer">
-          <span class="batch-emp-count">{{ batchData?.totals?.batchedEmployeesCount || 244 }} employees</span>
+          <span class="batch-emp-count">{{ batchData?.totals?.batchedEmployeesCount ?? 0 }} employees</span>
         </div>
       </div>
 
@@ -101,7 +101,7 @@
           <span class="status-badge badge-not-created">BATCH NOT CREATED</span>
         </div>
         <div class="batch-card-footer">
-          <span class="batch-emp-count">{{ batchData?.totals?.nonBatchedEmployeesCount || 1 }} employee</span>
+          <span class="batch-emp-count">{{ batchData?.totals?.nonBatchedEmployeesCount ?? 0 }} employee</span>
         </div>
       </div>
     </div>
@@ -155,7 +155,7 @@
           </div>
           <div class="meta-item">
             <span class="meta-label">EMPLOYEES</span>
-            <span class="meta-value">{{ batchData?.batchDetails?.employeesCount || 244 }}</span>
+            <span class="meta-value">{{ batchData?.batchDetails?.employeesCount ?? 0 }}</span>
           </div>
           <div class="meta-item">
             <span class="meta-label">ACCOUNT NUMBER</span>
@@ -317,7 +317,7 @@
           </div>
           <div class="meta-item">
             <span class="meta-label">EMPLOYEES</span>
-            <span class="meta-value">{{ batchData?.totals?.nonBatchedEmployeesCount || 1 }}</span>
+            <span class="meta-value">{{ batchData?.totals?.nonBatchedEmployeesCount ?? 0 }}</span>
           </div>
           <div class="meta-item">
             <span class="meta-label">STATUS</span>

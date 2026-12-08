@@ -3,6 +3,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../../environments/environment';
 import { ToasterService } from '../../../core/services/toaster.service';
+import { getEligiblePayableDaysForEmployee, getEligiblePayableDaysFromDoj } from '../../../core/utils/payroll-tax.util';
 
 export interface NewJoineeRow {
   id: number;
@@ -125,7 +126,7 @@ export class NewJoineesExitsPage implements OnInit {
     private router: Router,
     private http: HttpClient,
     private toaster: ToasterService
-  ) {}
+  ) { }
 
   ngOnInit() {
     this.route.queryParams.subscribe(params => {
@@ -162,21 +163,60 @@ export class NewJoineesExitsPage implements OnInit {
       next: (res) => {
         this.isLoading = false;
         if (res && res.success) {
-          this.newJoineesRecords = res.newJoinees || [];
+          const [yNum, mNum] = (this.selectedMonth || '').split('-').map(Number);
+          const calDays = yNum && mNum ? new Date(yNum, mNum, 0).getDate() : 30;
+          this.newJoineesRecords = (res.newJoinees || []).map((row: NewJoineeRow) => {
+            const doj = row.raw_date_of_joining || row.date_of_joining;
+            const eligibleDays = yNum && mNum ? getEligiblePayableDaysFromDoj(doj, yNum, mNum) : null;
+            if (eligibleDays === null) return row;
+
+            const currentUnits = row.no_of_units_worked !== undefined && row.no_of_units_worked !== null
+              ? Number(row.no_of_units_worked)
+              : calDays;
+            if (currentUnits <= eligibleDays) return row;
+
+            const monthlySal = Number(row.monthly_salary) || 0;
+            const proratedSal = monthlySal > 0 ? Math.round((monthlySal * eligibleDays) / calDays) : row.salary;
+            return {
+              ...row,
+              no_of_units_worked: eligibleDays,
+              units_worked_label: `${eligibleDays} / ${calDays} Days`,
+              salary: proratedSal,
+              salary_formatted: monthlySal > 0 ? `₹${proratedSal.toLocaleString('en-IN')}` : row.salary_formatted
+            };
+          });
           this.exitingRecords = res.exitingEmployees || [];
           this.pendingExitRequests = (res.pendingExitRequests && res.pendingExitRequests.length > 0)
             ? res.pendingExitRequests
             : this.exitingRecords.map((e: ExitingEmployeeRow) => ({
-                id: e.id,
-                employee_code: e.employee_code,
-                employee_name: e.employee_name,
-                date_of_resignation: e.resignation_date,
-                exit_action_reason: [e.exit_type, e.comments].filter(Boolean).join(' - '),
-                last_working_day: e.last_working_day,
-                exit_request_status: e.status,
-                waiting_on: e.pay_action || 'HR / Finance'
-              }));
-          this.settlementRecords = res.settlementEmployees || [];
+              id: e.id,
+              employee_code: e.employee_code,
+              employee_name: e.employee_name,
+              date_of_resignation: e.resignation_date,
+              exit_action_reason: [e.exit_type, e.comments].filter(Boolean).join(' - '),
+              last_working_day: e.last_working_day,
+              exit_request_status: e.status,
+              waiting_on: e.pay_action || 'HR / Finance'
+            }));
+          this.settlementRecords = (res.settlementEmployees || []).map((row: SettlementEmployeeRow) => {
+            const eligibleDays = yNum && mNum ? getEligiblePayableDaysForEmployee(null, row.last_working_day, yNum, mNum) : null;
+            if (eligibleDays === null) return row;
+
+            const currentPayable = row.payable_days !== undefined && row.payable_days !== null
+              ? Number(row.payable_days)
+              : calDays;
+            if (currentPayable <= eligibleDays) return row;
+
+            const ratio = currentPayable > 0 ? eligibleDays / currentPayable : 0;
+            const proratedEarned = Math.round((Number(row.earned_salary) || 0) * ratio);
+            const earnedDelta = proratedEarned - (Number(row.earned_salary) || 0);
+            return {
+              ...row,
+              payable_days: eligibleDays,
+              earned_salary: proratedEarned,
+              net_settlement_payable: Math.max(0, (Number(row.net_settlement_payable) || 0) + earnedDelta)
+            };
+          });
         } else {
           this.newJoineesRecords = [];
           this.exitingRecords = [];
@@ -413,7 +453,7 @@ export class NewJoineesExitsPage implements OnInit {
         try {
           const raw = localStorage.getItem(key);
           if (raw) steps = JSON.parse(raw);
-        } catch (_) {}
+        } catch (_) { }
         if (!Array.isArray(steps)) steps = [];
 
         const now = new Date();

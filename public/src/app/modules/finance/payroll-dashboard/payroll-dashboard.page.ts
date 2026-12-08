@@ -6,7 +6,7 @@ import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { PayrollApiService, PayrollDashboardData, PayrollTimelineMonth } from '../../../core/services/payroll-api.service';
 import { ToasterService } from '../../../core/services/toaster.service';
-import { applyAnnualCtcProfTaxToPreview } from '../../../core/utils/payroll-tax.util';
+import { applyAnnualCtcProfTaxToPreview, applyDojProrationToPreview } from '../../../core/utils/payroll-tax.util';
 
 @Component({
   selector: 'app-payroll-dashboard',
@@ -239,7 +239,9 @@ export class PayrollDashboardPage implements OnInit {
       const rawPreview = previewRes?.data?.detailedPreview;
       if (!Array.isArray(rawPreview) || rawPreview.length === 0) return;
 
-      const previewEmployees = applyAnnualCtcProfTaxToPreview(rawPreview);
+      const previewEmployees = applyAnnualCtcProfTaxToPreview(
+        applyDojProrationToPreview(rawPreview, year, month)
+      );
       if (!this.dashboardData.outcome.statutoryCards) {
         this.dashboardData.outcome.statutoryCards = {};
       }
@@ -1131,7 +1133,9 @@ export class PayrollDashboardPage implements OnInit {
     }).subscribe({
       next: ({ preview, employeeDirectory, locations }) => {
         this.isExporting = false;
-        const allEmployees = applyAnnualCtcProfTaxToPreview(preview?.data?.detailedPreview || []);
+        const allEmployees = applyAnnualCtcProfTaxToPreview(
+          applyDojProrationToPreview(preview?.data?.detailedPreview || [], year, month)
+        );
         const listToExport = (allEmployees && allEmployees.length > 0) ? allEmployees : [];
 
         if (!listToExport || listToExport.length === 0) {

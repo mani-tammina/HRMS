@@ -4,6 +4,7 @@ import { HttpClient } from '@angular/common/http';
 import * as XLSX from 'xlsx';
 import { environment } from '../../../../environments/environment';
 import { ToasterService } from '../../../core/services/toaster.service';
+import { getEligiblePayableDaysForEmployee } from '../../../core/utils/payroll-tax.util';
 
 export interface NoAttendancePolicyEmployee {
   id: number;
@@ -195,7 +196,7 @@ export class LeaveAttendancePayablePage implements OnInit {
     private router: Router,
     private http: HttpClient,
     private toaster: ToasterService
-  ) {}
+  ) { }
 
   ngOnInit() {
     this.route.queryParams.subscribe(params => {
@@ -243,15 +244,41 @@ export class LeaveAttendancePayablePage implements OnInit {
               ...l,
               raw_status: (l.raw_status || l.status || 'pending').toLowerCase()
             }));
+          const [yNum, mNum] = (this.selectedMonth || '').split('-').map(Number);
+          const workingEmpByCode = new Map<string, any>();
+          (res.workingEmployees || []).forEach((w: any) => {
+            const code = String(w.employee_code || w.EmployeeNumber || '').trim().toUpperCase();
+            if (code) workingEmpByCode.set(code, w);
+          });
+
           this.lopSummaryRecords = (res.lopSummary || [])
             .filter((r: any) => Number(r.actual_lop || r.lop_days || 0) > 0 || Number(r.final_lop || 0) > 0 || (r.adjustment !== null && r.adjustment !== undefined && Number(r.adjustment) !== 0))
-            .map((r: any) => ({
-              ...r,
-              actual_lop: r.actual_lop !== undefined ? Number(r.actual_lop) : Number(r.lop_days || 0),
-              adjustment: r.adjustment !== undefined ? r.adjustment : null,
-              final_lop: r.final_lop !== undefined ? Number(r.final_lop) : Number(r.lop_days || 0),
-              comment: r.comment || ''
-            }));
+            .map((r: any) => {
+              const code = String(r.employee_code || '').trim().toUpperCase();
+              const empInfo = workingEmpByCode.get(code) || {};
+              const doj = r.date_of_joining || r.DateJoined || r.joining_date || empInfo.date_of_joining || empInfo.DateJoined;
+              const exitDate = r.last_working_day || r.LastWorkingDay || r.exit_date || empInfo.last_working_day || empInfo.LastWorkingDay || empInfo.exit_date;
+              const eligibleDays = yNum && mNum ? getEligiblePayableDaysForEmployee(doj, exitDate, yNum, mNum) : null;
+
+              const actualLop = r.actual_lop !== undefined ? Number(r.actual_lop) : Number(r.lop_days || 0);
+              const finalLop = r.final_lop !== undefined ? Number(r.final_lop) : Number(r.lop_days || 0);
+              const cappedActualLop = eligibleDays !== null ? Math.min(actualLop, eligibleDays) : actualLop;
+              const cappedFinalLop = eligibleDays !== null ? Math.min(finalLop, eligibleDays) : finalLop;
+              const rawPayable = r.payable_units !== undefined ? Number(r.payable_units) : undefined;
+              const cappedPayable =
+                eligibleDays !== null && rawPayable !== undefined
+                  ? Math.min(rawPayable, Math.max(0, eligibleDays - cappedFinalLop))
+                  : rawPayable;
+
+              return {
+                ...r,
+                actual_lop: cappedActualLop,
+                adjustment: r.adjustment !== undefined ? r.adjustment : null,
+                final_lop: cappedFinalLop,
+                ...(cappedPayable !== undefined ? { payable_units: cappedPayable } : {}),
+                comment: r.comment || ''
+              };
+            });
           this.workingEmployees = res.workingEmployees || [];
           this.lopReversalRecords = (res.lopReversals || []).map((r: any) => ({
             ...r,
@@ -879,8 +906,8 @@ export class LeaveAttendancePayablePage implements OnInit {
       totalDays: row.total_days,
       leaveType: row.leave_type
     }).subscribe({
-      next: () => {},
-      error: () => {}
+      next: () => { },
+      error: () => { }
     });
   }
 
@@ -1183,8 +1210,8 @@ export class LeaveAttendancePayablePage implements OnInit {
     // 1. Take all eligible employees from LOP summary stage (strictly those who have LOP > 0 or adjustments)
     const sourceList = (this.lopSummaryRecords || []).filter(r =>
       (Number(r.actual_lop || 0) > 0 ||
-      (r.adjustment !== null && r.adjustment !== undefined && Number(r.adjustment) !== 0) ||
-      Number(r.final_lop || 0) > 0) &&
+        (r.adjustment !== null && r.adjustment !== undefined && Number(r.adjustment) !== 0) ||
+        Number(r.final_lop || 0) > 0) &&
       !this.deletedReversalCodes.has(r.employee_code)
     );
 
@@ -1200,7 +1227,7 @@ export class LeaveAttendancePayablePage implements OnInit {
     sourceList.forEach(r => {
       const existing = existingMap.get(r.employee_code);
       const actual = Number(r.actual_lop) || 0;
-      
+
       // User requirement: FINAL LOP value in LOP summary needs to apply for LOP reversal
       const finalLopVal = (r.final_lop !== undefined && r.final_lop !== null)
         ? Number(r.final_lop)

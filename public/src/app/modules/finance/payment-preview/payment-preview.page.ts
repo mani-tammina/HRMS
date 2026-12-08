@@ -1,8 +1,12 @@
 import { Component, OnInit } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AlertController } from '@ionic/angular';
+import * as XLSX from 'xlsx';
+import { forkJoin, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { PayrollApiService } from '../../../core/services/payroll-api.service';
 import { ToasterService } from '../../../core/services/toaster.service';
+import { applyAnnualCtcProfTaxToPreview, applyDojProrationToPreview } from '../../../core/utils/payroll-tax.util';
 
 export interface BankSummaryItem {
   name: string;
@@ -85,7 +89,7 @@ export class PaymentPreviewPage implements OnInit {
     private payrollApi: PayrollApiService,
     private toaster: ToasterService,
     private alertCtrl: AlertController
-  ) {}
+  ) { }
 
   ngOnInit(): void {
     this.route.queryParams.subscribe(params => {
@@ -101,11 +105,25 @@ export class PaymentPreviewPage implements OnInit {
 
   loadPaymentBatches(): void {
     this.isLoading = true;
-    this.payrollApi.getPaymentBatches(this.selectedMonth).subscribe({
-      next: (res) => {
+    const [year, month] = (this.selectedMonth || '').split('-').map(Number);
+    const preview$ = year && month
+      ? this.payrollApi.previewPayroll({
+        year,
+        month,
+        page: 1,
+        limit: 10000,
+        all: true
+      } as any).pipe(catchError(() => of(null)))
+      : of(null);
+
+    forkJoin({
+      batches: this.payrollApi.getPaymentBatches(this.selectedMonth),
+      preview: preview$
+    }).subscribe({
+      next: ({ batches: res, preview }) => {
         this.isLoading = false;
         if (res && res.success && res.data) {
-          this.batchData = res.data;
+          this.batchData = this.filterPayingEmployees(res.data, preview);
         } else {
           this.toaster.showError('Unable to load payment batches');
         }
@@ -116,6 +134,86 @@ export class PaymentPreviewPage implements OnInit {
         this.toaster.showError(err?.error?.error || 'Failed to load payment preview');
       }
     });
+  }
+
+  private filterPayingEmployees(data: PaymentBatchesData, previewRes: any): PaymentBatchesData {
+    const rawPreview = previewRes?.data?.detailedPreview;
+    const payingEmpNumbers = new Set<string>();
+
+    if (Array.isArray(rawPreview) && rawPreview.length > 0) {
+      const [year, month] = (this.selectedMonth || '').split('-').map(Number);
+      const previewEmployees = applyAnnualCtcProfTaxToPreview(
+        applyDojProrationToPreview(rawPreview, year, month)
+      );
+      previewEmployees.forEach((emp: any) => {
+        const net = Number(emp.total_net_payout ?? emp.total_net ?? 0);
+        const empNo = String(emp.employee_number || '').trim().toUpperCase();
+        if (net > 0 && empNo) {
+          payingEmpNumbers.add(empNo);
+        }
+      });
+    }
+
+    const isPayingEmployee = (emp: EmployeePayoutItem): boolean => {
+      const net = Number(emp.net_payable) || 0;
+      const status = (emp.payment_status || '').toUpperCase();
+      if (net <= 0 || status === 'ON_HOLD' || status === 'HOLD' || status === 'CANCELLED') {
+        return false;
+      }
+      if (payingEmpNumbers.size > 0) {
+        const empNo = String(emp.employee_number || '').trim().toUpperCase();
+        return empNo ? payingEmpNumbers.has(empNo) : false;
+      }
+      return true;
+    };
+
+    const batchedEmployees = (data.batchedEmployees || []).filter(isPayingEmployee);
+    const nonBatchedEmployees = (data.nonBatchedEmployees || []).filter(isPayingEmployee);
+
+    const bankTransfer = batchedEmployees.reduce((sum, e) => sum + (Number(e.net_payable) || 0), 0);
+    const cashPayment = nonBatchedEmployees
+      .filter(e => (e.payment_mode || '').toUpperCase().includes('CASH'))
+      .reduce((sum, e) => sum + (Number(e.net_payable) || 0), 0);
+    const chequePayment = nonBatchedEmployees
+      .filter(e => (e.payment_mode || '').toUpperCase().includes('CHEQUE'))
+      .reduce((sum, e) => sum + (Number(e.net_payable) || 0), 0);
+    const nonBatchedTotal = nonBatchedEmployees.reduce((sum, e) => sum + (Number(e.net_payable) || 0), 0);
+
+    const bankMap = new Map<string, { amount: number; employees: number }>();
+    batchedEmployees.forEach(e => {
+      const bankName = e.bank_name || 'Other';
+      const existing = bankMap.get(bankName) || { amount: 0, employees: 0 };
+      existing.amount += Number(e.net_payable) || 0;
+      existing.employees += 1;
+      bankMap.set(bankName, existing);
+    });
+    const bankSummary: BankSummaryItem[] = Array.from(bankMap.entries()).map(([name, info]) => ({
+      name,
+      amount: info.amount,
+      employees: info.employees
+    }));
+
+    return {
+      ...data,
+      batchedEmployees,
+      nonBatchedEmployees,
+      bankSummary,
+      totals: {
+        ...data.totals,
+        salariesToBePaid: bankTransfer + nonBatchedTotal,
+        bankTransfer,
+        cashPayment,
+        chequePayment,
+        totalEmployees: batchedEmployees.length + nonBatchedEmployees.length,
+        batchedEmployeesCount: batchedEmployees.length,
+        nonBatchedEmployeesCount: nonBatchedEmployees.length
+      },
+      batchDetails: {
+        ...data.batchDetails,
+        totalAmount: bankTransfer,
+        employeesCount: batchedEmployees.length
+      }
+    };
   }
 
   selectBatch(batchId: 'bank-transfer' | 'non-batched'): void {
@@ -203,29 +301,154 @@ export class PaymentPreviewPage implements OnInit {
   }
 
   downloadTransferStatement(format: 'excel' | 'text' | 'pdf' = 'excel', bank?: string): void {
-    this.isDownloading = true;
-    const formatLabel = format === 'excel' ? 'Excel' : format === 'text' ? 'Text' : 'PDF';
-    this.toaster.showInfo(`Preparing ${bank ? bank + ' ' : ''}Transfer Statement (${formatLabel})...`);
+    const sourceList = (!bank && this.activeBatchId === 'non-batched')
+      ? (this.batchData?.nonBatchedEmployees || [])
+      : (this.batchData?.batchedEmployees || []);
 
-    this.payrollApi.exportTransferStatement(this.selectedMonth, format, bank).subscribe({
-      next: (blob: Blob) => {
-        this.isDownloading = false;
-        const url = window.URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        const bankSuffix = bank ? `_${bank.replace(/\s+/g, '_')}` : '';
-        const ext = format === 'text' ? 'txt' : format === 'pdf' ? 'pdf' : 'xlsx';
-        link.download = `Transfer_Statement_${this.selectedMonth}${bankSuffix}.${ext}`;
-        link.click();
-        window.URL.revokeObjectURL(url);
-        this.toaster.showSuccess(`Transfer statement downloaded successfully.`);
-      },
-      error: (err) => {
-        this.isDownloading = false;
-        console.error('Error downloading statement:', err);
-        this.toaster.showError('Failed to download transfer statement');
-      }
-    });
+    const employees = bank
+      ? sourceList.filter(e => (e.bank_name || 'Other') === bank)
+      : sourceList;
+
+    if (!employees.length) {
+      this.toaster.showWarning(`No paying employees found for ${bank ? bank + ' in ' : ''}${this.selectedMonth}.`);
+      return;
+    }
+
+    const bankSuffix = bank ? `_${bank.replace(/\s+/g, '_')}` : '';
+    const batchSuffix = (!bank && this.activeBatchId === 'non-batched') ? '_Non_Batched' : '';
+    const baseFilename = `Transfer_Statement_${this.selectedMonth}${batchSuffix}${bankSuffix}`;
+    const totalAmount = employees.reduce((sum, e) => sum + (Number(e.net_payable) || 0), 0);
+
+    if (format === 'excel') {
+      const rows: any[] = employees.map(e => ({
+        'Employee Number': e.employee_number || '',
+        'Employee Name': e.full_name || '',
+        'Department': e.department || '',
+        'Designation': e.designation || '',
+        'Payment Mode': e.payment_mode || '',
+        'Bank Name': e.bank_name || '',
+        'Account Number': e.account_number || '',
+        'IFSC Code': e.ifsc_code || '',
+        'Net Payable': Math.round((Number(e.net_payable) || 0) * 100) / 100,
+        'Payment Status': e.payment_status || ''
+      }));
+
+      rows.push({
+        'Employee Number': '',
+        'Employee Name': `TOTAL (${employees.length} Employees)`,
+        'Department': '',
+        'Designation': '',
+        'Payment Mode': '',
+        'Bank Name': '',
+        'Account Number': '',
+        'IFSC Code': '',
+        'Net Payable': Math.round(totalAmount * 100) / 100,
+        'Payment Status': ''
+      });
+
+      const ws: XLSX.WorkSheet = XLSX.utils.json_to_sheet(rows);
+      ws['!cols'] = Object.keys(rows[0] || {}).map(k => ({ wch: Math.max(k.length, 16) }));
+      const wb: XLSX.WorkBook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Transfer Statement');
+      XLSX.writeFile(wb, `${baseFilename}.xlsx`);
+      this.toaster.showSuccess(`Transfer statement exported for ${employees.length} paying employees.`);
+      return;
+    }
+
+    if (format === 'text') {
+      const headerLines = [
+        `TRANSFER STATEMENT - ${this.batchData?.monthLabel || this.selectedMonth}`,
+        bank ? `Bank: ${bank}` : `Batch: ${this.activeBatchId === 'non-batched' ? 'Non-Batched Employees' : 'Bank Transfer'}`,
+        `Employees: ${employees.length} | Total Amount: INR ${this.formatINR(totalAmount)}`,
+        '------------------------------------------------------------------------------------------------------------',
+        'EMP NO\tEMP NAME\tBANK NAME\tACCOUNT NUMBER\tIFSC CODE\tNET PAYABLE\tSTATUS'
+      ];
+      const bodyLines = employees.map(e =>
+        [
+          e.employee_number || '',
+          e.full_name || '',
+          e.bank_name || '--',
+          e.account_number || '--',
+          e.ifsc_code || '--',
+          Number(e.net_payable) || 0,
+          e.payment_status || ''
+        ].join('\t')
+      );
+      const content = [...headerLines, ...bodyLines, `TOTAL\t\t\t\t\t${totalAmount}\t`].join('\n');
+      const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${baseFilename}.txt`;
+      link.click();
+      window.URL.revokeObjectURL(url);
+      this.toaster.showSuccess(`Transfer statement downloaded for ${employees.length} paying employees.`);
+      return;
+    }
+
+    // PDF via printable view
+    const win = window.open('', '_blank', 'width=1000,height=700');
+    if (!win) {
+      this.toaster.showWarning('Please allow popups to generate the PDF transfer statement.');
+      return;
+    }
+    const rowsHtml = employees.map((e, idx) => `
+      <tr>
+        <td>${idx + 1}</td>
+        <td>${e.employee_number || ''}</td>
+        <td>${e.full_name || ''}</td>
+        <td>${e.bank_name || '--'}</td>
+        <td>${e.account_number || '--'}</td>
+        <td>${e.ifsc_code || '--'}</td>
+        <td style="text-align:right;font-weight:600;">INR ${this.formatINR(e.net_payable)}</td>
+        <td style="text-align:center;">${e.payment_status || ''}</td>
+      </tr>
+    `).join('');
+
+    win.document.write(`
+      <html>
+        <head>
+          <title>${baseFilename}</title>
+          <style>
+            body { font-family: Arial, sans-serif; padding: 24px; color: #1e293b; }
+            h2 { margin: 0 0 4px 0; }
+            .meta { color: #475569; font-size: 13px; margin-bottom: 16px; }
+            table { width: 100%; border-collapse: collapse; font-size: 12px; }
+            th, td { border: 1px solid #cbd5e1; padding: 8px; text-align: left; }
+            th { background: #f1f5f9; font-weight: 700; }
+            tfoot td { background: #f8fafc; font-weight: 700; }
+          </style>
+        </head>
+        <body>
+          <h2>Transfer Statement - ${this.batchData?.monthLabel || this.selectedMonth}</h2>
+          <div class="meta">${bank ? 'Bank: ' + bank + ' | ' : ''}Paying Employees: ${employees.length} | Total: INR ${this.formatINR(totalAmount)}</div>
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Employee No</th>
+                <th>Employee Name</th>
+                <th>Bank Name</th>
+                <th>Account Number</th>
+                <th>IFSC Code</th>
+                <th style="text-align:right;">Net Payable</th>
+                <th style="text-align:center;">Status</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+            <tfoot>
+              <tr>
+                <td colspan="6">Total (${employees.length} Employees)</td>
+                <td style="text-align:right;">INR ${this.formatINR(totalAmount)}</td>
+                <td></td>
+              </tr>
+            </tfoot>
+          </table>
+          <script>window.onload = function() { window.print(); };</script>
+        </body>
+      </html>
+    `);
+    win.document.close();
   }
 
   getFilteredEmployees(): EmployeePayoutItem[] {

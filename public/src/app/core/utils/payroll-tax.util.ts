@@ -172,3 +172,180 @@ export function applyAnnualCtcProfTaxToPreview(employees: any[]): any[] {
     };
   });
 }
+
+/**
+ * Parses a Date of Joining value in YYYY-MM-DD, DD/MM/YYYY, DD-MM-YYYY, or ISO format.
+ */
+export function parseDateOfJoining(doj: any): { year: number; month: number; day: number } | null {
+  if (!doj) return null;
+  const raw = String(doj).trim();
+  if (!raw) return null;
+
+  const isoMatch = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (isoMatch) {
+    return {
+      year: parseInt(isoMatch[1], 10),
+      month: parseInt(isoMatch[2], 10),
+      day: parseInt(isoMatch[3], 10)
+    };
+  }
+
+  const dmyMatch = raw.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+  if (dmyMatch) {
+    return {
+      day: parseInt(dmyMatch[1], 10),
+      month: parseInt(dmyMatch[2], 10),
+      year: parseInt(dmyMatch[3], 10)
+    };
+  }
+
+  const parsed = new Date(raw);
+  if (!isNaN(parsed.getTime())) {
+    return {
+      year: parsed.getFullYear(),
+      month: parsed.getMonth() + 1,
+      day: parsed.getDate()
+    };
+  }
+  return null;
+}
+
+/**
+ * Returns eligible payable calendar days for a given (year, month) considering both
+ * Date of Joining (inclusive) and Exit / Last Working Day (inclusive).
+ * - DOJ 23/10/2026 in Oct 2026 (31 days) -> (31 - 23) + 1 = 9 days.
+ * - Exit 23/10/2026 in Oct 2026 (31 days) -> (23 - 1) + 1 = 23 days.
+ */
+  export function getEligiblePayableDaysForEmployee(
+    doj: any,
+    exitDate: any,
+    year: number,
+    month: number
+  ): number | null {
+    if (!year || !month) return null;
+    const parsedDoj = parseDateOfJoining(doj);
+    const parsedExit = parseDateOfJoining(exitDate);
+    if (!parsedDoj && !parsedExit) return null;
+
+    const calendarDays = new Date(year, month, 0).getDate();
+      let startDay = 1;
+      let endDay = calendarDays;
+
+      if (parsedDoj) {
+        if (parsedDoj.year > year || (parsedDoj.year === year && parsedDoj.month > month)) {
+          return 0;
+        }
+        if (parsedDoj.year === year && parsedDoj.month === month) {
+          startDay = Math.max(1, parsedDoj.day);
+        }
+      }
+
+        if (parsedExit) {
+          if (parsedExit.year < year || (parsedExit.year === year && parsedExit.month < month)) {
+            return 0;
+          }
+          if (parsedExit.year === year && parsedExit.month === month) {
+            endDay = Math.min(calendarDays, parsedExit.day);
+          }
+        }
+
+        return Math.max(0, endDay - startDay + 1);
+      }
+
+      /**
+       * Returns eligible payable calendar days for a given (year, month) from Date of Joining onwards (inclusive).
+       * Example: DOJ 23/10/2026 in Oct 2026 (31 days) -> (31 - 23) + 1 = 9 days.
+       */
+      export function getEligiblePayableDaysFromDoj(doj: any, year: number, month: number): number | null {
+        return getEligiblePayableDaysForEmployee(doj, null, year, month);
+      }
+
+      /**
+       * Caps paid_days and prorates earnings for employees who joined or exited mid-month
+       * (DOJ onwards and/or up to Last Working Day inclusive) when the backend preview
+       * has not already capped paid_days to eligible days.
+       */
+      export function applyDojProrationToPreview(employees: any[], year: number, month: number): any[] {
+        if (!Array.isArray(employees) || !year || !month) return Array.isArray(employees) ? employees : [];
+
+        const fallbackCalDays = new Date(year, month, 0).getDate();
+
+        return employees.map(emp => {
+          const doj = emp.date_of_joining || emp.DateJoined || emp.joining_date || emp.raw_date_of_joining;
+          const exitDate =
+            emp.last_working_day || emp.LastWorkingDay || emp.exit_date || emp.relieving_date || emp.date_of_exit;
+          const eligibleDays = getEligiblePayableDaysForEmployee(doj, exitDate, year, month);
+          if (eligibleDays === null) return emp;
+
+          const calDays = Number(emp.calendar_days) || fallbackCalDays;
+          const currentPaidDays =
+            emp.paid_days !== undefined && emp.paid_days !== null ? Number(emp.paid_days) : calDays;
+
+          if (currentPaidDays <= eligibleDays) {
+            return emp;
+          }
+
+          const preDojDays = Math.max(0, calDays - eligibleDays);
+          const newPaidDays = eligibleDays === 0 ? 0 : Math.min(eligibleDays, Math.max(0, currentPaidDays - preDojDays));
+          const ratio = currentPaidDays > 0 ? newPaidDays / currentPaidDays : 0;
+
+          const isNonEarning = (c: any) => {
+            const t = (c?.type || '').toLowerCase();
+            const label = `${c?.code || ''} ${c?.name || ''}`;
+            return (
+              t === 'deduction' ||
+              t === 'contribution' ||
+              isProfTaxCodeOrName(c?.code, c?.name) ||
+              /\b(pf|provident|esi|tds|income tax|lwf)\b/i.test(label)
+            );
+          };
+
+          const comps = Array.isArray(emp.components)
+            ? emp.components.map((c: any) => {
+              if (newPaidDays === 0) {
+                return { ...c, amount: 0 };
+              }
+              if (isNonEarning(c)) {
+                return c;
+              }
+              return { ...c, amount: Math.round((Number(c.amount) || 0) * ratio) };
+            })
+            : emp.components;
+
+          const prevEarnings = Number(emp.total_earnings) || 0;
+          const updatedEarnings = newPaidDays === 0 ? 0 : Math.round(prevEarnings * ratio);
+          const earningsDelta = updatedEarnings - prevEarnings;
+
+          const updatedNet = newPaidDays === 0 ? 0 : Math.max(0, (Number(emp.total_net) || 0) + earningsDelta);
+          const updatedPayout =
+            emp.total_net_payout !== undefined
+              ? newPaidDays === 0
+                ? 0
+                : Math.max(0, (Number(emp.total_net_payout) || 0) + earningsDelta)
+              : undefined;
+
+          return {
+            ...emp,
+            paid_days: newPaidDays,
+            ...(emp.present_days !== undefined && Number(emp.present_days) > newPaidDays
+              ? { present_days: newPaidDays }
+              : {}),
+            lop_days: Math.max(0, eligibleDays - newPaidDays),
+            components: comps,
+            total_earnings: updatedEarnings,
+            ...(newPaidDays === 0
+              ? {
+                total_deductions: 0,
+                pf_employee: 0,
+                pf_employer: 0,
+                esi_employee: 0,
+                esi_employer: 0,
+                professional_tax: 0,
+                tds: 0
+              }
+              : {}),
+            total_net: updatedNet,
+            ...(updatedPayout !== undefined ? { total_net_payout: updatedPayout } : {})
+          };
+        });
+      }

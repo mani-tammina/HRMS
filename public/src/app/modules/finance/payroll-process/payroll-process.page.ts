@@ -13,7 +13,7 @@ import {
   V2RunSummary
 } from '../../../core/services/payroll-api.service';
 import { ToasterService } from '../../../core/services/toaster.service';
-import { applyAnnualCtcProfTaxToPreview } from '../../../core/utils/payroll-tax.util';
+import { applyAnnualCtcProfTaxToPreview, applyDojProrationToPreview } from '../../../core/utils/payroll-tax.util';
 
 // Step definitions — 6-step flow: Run → Summary → Preview → Validate → Lock → Paid
 type StepKey = 'run' | 'summary' | 'preview' | 'validate' | 'lock' | 'paid';
@@ -599,11 +599,23 @@ export class PayrollProcessPage implements OnInit {
     }).subscribe({
       next: (res) => {
         this.previewData = res;
-        const newItems = applyAnnualCtcProfTaxToPreview(res.data?.detailedPreview || []);
+        const newItems = applyAnnualCtcProfTaxToPreview(
+          applyDojProrationToPreview(res.data?.detailedPreview || [], year, month)
+        );
         this.fullDetailedPreview = [...this.fullDetailedPreview, ...newItems];
 
         const pagination = (res as any).data?.pagination;
           if (!pagination || pagination.currentPage >= pagination.pages) {
+            if (res.data?.estimate) {
+              res.data.estimate.totalGross = this.fullDetailedPreview.reduce(
+                (sum, emp) => sum + (Number(emp.total_earnings) || 0),
+                0
+              );
+              res.data.estimate.totalNet = this.fullDetailedPreview.reduce(
+                (sum, emp) => sum + (Number(emp.total_net_payout ?? emp.total_net) || 0),
+                0
+              );
+            }
             if (res.data?.estimate?.professionalTax) {
               res.data.estimate.professionalTax.totalTax = this.fullDetailedPreview.reduce(
                 (sum, emp) => sum + (Number(emp.professional_tax) || 0),
@@ -898,7 +910,9 @@ export class PayrollProcessPage implements OnInit {
     }).subscribe({
       next: ({ preview, employeeDirectory, locations }) => {
         this.isExporting = false;
-        const allEmployees = applyAnnualCtcProfTaxToPreview(preview?.data?.detailedPreview || []);
+        const allEmployees = applyAnnualCtcProfTaxToPreview(
+          applyDojProrationToPreview(preview?.data?.detailedPreview || [], year, month)
+        );
         const listToExport = (allEmployees && allEmployees.length > 0) ? allEmployees : this.fullDetailedPreview;
 
         if (!listToExport || listToExport.length === 0) {
