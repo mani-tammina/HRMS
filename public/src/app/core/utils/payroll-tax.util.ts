@@ -348,3 +348,59 @@ export function applyDojProrationToPreview(employees: any[], year: number, month
     };
   });
 }
+
+/**
+ * Enriches preview employee records with Date of Joining and Exit / Last Working Day
+ * from `/api/payroll/v2/new-joinees-exits` when omitted from `detailedPreview`.
+ */
+export function enrichPreviewWithExitDates(employees: any[], exitsRes: any): any[] {
+  if (!Array.isArray(employees) || !exitsRes) return Array.isArray(employees) ? employees : [];
+
+  const exitDateByCode = new Map<string, string>();
+  const dojByCode = new Map<string, string>();
+
+  const registerExit = (list: any[]) => {
+    if (!Array.isArray(list)) return;
+    list.forEach((item: any) => {
+      const code = String(item?.employee_code || item?.employee_number || '').trim().toUpperCase();
+      const lwd = item?.last_working_day || item?.LastWorkingDay || item?.exit_date || item?.relieving_date;
+      if (code && lwd && !exitDateByCode.has(code)) {
+        exitDateByCode.set(code, lwd);
+      }
+    });
+  };
+
+  registerExit(exitsRes.exitingEmployees);
+  registerExit(exitsRes.pendingExitRequests);
+  registerExit(exitsRes.settlementEmployees);
+
+  if (Array.isArray(exitsRes.newJoinees)) {
+    exitsRes.newJoinees.forEach((item: any) => {
+      const code = String(item?.employee_code || item?.employee_number || '').trim().toUpperCase();
+      const doj = item?.raw_date_of_joining || item?.date_of_joining;
+      if (code && doj && !dojByCode.has(code)) {
+        dojByCode.set(code, doj);
+      }
+    });
+  }
+
+  return employees.map(emp => {
+    const code = String(emp?.employee_number || emp?.employee_code || '').trim().toUpperCase();
+    if (!code) return emp;
+
+    const hasExit =
+      emp.last_working_day || emp.LastWorkingDay || emp.exit_date || emp.relieving_date || emp.date_of_exit;
+    const hasDoj = emp.date_of_joining || emp.DateJoined || emp.joining_date || emp.raw_date_of_joining;
+
+    const nextExit = !hasExit ? exitDateByCode.get(code) : undefined;
+    const nextDoj = !hasDoj ? dojByCode.get(code) : undefined;
+
+    if (!nextExit && !nextDoj) return emp;
+
+    return {
+      ...emp,
+      ...(nextExit ? { last_working_day: nextExit } : {}),
+      ...(nextDoj ? { date_of_joining: nextDoj } : {})
+    };
+  });
+}

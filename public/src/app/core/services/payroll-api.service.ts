@@ -979,75 +979,85 @@ export class PayrollApiService {
 
 
   /** GET /api/employees — Get all employees for payroll enrichment */
-  getAllEmployees(limit: number = 2000): Observable<any> {
-    return this.http.get<any>(`${this.baseUrl}/employees?limit=${limit}&status=Working`, {
-      headers: this.getHeaders()
-    });
-  }
+      getAllEmployees(limit: number = 2000, status?: string): Observable<any> {
+        const statusParam = status ? `&status=${encodeURIComponent(status)}` : '';
+        return this.http.get<any>(`${this.baseUrl}/employees?limit=${limit}${statusParam}`, {
+          headers: this.getHeaders()
+        });
+      }
+
+  /** GET /api/payroll/v2/new-joinees-exits?month=YYYY-MM — New joinees, exiting, and settlement employees */
+  getNewJoineesExits(month: string): Observable<any> {
+        const params = new HttpParams().set('month', month);
+        return this.http.get<any>(`${this.baseUrl}/payroll/v2/new-joinees-exits`, {
+          headers: this.getHeaders(),
+          params
+        });
+      }
 
   /** GET /api/locations — Get all locations for payroll enrichment */
   getLocations(): Observable<any> {
-    return this.http.get<any>(`${this.baseUrl}/locations`, {
-      headers: this.getHeaders()
-    });
-  }
+        return this.http.get<any>(`${this.baseUrl}/locations`, {
+          headers: this.getHeaders()
+        });
+      }
 
   /** GET /api/payroll/v2/payment-batches?month=YYYY-MM — Payment preview & batch details */
   getPaymentBatches(month: string): Observable<any> {
-    const params = new HttpParams().set('month', month);
-    return this.http.get<any>(`${this.baseUrl}/payroll/v2/payment-batches`, {
-      headers: this.getHeaders(),
-      params
-    });
-  }
+        const params = new HttpParams().set('month', month);
+        return this.http.get<any>(`${this.baseUrl}/payroll/v2/payment-batches`, {
+          headers: this.getHeaders(),
+          params
+        });
+      }
 
   /** POST /api/payroll/v2/payment-batches/mark-paid — Mark payment batch / run as paid */
   markPaymentBatchPaid(payload: { month?: string; runId?: number }): Observable<any> {
-    return this.http.post<any>(`${this.baseUrl}/payroll/v2/payment-batches/mark-paid`, payload, {
-      headers: this.getHeaders()
-    });
-  }
+        return this.http.post<any>(`${this.baseUrl}/payroll/v2/payment-batches/mark-paid`, payload, {
+          headers: this.getHeaders()
+        });
+      }
 
   /** GET /api/payroll/v2/payment-batches/export — Download transfer statement */
   exportTransferStatement(month: string, format: string = 'excel', bank?: string): Observable<Blob> {
-    let params = new HttpParams().set('month', month).set('format', format);
-    if (bank) {
-      params = params.set('bank', bank);
-    }
-    return this.http.get(`${this.baseUrl}/payroll/v2/payment-batches/export`, {
-      headers: this.getHeaders(),
-      params,
-      responseType: 'blob'
-    });
-  }
+        let params = new HttpParams().set('month', month).set('format', format);
+        if (bank) {
+          params = params.set('bank', bank);
+        }
+        return this.http.get(`${this.baseUrl}/payroll/v2/payment-batches/export`, {
+          headers: this.getHeaders(),
+          params,
+          responseType: 'blob'
+        });
+      }
 
   /** GET /api/payroll/v2/salaries-on-hold-arrears?month=YYYY-MM */
   getSalariesOnHoldArrears(month: string): Observable<any> {
-    const params = new HttpParams().set('month', month);
-    return this.http.get<any>(`${this.baseUrl}/payroll/v2/salaries-on-hold-arrears`, {
-      headers: this.getHeaders(),
-      params
-    });
-  }
+        const params = new HttpParams().set('month', month);
+        return this.http.get<any>(`${this.baseUrl}/payroll/v2/salaries-on-hold-arrears`, {
+          headers: this.getHeaders(),
+          params
+        });
+      }
 
   /** POST /api/payroll/v2/salaries-on-hold-arrears/hold */
   putSalaryOnHold(payload: { employee_id: number; month: string; hold_reason: string; remarks?: string; held_gross_amount?: number; held_net_amount?: number }): Observable<any> {
-    return this.http.post<any>(`${this.baseUrl}/payroll/v2/salaries-on-hold-arrears/hold`, payload, {
-      headers: this.getHeaders()
-    });
-  }
+        return this.http.post<any>(`${this.baseUrl}/payroll/v2/salaries-on-hold-arrears/hold`, payload, {
+          headers: this.getHeaders()
+        });
+      }
 
   /** PUT /api/payroll/v2/salaries-on-hold-arrears/hold/:id/release */
   releaseSalaryHold(id: number, payload: { release_month: string; release_reason?: string; pay_as_arrear?: boolean; arrear_amount?: number }): Observable<any> {
-    return this.http.put<any>(`${this.baseUrl}/payroll/v2/salaries-on-hold-arrears/hold/${id}/release`, payload, {
-      headers: this.getHeaders()
-    });
-  }
+        return this.http.put<any>(`${this.baseUrl}/payroll/v2/salaries-on-hold-arrears/hold/${id}/release`, payload, {
+          headers: this.getHeaders()
+        });
+      }
 
   /** POST /api/payroll/v2/salaries-on-hold-arrears/arrear */
   addSalaryArrear(payload: { employee_id: number; month: string; category: string; period?: string; amount: number; pay_action?: string; comments?: string }): Observable<any> {
-    return this.http.post<any>(`${this.baseUrl}/payroll/v2/salaries-on-hold-arrears/arrear`, payload, {
-      headers: this.getHeaders()
-    });
-  }
-}
+        return this.http.post<any>(`${this.baseUrl}/payroll/v2/salaries-on-hold-arrears/arrear`, payload, {
+          headers: this.getHeaders()
+        });
+      }
+    }

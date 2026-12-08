@@ -6,7 +6,7 @@ import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { PayrollApiService } from '../../../core/services/payroll-api.service';
 import { ToasterService } from '../../../core/services/toaster.service';
-import { applyAnnualCtcProfTaxToPreview, applyDojProrationToPreview } from '../../../core/utils/payroll-tax.util';
+import { applyAnnualCtcProfTaxToPreview, applyDojProrationToPreview, enrichPreviewWithExitDates } from '../../../core/utils/payroll-tax.util';
 
 export interface BankSummaryItem {
   name: string;
@@ -118,32 +118,34 @@ export class PaymentPreviewPage implements OnInit {
 
     forkJoin({
       batches: this.payrollApi.getPaymentBatches(this.selectedMonth),
-      preview: preview$
+      preview: preview$,
+      exits: this.payrollApi.getNewJoineesExits(this.selectedMonth).pipe(catchError(() => of(null)))
     }).subscribe({
-      next: ({ batches: res, preview }) => {
-        this.isLoading = false;
-        if (res && res.success && res.data) {
-          this.batchData = this.filterPayingEmployees(res.data, preview);
-        } else {
-          this.toaster.showError('Unable to load payment batches');
-        }
-      },
-      error: (err) => {
-        this.isLoading = false;
-        console.error('Error fetching payment batches:', err);
-        this.toaster.showError(err?.error?.error || 'Failed to load payment preview');
-      }
-    });
+        next: ({ batches: res, preview, exits }) => {
+          this.isLoading = false;
+          if (res && res.success && res.data) {
+            this.batchData = this.filterPayingEmployees(res.data, preview, exits);
+          } else {
+            this.toaster.showError('Unable to load payment batches');
+          }
+        },
+          error: (err) => {
+            this.isLoading = false;
+            console.error('Error fetching payment batches:', err);
+            this.toaster.showError(err?.error?.error || 'Failed to load payment preview');
+          }
+      });
   }
 
-  private filterPayingEmployees(data: PaymentBatchesData, previewRes: any): PaymentBatchesData {
+  private filterPayingEmployees(data: PaymentBatchesData, previewRes: any, exitsRes?: any): PaymentBatchesData {
     const rawPreview = previewRes?.data?.detailedPreview;
     const payingEmpNumbers = new Set<string>();
 
     if (Array.isArray(rawPreview) && rawPreview.length > 0) {
       const [year, month] = (this.selectedMonth || '').split('-').map(Number);
+      const enriched = enrichPreviewWithExitDates(rawPreview, exitsRes);
       const previewEmployees = applyAnnualCtcProfTaxToPreview(
-        applyDojProrationToPreview(rawPreview, year, month)
+        applyDojProrationToPreview(enriched, year, month)
       );
       previewEmployees.forEach((emp: any) => {
         const net = Number(emp.total_net_payout ?? emp.total_net ?? 0);
