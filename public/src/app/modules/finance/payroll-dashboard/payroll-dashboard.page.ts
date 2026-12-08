@@ -39,7 +39,7 @@ export class PayrollDashboardPage implements OnInit {
   outcomeCollapsed = false;
 
   // ─── RUN PAYROLL CARD & 6 STEPS STATE ────────────────────────────────────
-  showInputChangesBanner = true;
+  showInputChangesBanner = false;
   runPayrollStepsOpen = true; // Open by default as in screenshot with upward arrow
   activityOpen = false;       // Collapsed by default (downward arrow)
   helpResourcesOpen = true;   // Open by default (upward arrow)
@@ -53,11 +53,11 @@ export class PayrollDashboardPage implements OnInit {
     {
       id: 1,
       title: 'Leave, Attendance & Payable Units',
-      subtitle: 'Last Changes on 04 Nov 2026 03:25 pm BY Hari Siva Sai Mukku',
+      subtitle: 'No Action taken',
       iconType: 'calendar',
       bgColor: '#e0f2fe',
       iconColor: '#0284c7',
-      completed: true,
+      completed: false,
       description: 'Review employee work days, paid leaves, sandwich deductions, loss of pay (LWP), and finalized payable units for the payroll cycle.'
     },
     {
@@ -387,6 +387,10 @@ export class PayrollDashboardPage implements OnInit {
   }
 
   loadStepsState() {
+    this.payrollSteps.forEach(step => {
+      step.completed = false;
+      step.subtitle = 'No Action taken';
+    });
     try {
       const key = `payroll_steps_${this.selectedMonth}`;
       const saved = localStorage.getItem(key);
@@ -506,7 +510,7 @@ export class PayrollDashboardPage implements OnInit {
     if (!data) return;
     data.payingEmployees = 0;
     data.payrollProcessedCount = 0;
-    data.payrollProcessedRatio = `0/${data.totalEmployees || 0} EMPLOYEES`;
+    data.payrollProcessedRatio = `${data.totalEmployees || 0}/0 EMPLOYEES`;
     data.hasActiveRun = false;
     data.run = null;
     if (data.equation) {
@@ -531,11 +535,18 @@ export class PayrollDashboardPage implements OnInit {
       data.outcome.isCompleted = false;
       const cards = data.outcome.statutoryCards;
       if (cards && typeof cards === 'object') {
+        const numericKeys = [
+          'employeesCount', 'amount', 'totalAmount',
+          'employeeShare', 'employerShare', 'totalPf', 'totalEsi', 'totalTax',
+          'linkedRecordsCount', 'registeredRecordsCount', 'relatedRecordsCount', 'totalEmployees'
+        ];
         Object.values(cards).forEach((card: any) => {
           if (card && typeof card === 'object') {
-            if ('employeesCount' in card) card.employeesCount = 0;
-            if ('amount' in card) card.amount = 0;
-            if ('totalAmount' in card) card.totalAmount = 0;
+            numericKeys.forEach(k => {
+              if (k in card) card[k] = 0;
+            });
+            if (Array.isArray(card.employees)) card.employees = [];
+            if ('status' in card) card.status = 'CANCELLED';
           }
         });
       }

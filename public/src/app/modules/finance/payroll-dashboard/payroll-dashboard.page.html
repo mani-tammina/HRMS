@@ -27,8 +27,7 @@
       <div class="timeline-scroll-container" #timelineScroll>
         <div *ngFor="let m of dashboardData?.timeline" class="month-card"
           [class.selected]="m.monthStr === selectedMonth" [class.is-completed]="m.status === 'COMPLETED'"
-          [class.disabled-month]="!isMonthEnabled(m)"
-          [attr.aria-disabled]="!isMonthEnabled(m)"
+          [class.disabled-month]="!isMonthEnabled(m)" [attr.aria-disabled]="!isMonthEnabled(m)"
           [title]="!isMonthEnabled(m) ? 'Complete the previous month paid stage to unlock' : ''"
           (click)="selectMonth(m.monthStr)">
 
@@ -79,8 +78,8 @@
           <span>{{ isExporting ? 'Exporting...' : 'Export' }}</span>
         </button>
 
-        <button class="step-btn danger-action"
-          (click)="confirmCancelPayroll()" [disabled]="isCancelling" title="Cancel and Delete Payroll for this month">
+        <button class="step-btn danger-action" (click)="confirmCancelPayroll()" [disabled]="isCancelling"
+          title="Cancel and Delete Payroll for this month">
           <ion-icon name="trash-outline"></ion-icon>
           <span>{{ isCancelling ? 'Cancelling...' : 'Cancel Payroll' }}</span>
         </button>
@@ -481,8 +480,7 @@
 
           <!-- View Pay Register Action -->
           <div class="outcome-actions">
-            <button class="cancel-payroll-btn"
-              (click)="confirmCancelPayroll($event)" [disabled]="isCancelling"
+            <button class="cancel-payroll-btn" (click)="confirmCancelPayroll($event)" [disabled]="isCancelling"
               title="Cancel and Delete Payroll for this month">
               <ion-icon name="trash-outline"></ion-icon>
               <span>{{ isCancelling ? 'Cancelling...' : 'Cancel Payroll' }}</span>
@@ -558,26 +556,25 @@
               <div class="stats-row">
                 <div class="stat-unit">
                   <span class="label">No. of Employees</span>
-                  <span class="value">{{ dashboardData?.outcome?.statutoryCards?.incomeTax?.employeesCount || 5
-                    }}</span>
+                    <span class="value">{{ dashboardData?.outcome?.statutoryCards?.incomeTax?.employeesCount ?? 0
+                      }}</span>
                 </div>
                 <div class="stat-divider"></div>
                 <div class="stat-unit">
                   <span class="label">Initiation Date</span>
-                  <span class="value">{{ dashboardData?.outcome?.statutoryCards?.incomeTax?.initiationDate || ('07-' +
-                    selectedMonth) }}</span>
+                  <span class="value">{{ dashboardData?.outcome?.statutoryCards?.incomeTax?.initiationDate || '--'
+                    }}</span>
                 </div>
                 <div class="stat-divider"></div>
                 <div class="stat-unit">
                   <span class="label">End Date</span>
-                  <span class="value">{{ dashboardData?.outcome?.statutoryCards?.incomeTax?.endDate || (daysInMonth +
-                    '-' + selectedMonth) }}</span>
+                  <span class="value">{{ dashboardData?.outcome?.statutoryCards?.incomeTax?.endDate || '--' }}</span>
                 </div>
                 <div class="stat-divider"></div>
                 <div class="stat-unit">
                   <span class="label">Status</span>
                   <span class="value status-val">{{ dashboardData?.outcome?.statutoryCards?.incomeTax?.status ||
-                    'UPLOADED' }}</span>
+                  '--' }}</span>
                 </div>
               </div>
             </div>
@@ -621,9 +618,11 @@
                 </div>
               </div>
               <a class="card-sub-link"
-                (click)="viewRelatedRecords('PF-linked', dashboardData?.outcome?.statutoryCards?.providentFund?.linkedRecordsCount || dashboardData?.outcome?.statutoryCards?.providentFund?.employeesCount || 3)">
-                Information related to {{ dashboardData?.outcome?.statutoryCards?.providentFund?.linkedRecordsCount ||
-                dashboardData?.outcome?.statutoryCards?.providentFund?.employeesCount || 3 }} PF-linked records &rarr;
+                (click)="viewRelatedRecords('PF-linked',
+                dashboardData?.outcome?.statutoryCards?.providentFund?.linkedRecordsCount ??
+                dashboardData?.outcome?.statutoryCards?.providentFund?.employeesCount ?? 0)">
+                Information related to {{ dashboardData?.outcome?.statutoryCards?.providentFund?.linkedRecordsCount ??
+                dashboardData?.outcome?.statutoryCards?.providentFund?.employeesCount ?? 0 }} PF-linked records &rarr;
               </a>
             </div>
             <div class="card-action">
@@ -666,9 +665,11 @@
                 </div>
               </div>
               <a class="card-sub-link"
-                (click)="viewRelatedRecords('ESI-registered', dashboardData?.outcome?.statutoryCards?.esi?.registeredRecordsCount || dashboardData?.outcome?.statutoryCards?.esi?.employeesCount || 3)">
-                Information related to {{ dashboardData?.outcome?.statutoryCards?.esi?.registeredRecordsCount ||
-                dashboardData?.outcome?.statutoryCards?.esi?.employeesCount || 3 }} ESI-registered records &rarr;
+                (click)="viewRelatedRecords('ESI-registered',
+                dashboardData?.outcome?.statutoryCards?.esi?.registeredRecordsCount ??
+                dashboardData?.outcome?.statutoryCards?.esi?.employeesCount ?? 0)">
+                Information related to {{ dashboardData?.outcome?.statutoryCards?.esi?.registeredRecordsCount ??
+                dashboardData?.outcome?.statutoryCards?.esi?.employeesCount ?? 0 }} ESI-registered records &rarr;
               </a>
             </div>
             <div class="card-action">
@@ -698,9 +699,11 @@
                 </div>
               </div>
               <a class="card-sub-link"
-                (click)="viewRelatedRecords('PT-related', dashboardData?.outcome?.statutoryCards?.professionalTax?.relatedRecordsCount || dashboardData?.outcome?.statutoryCards?.professionalTax?.employeesCount || 3)">
+                (click)="viewRelatedRecords('PT-related',
+                dashboardData?.outcome?.statutoryCards?.professionalTax?.relatedRecordsCount ??
+                dashboardData?.outcome?.statutoryCards?.professionalTax?.employeesCount ?? 0)">
                 Information related to {{ dashboardData?.outcome?.statutoryCards?.professionalTax?.relatedRecordsCount
-                || dashboardData?.outcome?.statutoryCards?.professionalTax?.employeesCount || 3 }} PT-related records
+                ?? dashboardData?.outcome?.statutoryCards?.professionalTax?.employeesCount ?? 0 }} PT-related records
                 &rarr;
               </a>
             </div>
@@ -720,26 +723,25 @@
                 <div class="stat-unit">
                   <span class="label">Device Component Name</span>
                   <span class="value">{{ dashboardData?.outcome?.statutoryCards?.deductionComponents?.componentName ||
-                    'PF - Data Change' }}</span>
+                  '--' }}</span>
                 </div>
                 <div class="stat-divider"></div>
                 <div class="stat-unit">
                   <span class="label">Last Execution Date</span>
                   <span class="value">{{ dashboardData?.outcome?.statutoryCards?.deductionComponents?.lastExecutionDate
-                    || ('08-' + selectedMonth) }}</span>
+                  || '--' }}</span>
                 </div>
                 <div class="stat-divider"></div>
                 <div class="stat-unit">
                   <span class="label">Last Umbrella Plan Date</span>
                   <span class="value">{{
-                    dashboardData?.outcome?.statutoryCards?.deductionComponents?.lastUmbrellaPlanDate || ('08-' +
-                    selectedMonth) }}</span>
+                  dashboardData?.outcome?.statutoryCards?.deductionComponents?.lastUmbrellaPlanDate || '--' }}</span>
                 </div>
                 <div class="stat-divider"></div>
                 <div class="stat-unit">
                   <span class="label">Total Employees</span>
-                  <span class="value">{{ dashboardData?.outcome?.statutoryCards?.deductionComponents?.totalEmployees ||
-                    233 }}</span>
+                  <span class="value">{{ dashboardData?.outcome?.statutoryCards?.deductionComponents?.totalEmployees ??
+                    0 }}</span>
                 </div>
               </div>
             </div>
