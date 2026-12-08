@@ -3052,3 +3052,35 @@
         }
       }
     }
+
+/* Unified Glassmorphism Background for Top 4 KPI Cards */
+.regular-worktrack-redesign {
+  .wt-kpi-card {
+    &.kpi-blue,
+    &.kpi-green,
+    &.kpi-amber,
+    &.kpi-red {
+      background: rgba(255, 255, 255, 0.72);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(226, 232, 240, 0.9);
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+
+      &:hover {
+        background: rgba(255, 255, 255, 0.88);
+        box-shadow: 0 12px 28px rgba(15, 23, 42, 0.1), inset 0 1px 0 #ffffff;
+      }
+    }
+
+    &.kpi-amber {
+      .kpi-bg-glow {
+        background: radial-gradient(circle, rgba(234, 179, 8, 0.16) 0%, transparent 70%);
+      }
+
+      .kpi-icon-circle {
+        background: linear-gradient(135deg, #facc15 0%, #eab308 100%);
+        box-shadow: 0 4px 10px rgba(234, 179, 8, 0.28);
+      }
+    }
+  }
+}
