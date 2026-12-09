@@ -91,6 +91,15 @@
         },
         "serve": {
           "builder": "@angular-devkit/build-angular:dev-server",
+          "options": {
+            "prebundle": {
+              "exclude": [
+                "@ionic/core",
+                "@ionic/angular",
+                "ionicons"
+              ]
+            }
+          },
           "configurations": {
             "production": {
               "buildTarget": "app:build:production"

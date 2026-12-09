@@ -16,9 +16,9 @@
     </div>
   </div>
 
-  <app-header *ngIf="!isLoginPage"></app-header>
+  <app-header *ngIf="!isLoginPage && !isServerErrorPage"></app-header>
 
-  <ion-split-pane contentId="main-content" [disabled]="isLoginPage" [class.is-authenticated]="!isLoginPage">
+  <ion-split-pane contentId="main-content" [disabled]="isLoginPage || isServerErrorPage" [class.is-authenticated]="!isLoginPage && !isServerErrorPage">
     <!-- SIDENAV MENU -->
     <ion-menu contentId="main-content" type="overlay" class="side-menu-container" *ngIf="showMenu">
       <ion-content class="sidenav-content">

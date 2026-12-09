@@ -33,7 +33,7 @@ export const authInterceptor: HttpInterceptorFn = (req: HttpRequest<any>, next: 
 
   return next(authReq).pipe(
     catchError((error) => {
-      if (error instanceof HttpErrorResponse && error.status === 502) {
+      if (error instanceof HttpErrorResponse && [0, 502, 503, 504].includes(error.status)) {
         const currentUrl = router.url;
         if (!currentUrl.startsWith('/502') && !currentUrl.startsWith('/server-error')) {
           router.navigate(['/502'], { queryParams: { returnUrl: currentUrl } });

@@ -22,6 +22,7 @@ export class AppComponent implements OnInit, OnDestroy {
   fadeOutIntro = false;
   showMenu = false;
   isLoginPage = true;
+  isServerErrorPage = false;
   userRole: string | null = null;
   isAdmin = false;
   userDesignation: string | null = null;
@@ -90,7 +91,8 @@ export class AppComponent implements OnInit, OnDestroy {
       if (event instanceof NavigationEnd) {
         this.currentUrl = event.urlAfterRedirects;
         this.isLoginPage = this.currentUrl.includes('/login');
-        this.showMenu = !this.isLoginPage;
+        this.isServerErrorPage = this.currentUrl.startsWith('/502') || this.currentUrl.startsWith('/server-error');
+        this.showMenu = !this.isLoginPage && !this.isServerErrorPage;
         this.userRole = this.routeGuardService.userRole;
         this.isAdmin = (this.userRole === 'admin' || this.userRole === 'hr');
         this.fetchProfileInfoIfNeeded();
@@ -214,54 +216,54 @@ export class AppComponent implements OnInit, OnDestroy {
       return false;
     }
 
-      if (page.title === 'Work Track') {
-        if (this.userDesignation?.includes('management')) {
-          return false;
-        }
-        if (!this.userDepartmentId || !this.workTrackDepartmentIds.includes(Number(this.userDepartmentId))) {
-          return false;
-        }
-      }
-
-      if (role === 'admin' && ['Onboarding', 'Org Tree', 'Inbox'].includes(page.title)) {
+    if (page.title === 'Work Track') {
+      if (this.userDesignation?.includes('management')) {
         return false;
       }
-
-      return page.roles.includes(role);
-    }
-
-    isSubmenuActive(page: any): boolean {
-      if (!page.children) return false;
-      return page.children.some((child: any) => {
-        if (!child.url) return false;
-        return this.currentUrl.toLowerCase().includes(child.url.toLowerCase());
-      });
-    }
-
-    /**
-     * Get custom SVG icon path for a menu item
-     */
-    getCustomIconPath(iconName: string): string {
-      return this.customIconService.getIconPath(iconName);
-    }
-
-    toggleSubmenu(page: any) {
-      if (page.children) {
-        page.isExpanded = !page.isExpanded;
+      if (!this.userDepartmentId || !this.workTrackDepartmentIds.includes(Number(this.userDepartmentId))) {
+        return false;
       }
     }
 
-    logout() {
-      this.authService.logout().subscribe({
-        next: () => {
-          sessionStorage.clear();
-        },
-        error: (err) => console.error('Logout failed', err)
-      });
+    if (role === 'admin' && ['Onboarding', 'Org Tree', 'Inbox'].includes(page.title)) {
+      return false;
     }
 
-    ngOnDestroy() {
-      this.destroy$.next();
-      this.destroy$.complete();
+    return page.roles.includes(role);
+  }
+
+  isSubmenuActive(page: any): boolean {
+    if (!page.children) return false;
+    return page.children.some((child: any) => {
+      if (!child.url) return false;
+      return this.currentUrl.toLowerCase().includes(child.url.toLowerCase());
+    });
+  }
+
+  /**
+   * Get custom SVG icon path for a menu item
+   */
+  getCustomIconPath(iconName: string): string {
+    return this.customIconService.getIconPath(iconName);
+  }
+
+  toggleSubmenu(page: any) {
+    if (page.children) {
+      page.isExpanded = !page.isExpanded;
     }
   }
+
+  logout() {
+    this.authService.logout().subscribe({
+      next: () => {
+        sessionStorage.clear();
+      },
+      error: (err) => console.error('Logout failed', err)
+    });
+  }
+
+  ngOnDestroy() {
+    this.destroy$.next();
+    this.destroy$.complete();
+  }
+}
