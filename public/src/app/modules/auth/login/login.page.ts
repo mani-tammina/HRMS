@@ -80,7 +80,7 @@ export class LoginPage implements OnInit {
 
   private initForms() {
     this.loginForm = this.fb.group({
-      email: ['', [Validators.required]],
+      email: ['', [Validators.required, Validators.pattern(/\S/)]],
       password: [''],
       otp: ['']
     });
@@ -142,7 +142,7 @@ export class LoginPage implements OnInit {
 
     emailValue = emailValue.trim().toLowerCase();
     this.loginForm.get('email')?.setValue(emailValue);
-    
+
     this.isAdmin = this.isAdminLogin(emailValue);
 
     if (this.isAdmin) {
@@ -189,7 +189,7 @@ export class LoginPage implements OnInit {
     if (!existingLoader) {
       await loader.present();
     }
-    
+
     this.authService.sendOtp(email).subscribe({
       next: (res) => {
         loader.dismiss();
@@ -317,9 +317,9 @@ export class LoginPage implements OnInit {
 
     const isCreate = this.showCreatePassword;
     let authSource$: Observable<any>;
-    
+
     if (isCreate) {
-      const createCall$ = this.empId 
+      const createCall$ = this.empId
         ? this.authService.autoCreateUser(this.empId, password, otp)
         : this.authService.createUser(email, password, otp);
 
@@ -457,7 +457,7 @@ export class LoginPage implements OnInit {
 
     const loader = await this.loadingController.create({ message: 'Resetting password...' });
     await loader.present();
-    
+
     const { employee_id, password, otp } = this.forgotPasswordForm.value;
     this.authService.createPassword(employee_id, password, '', otp).subscribe({
       next: (res) => {
@@ -495,9 +495,9 @@ export class LoginPage implements OnInit {
   /** Updates the live pw check flags. */
   updatePwChecks(pw: string) {
     this.pwChecks.minLength = pw.length >= 8;
-    this.pwChecks.hasUpper  = /[A-Z]/.test(pw);
+    this.pwChecks.hasUpper = /[A-Z]/.test(pw);
     this.pwChecks.hasSpecial = /[^A-Za-z0-9]/.test(pw);
-    this.pwChecks.hasNumber  = /[0-9]/.test(pw);
+    this.pwChecks.hasNumber = /[0-9]/.test(pw);
   }
 
   /**
@@ -508,10 +508,10 @@ export class LoginPage implements OnInit {
    */
   validatePassword(password: string): boolean {
     const failures: string[] = [];
-    if (!password || password.length < 8)    failures.push('Min 8 characters');
-    if (!/[A-Z]/.test(password))             failures.push('1 uppercase letter');
-    if (!/[0-9]/.test(password))             failures.push('1 number');
-    if (!/[^A-Za-z0-9]/.test(password))      failures.push('1 special character');
+    if (!password || password.length < 8) failures.push('Min 8 characters');
+    if (!/[A-Z]/.test(password)) failures.push('1 uppercase letter');
+    if (!/[0-9]/.test(password)) failures.push('1 number');
+    if (!/[^A-Za-z0-9]/.test(password)) failures.push('1 special character');
     if (failures.length > 0) {
       this.presentToast('Password must have: ' + failures.join(' · '), 'warning');
       return false;

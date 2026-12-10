@@ -463,6 +463,24 @@ async function initializeDatabase() {
         );
         console.log("✅ Updated resignations.hr_action ENUM");
       }
+
+      const existingResignationCols = new Set(cols.map((c) => c.Field));
+      const requiredResignationCols = [
+        { name: "manager_action_at", def: "TIMESTAMP NULL DEFAULT NULL" },
+        { name: "hr_action_at", def: "TIMESTAMP NULL DEFAULT NULL" },
+        { name: "hr_notice_period_days", def: "INT NULL DEFAULT NULL" },
+        { name: "hr_last_working_date", def: "DATE NULL DEFAULT NULL" },
+        { name: "relieving_date", def: "DATE NULL DEFAULT NULL" },
+        { name: "final_working_date", def: "DATE NULL DEFAULT NULL" },
+      ];
+      for (const col of requiredResignationCols) {
+        if (!existingResignationCols.has(col.name)) {
+          await conn.query(
+            `ALTER TABLE resignations ADD COLUMN ${col.name} ${col.def}`,
+          );
+          console.log(`✅ Added missing column resignations.${col.name}`);
+        }
+      }
     } catch (alterErr) {
       console.warn(
         "⚠️ Warning: could not verify/alter resignations ENUM columns:",

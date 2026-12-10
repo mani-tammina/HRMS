@@ -1,6 +1,7 @@
-import { Component, OnInit, ViewChild } from '@angular/core';
+import { Component, HostListener, OnInit, ViewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { IonModal, ToastController } from '@ionic/angular';
+import * as XLSX from 'xlsx';
 import { EmployeeService } from 'src/app/core/services/employee.service';
 import { AdminService } from 'src/app/core/services/admin.service';
 
@@ -57,6 +58,7 @@ export class EmployeeListPage implements OnInit {
 
   EmployeeselectedFile: File | null = null;
   isUploading = false;
+  downloadDropdownOpen = false;
   @ViewChild('uploadModal') uploadModal!: IonModal;
 
   constructor(
@@ -124,8 +126,13 @@ export class EmployeeListPage implements OnInit {
   loadEmployees() {
     // Fetch a large number of employees to support local filtering like app-roles
     this.employeeService.getAllEmployees(1, 2000, '').subscribe((res: any) => {
-      this.allLoadedEmployees = (res.data || []).sort((a: any, b: any) => Number(a.id) - Number(b.id));
-      
+      this.allLoadedEmployees = (res.data || [])
+        .filter((e: any) => {
+          const empNo = String(e.EmployeeNumber || '').trim().toLowerCase();
+          return !empNo.startsWith('generated on') && !empNo.startsWith('report generated');
+        })
+        .sort((a: any, b: any) => Number(a.id) - Number(b.id));
+
       // Calculate counts for Total, Working and Relieved employees
       this.totalEmployeesCount = this.allLoadedEmployees.length;
       this.workingEmployeesCount = this.allLoadedEmployees.filter(e => (e.EmploymentStatus || '').toLowerCase() !== 'relieved').length;
@@ -148,7 +155,7 @@ export class EmployeeListPage implements OnInit {
   applySearch() {
     this.currentPage = 1;
     const term = (this.searchTerm || '').toLowerCase().trim();
-    
+
     // 1. Filter by selected Tab (Working vs Relieved)
     const tabFiltered = this.allLoadedEmployees.filter(emp => {
       const isRelieved = (emp.EmploymentStatus || '').toLowerCase() === 'relieved';
@@ -159,16 +166,16 @@ export class EmployeeListPage implements OnInit {
     if (term) {
       this.filteredEmployees = tabFiltered.filter(emp => {
         return (emp.FullName || '').toLowerCase().includes(term) ||
-               (emp.WorkEmail || '').toLowerCase().includes(term) ||
-               (emp.EmployeeNumber || '').toString().toLowerCase().includes(term) ||
-               (emp.department_name || '').toLowerCase().includes(term) ||
-               (emp.designation_name || '').toLowerCase().includes(term) ||
-               (emp.id || '').toString().includes(term);
+          (emp.WorkEmail || '').toLowerCase().includes(term) ||
+          (emp.EmployeeNumber || '').toString().toLowerCase().includes(term) ||
+          (emp.department_name || '').toLowerCase().includes(term) ||
+          (emp.designation_name || '').toLowerCase().includes(term) ||
+          (emp.id || '').toString().includes(term);
       });
     } else {
       this.filteredEmployees = [...tabFiltered];
     }
-    
+
     this.totalEmployees = this.filteredEmployees.length;
     this.totalPages = Math.ceil(this.totalEmployees / this.pageSize) || 1;
     this.updatePagination();
@@ -340,6 +347,54 @@ export class EmployeeListPage implements OnInit {
     if (!name) return colors[0];
     const index = name.charCodeAt(0) % colors.length;
     return colors[index];
+  }
+
+  @HostListener('document:click')
+  closeDownloadDropdown() {
+    this.downloadDropdownOpen = false;
+  }
+
+  toggleDownloadDropdown(event: Event) {
+    event.stopPropagation();
+    this.downloadDropdownOpen = !this.downloadDropdownOpen;
+  }
+
+  downloadEmployees(filter: 'WORKING' | 'RELIEVED' | 'ALL') {
+    this.downloadDropdownOpen = false;
+
+    let list = this.allLoadedEmployees || [];
+    let label = 'All_Employees';
+    if (filter === 'WORKING') {
+      list = list.filter(e => (e.EmploymentStatus || '').toLowerCase() !== 'relieved');
+      label = 'Working_Employees';
+    } else if (filter === 'RELIEVED') {
+      list = list.filter(e => (e.EmploymentStatus || '').toLowerCase() === 'relieved');
+      label = 'Relieved_Employees';
+    }
+
+    if (!list.length) {
+      this.presentToast('No employees found for the selected filter', 'warning');
+      return;
+    }
+
+    const rows = list.map(emp => ({
+      'Emp ID': emp.EmployeeNumber || '',
+      'Full Name': emp.FullName || '',
+      'Work Email': emp.WorkEmail || '',
+      'Department': emp.department_name || '',
+      'Designation': emp.designation_name || '',
+      'Employment Status': emp.EmploymentStatus || 'Working',
+      'Relieved Date': emp.exit_date ? this.formatDisplayDate(emp.exit_date) : '',
+      'Exit Status': emp.exit_status || ''
+    }));
+
+    const worksheet = XLSX.utils.json_to_sheet(rows);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Employees');
+
+    const dateStamp = new Date().toISOString().split('T')[0];
+    XLSX.writeFile(workbook, `${label}_${dateStamp}.xlsx`);
+    this.presentToast(`Downloaded ${list.length} employee record(s)`, 'success');
   }
 
   async presentToast(message: string, color: 'success' | 'danger' | 'warning' | 'primary') {

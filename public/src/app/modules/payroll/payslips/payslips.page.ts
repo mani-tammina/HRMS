@@ -7,8 +7,7 @@ import { PayrollService } from '../../../core/services/payroll.service';
 import { PayrollApiService } from '../../../core/services/payroll-api.service';
 import { AttendanceApiService } from '../../../core/services/attendance-api.service';
 import { getAnnualProfTaxFromCtc, isProfTaxCodeOrName } from '../../../core/utils/payroll-tax.util';
-
-declare var html2pdf: any;
+import html2pdf from 'html2pdf.js';
 
 @Component({
   selector: 'app-payslips',
@@ -286,15 +285,15 @@ export class PayslipsPage implements OnInit, OnDestroy {
   }
 
   downloadPayslip() {
-    const element = document.querySelector('.payslip-card');
+    const element = document.querySelector('.payslip-card') as HTMLElement | null;
     if (!element) return;
 
     const opt = {
-      margin: [10, 10],
+      margin: [10, 10] as [number, number],
       filename: `Payslip_${this.selectedMonthStr}.pdf`,
-      image: { type: 'jpeg', quality: 0.98 },
+      image: { type: 'jpeg' as const, quality: 0.98 },
       html2canvas: { scale: 2, useCORS: true, logging: false },
-      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' as const }
     };
 
     html2pdf().from(element).set(opt).save();

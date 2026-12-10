@@ -1878,6 +1878,12 @@ CREATE TABLE IF NOT EXISTS resignations (
   hr_action ENUM('Approve','Reject','Pending','Return') DEFAULT 'Pending',
   manager_remarks TEXT,
   hr_remarks TEXT,
+  manager_action_at TIMESTAMP NULL DEFAULT NULL,
+  hr_action_at TIMESTAMP NULL DEFAULT NULL,
+  hr_notice_period_days INT NULL DEFAULT NULL,
+  hr_last_working_date DATE NULL DEFAULT NULL,
+  relieving_date DATE NULL DEFAULT NULL,
+  final_working_date DATE NULL DEFAULT NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (employee_id) REFERENCES employees(id)

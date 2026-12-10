@@ -15,6 +15,22 @@ const { excel } = require("../utils/excelReader");
 
 const upload = multer({ dest: "uploads/" });
 
+/**
+ * Detect report footer/summary rows (e.g. "Generated on 17 Jul 2026")
+ * so they are never imported as employee records.
+ */
+function isFooterOrInvalidEmpNo(empNo) {
+    if (!empNo) return true;
+    const normalized = String(empNo).trim().toLowerCase();
+    if (!normalized) return true;
+    return (
+        normalized.startsWith("generated on") ||
+        normalized.startsWith("report generated") ||
+        normalized.startsWith("exported on") ||
+        normalized.startsWith("total")
+    );
+}
+
 /* ============ BULK EMPLOYEE UPLOAD ============ */
 
 router.post("/employees", auth, roleAuth(["admin", "hr"]), upload.single("file"), async (req, res) => {
@@ -29,9 +45,13 @@ router.post("/employees", auth, roleAuth(["admin", "hr"]), upload.single("file")
     for (const r of rows) {
         try {
             const empNo = r.EmployeeNumber || r['Employee Number'] || r.employee_number || r['Employee Code'] || r.employee_code || r.EmployeeCode || r['Emp No'] || r['Emp Number'] || r.emp_no || r.EmployeeID || r['Employee ID'] || null;
-            if (!empNo) {
+            const hasNameOrEmail = Boolean(
+                r.FullName || r.Name || r.FirstName || r['First Name'] ||
+                r.WorkEmail || r['Work Email'] || r.Email || r.email
+            );
+            if (isFooterOrInvalidEmpNo(empNo) || !hasNameOrEmail) {
                 skipped++;
-                errors.push("Missing EmployeeNumber");
+                errors.push(!empNo ? "Missing EmployeeNumber" : `Skipped invalid/footer row (${empNo})`);
                 continue;
             }
 
@@ -643,10 +663,13 @@ router.post("/payroll", auth, roleAuth(["admin", "hr"]), upload.single("file"), 
                     r['Employee Code'] || r.employee_code || r.EmployeeCode ||
                     r['Emp No'] || r['Emp Number'] || r.emp_no || null;
 
-                if (!empNo) {
+                if (isFooterOrInvalidEmpNo(empNo)) {
                     skipped++;
                     if (errors.length < 10) { // Limit error messages
-                        errors.push(`Missing EmployeeNumber (Available columns: ${Object.keys(r).slice(0, 5).join(', ')}...)`);
+                        errors.push(!empNo
+                            ? `Missing EmployeeNumber (Available columns: ${Object.keys(r).slice(0, 5).join(', ')}...)`
+                            : `Skipped invalid/footer row (${empNo})`
+                        );
                     }
                     continue;
                 }
@@ -887,9 +910,9 @@ router.post("/monthly-attendance", auth, roleAuth(["hr", "manager"]), upload.sin
         for (const r of rows) {
             try {
                 const empNo = r.EmployeeNumber || r.employee_number || null;
-                if (!empNo) {
+                if (isFooterOrInvalidEmpNo(empNo)) {
                     skipped++;
-                    errors.push("Missing EmployeeNumber in row");
+                    errors.push(!empNo ? "Missing EmployeeNumber in row" : `Skipped invalid/footer row (${empNo})`);
                     continue;
                 }
 
@@ -1643,7 +1666,7 @@ router.post("/payroll-contracts", auth, roleAuth(["admin", "hr"]), upload.single
         for (const r of rows) {
             try {
                 const empNo = r.EmployeeNumber || r['Employee Number'] || r.employee_number || r.EmployeeCode || r.EmployeeID || r['Employee ID'];
-// Universal amount resolution for ALL employees:
+                // Universal amount resolution for ALL employees:
                 // Accepts Monthly Salary or Annual CTC under any standard column name
                 const monthlyInput = parseFloat(
                     r.monthly_salary || r['Monthly Salary'] || r.MonthlySalary || r.monthly || r.Monthly ||
@@ -2099,7 +2122,7 @@ router.post("/employee-bank-details", auth, roleAuth(["admin", "hr", "finance"])
         res.status(500).json({ success: false, message: error.message });
     } finally {
         if (req.file?.path && fs.existsSync(req.file.path)) {
-            try { fs.unlinkSync(req.file.path); } catch (_) {}
+            try { fs.unlinkSync(req.file.path); } catch (_) { }
         }
         if (c) await c.end();
     }

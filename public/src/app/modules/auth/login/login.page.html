@@ -31,8 +31,8 @@
 
         <!-- Brand Logo -->
         <div class="brand-header">
-          <img src="assets/interact-logo-dark.png" [alt]="companyName" class="brand-logo-img" fetchpriority="high" loading="eager"
-            (error)="onLogoError($event)" />
+          <img src="assets/interact-logo-dark.png" [alt]="companyName" class="brand-logo-img" fetchpriority="high"
+            loading="eager" (error)="onLogoError($event)" />
         </div>
 
         <!-- Hero Copy -->
@@ -61,8 +61,8 @@
 
           <!-- Mobile Brand Header -->
           <div class="mobile-logo-container">
-            <img src="assets/interact-logo-dark.png" [alt]="companyName" class="mobile-logo" fetchpriority="high" loading="eager"
-              (error)="onLogoError($event)" />
+            <img src="assets/interact-logo-dark.png" [alt]="companyName" class="mobile-logo" fetchpriority="high"
+              loading="eager" (error)="onLogoError($event)" />
           </div>
 
           <!-- LOGIN CARD -->
@@ -77,7 +77,8 @@
                   </linearGradient>
                 </defs>
                 <path d="M20,0 L180,0 L180,130 C130,90 95,45 20,0 Z" fill="url(#cornerGrad)" />
-                <path d="M0,0 L45,0 C95,35 135,75 180,115 L180,140 C120,105 70,55 0,0 Z" fill="#60a5fa" fill-opacity="0.35" />
+                <path d="M0,0 L45,0 C95,35 135,75 180,115 L180,140 C120,105 70,55 0,0 Z" fill="#60a5fa"
+                  fill-opacity="0.35" />
               </svg>
             </div>
 
@@ -90,7 +91,7 @@
 
               <form [formGroup]="loginForm" (ngSubmit)="onSubmit()" class="login-form">
 
-                <!-- USERNAME / EMAIL FIELD -->
+                <!-- USERNAME / EMAIELD -->
                 <div class="field-group">
                   <label class="field-label" for="login-email">
                     <svg viewBox="0 0 20 20" fill="currentColor" class="label-svg-icon" aria-hidden="true">
@@ -111,16 +112,19 @@
                 <div class="field-group" *ngIf="showPassword">
                   <label class="field-label" for="login-password">
                     <svg viewBox="0 0 20 20" fill="currentColor" class="label-svg-icon" aria-hidden="true">
-                      <path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd" />
+                      <path fill-rule="evenodd"
+                        d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z"
+                        clip-rule="evenodd" />
                     </svg>
                     <span>Password</span>
                   </label>
                   <div class="input-with-icon-left input-with-toggle">
                     <ion-icon name="lock-closed-outline" class="left-icon"></ion-icon>
-                    <input id="login-password" [type]="showPasswordText ? 'text' : 'password'" formControlName="password"
-                      placeholder="Enter your password" class="form-input has-left-icon" (focus)="passwordFocused = true"
-                      (blur)="passwordFocused = false" />
-                    <button type="button" class="eye-toggle" (click)="showPasswordText = !showPasswordText" tabindex="-1">
+                    <input id="login-password" [type]="showPasswordText ? 'text' : 'password'"
+                      formControlName="password" placeholder="Enter your password" class="form-input has-left-icon"
+                      (focus)="passwordFocused = true" (blur)="passwordFocused = false" />
+                    <button type="button" class="eye-toggle" (click)="showPasswordText = !showPasswordText"
+                      tabindex="-1">
                       <ion-icon [name]="showPasswordText ? 'eye-off-outline' : 'eye-outline'"></ion-icon>
                     </button>
                   </div>
@@ -131,14 +135,16 @@
                   <div class="label-row">
                     <label class="field-label" for="login-otp">
                       <svg viewBox="0 0 20 20" fill="currentColor" class="label-svg-icon" aria-hidden="true">
-                        <path fill-rule="evenodd" d="M2.166 4.999A11.954 11.954 0 0010 1.944 11.954 11.954 0 0017.834 5c.11.65.166 1.32.166 2.001 0 5.225-3.34 9.67-8 11.317C5.34 16.67 2 12.225 2 7c0-.682.057-1.35.166-2.001zm11.541 3.708a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+                        <path fill-rule="evenodd"
+                          d="M2.166 4.999A11.954 11.954 0 0010 1.944 11.954 11.954 0 0017.834 5c.11.65.166 1.32.166 2.001 0 5.225-3.34 9.67-8 11.317C5.34 16.67 2 12.225 2 7c0-.682.057-1.35.166-2.001zm11.541 3.708a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+                          clip-rule="evenodd" />
                       </svg>
                       <span>OTP Verification</span>
                     </label>
                     <a class="resend-link" (click)="resendOtp()">Resend OTP</a>
                   </div>
-                  <input id="login-otp" type="text" formControlName="otp" placeholder="Enter 6-digit OTP" class="form-input"
-                    maxlength="6" />
+                  <input id="login-otp" type="text" formControlName="otp" placeholder="Enter 6-digit OTP"
+                    class="form-input" maxlength="6" />
                 </div>
 
                 <!-- OTP Verified Success Badge -->
@@ -151,7 +157,9 @@
                 <div class="field-group pw-field-group" *ngIf="showCreatePassword && otpVerified">
                   <label class="field-label" for="login-create-password">
                     <svg viewBox="0 0 20 20" fill="currentColor" class="label-svg-icon" aria-hidden="true">
-                      <path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd" />
+                      <path fill-rule="evenodd"
+                        d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z"
+                        clip-rule="evenodd" />
                     </svg>
                     <span>Create Password</span>
                   </label>
@@ -197,18 +205,22 @@
                   <span *ngIf="!showPassword && !(showCreatePassword && otpVerified)"></span>
                   <a class="forgot-link" (click)="toggleForgotPassword()">
                     <svg viewBox="0 0 20 20" fill="currentColor" class="inline-link-icon" aria-hidden="true">
-                      <path fill-rule="evenodd" d="M18 8a6 6 0 01-7.743 5.743L10 14l-1 1-1 1H6v2H2v-4l4.257-4.257A6 6 0 1118 8zm-6-4a1 1 0 100 2 2 2 0 012 2 1 1 0 102 0 4 4 0 00-4-4z" clip-rule="evenodd" />
+                      <path fill-rule="evenodd"
+                        d="M18 8a6 6 0 01-7.743 5.743L10 14l-1 1-1 1H6v2H2v-4l4.257-4.257A6 6 0 1118 8zm-6-4a1 1 0 100 2 2 2 0 012 2 1 1 0 102 0 4 4 0 00-4-4z"
+                        clip-rule="evenodd" />
                     </svg>
                     Forgot Password?
                   </a>
                 </div>
 
                 <!-- CONTINUE BUTTON (step 1: email only) -->
-                <button id="btn-continue-email" class="btn-primary" type="button" *ngIf="!emailChecked" (click)="onNext()"
-                  [disabled]="loginForm.get('email')?.invalid">
+                <button id="btn-continue-email" class="btn-primary" type="button" *ngIf="!emailChecked"
+                  (click)="onNext()" [disabled]="loginForm.get('email')?.invalid">
                   <span>Continue</span>
                   <svg viewBox="0 0 20 20" fill="currentColor" class="btn-arrow-icon" aria-hidden="true">
-                    <path fill-rule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z" clip-rule="evenodd" />
+                    <path fill-rule="evenodd"
+                      d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z"
+                      clip-rule="evenodd" />
                   </svg>
                 </button>
 
@@ -218,10 +230,13 @@
                   <ng-container *ngIf="!loading">
                     <span>Sign In</span>
                     <svg viewBox="0 0 20 20" fill="currentColor" class="btn-arrow-icon" aria-hidden="true">
-                      <path fill-rule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z" clip-rule="evenodd" />
+                      <path fill-rule="evenodd"
+                        d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z"
+                        clip-rule="evenodd" />
                     </svg>
                   </ng-container>
-                  <ion-spinner *ngIf="loading" name="crescent" style="--color:#fff; width:18px; height:18px;"></ion-spinner>
+                  <ion-spinner *ngIf="loading" name="crescent"
+                    style="--color:#fff; width:18px; height:18px;"></ion-spinner>
                 </button>
 
                 <!-- VERIFY OTP BUTTON -->
@@ -231,8 +246,8 @@
                 </button>
 
                 <!-- CREATE & SIGN IN BUTTON -->
-                <button id="btn-create-signin" class="btn-primary" type="submit" *ngIf="showCreatePassword && otpVerified"
-                  [disabled]="loading || loginForm.get('password')?.invalid">
+                <button id="btn-create-signin" class="btn-primary" type="submit"
+                  *ngIf="showCreatePassword && otpVerified" [disabled]="loading || loginForm.get('password')?.invalid">
                   Create &amp; Sign In
                 </button>
 
@@ -242,12 +257,14 @@
                 </div>
 
                 <!-- SSO BUTTON -->
-                <button type="button" id="btn-sso" class="btn-sso">
+                <!-- <button type="button" id="btn-sso" class="btn-sso">
                   <svg viewBox="0 0 20 20" fill="currentColor" class="sso-lock-svg" aria-hidden="true">
-                    <path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd" />
+                    <path fill-rule="evenodd"
+                      d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z"
+                      clip-rule="evenodd" />
                   </svg>
                   <span>Continue with SSO</span>
-                </button>
+                </button> -->
 
               </form>
             </div>
@@ -255,7 +272,8 @@
             <!-- Bottom Trust Strip -->
             <div class="trust-strip">
               <div class="trust-item">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="trust-svg-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                  stroke-linejoin="round" class="trust-svg-icon" aria-hidden="true">
                   <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
                   <path d="M9 12l2 2 4-4" />
                 </svg>
@@ -266,7 +284,8 @@
               </div>
               <div class="trust-divider"></div>
               <div class="trust-item">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="trust-svg-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                  stroke-linejoin="round" class="trust-svg-icon" aria-hidden="true">
                   <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
                 </svg>
                 <div class="trust-text">
@@ -276,9 +295,11 @@
               </div>
               <div class="trust-divider"></div>
               <div class="trust-item">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="trust-svg-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                  stroke-linejoin="round" class="trust-svg-icon" aria-hidden="true">
                   <path d="M3 18v-6a9 9 0 0 1 18 0v6" />
-                  <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
+                  <path
+                    d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
                 </svg>
                 <div class="trust-text">
                   <strong>24&times;7</strong>
@@ -300,7 +321,8 @@
                   </linearGradient>
                 </defs>
                 <path d="M20,0 L180,0 L180,130 C130,90 95,45 20,0 Z" fill="url(#cornerGradForgot)" />
-                <path d="M0,0 L45,0 C95,35 135,75 180,115 L180,140 C120,105 70,55 0,0 Z" fill="#60a5fa" fill-opacity="0.35" />
+                <path d="M0,0 L45,0 C95,35 135,75 180,115 L180,140 C120,105 70,55 0,0 Z" fill="#60a5fa"
+                  fill-opacity="0.35" />
               </svg>
             </div>
 
@@ -332,14 +354,16 @@
                   <div class="label-row">
                     <label class="field-label" for="reset-otp">
                       <svg viewBox="0 0 20 20" fill="currentColor" class="label-svg-icon" aria-hidden="true">
-                        <path fill-rule="evenodd" d="M2.166 4.999A11.954 11.954 0 0010 1.944 11.954 11.954 0 0017.834 5c.11.65.166 1.32.166 2.001 0 5.225-3.34 9.67-8 11.317C5.34 16.67 2 12.225 2 7c0-.682.057-1.35.166-2.001zm11.541 3.708a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+                        <path fill-rule="evenodd"
+                          d="M2.166 4.999A11.954 11.954 0 0010 1.944 11.954 11.954 0 0017.834 5c.11.65.166 1.32.166 2.001 0 5.225-3.34 9.67-8 11.317C5.34 16.67 2 12.225 2 7c0-.682.057-1.35.166-2.001zm11.541 3.708a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+                          clip-rule="evenodd" />
                       </svg>
                       <span>OTP Verification</span>
                     </label>
                     <a class="resend-link" (click)="resendForgotPasswordOtp()">Resend OTP</a>
                   </div>
-                  <input id="reset-otp" type="text" formControlName="otp" placeholder="Enter 6-digit OTP" class="form-input"
-                    maxlength="6" />
+                  <input id="reset-otp" type="text" formControlName="otp" placeholder="Enter 6-digit OTP"
+                    class="form-input" maxlength="6" />
                 </div>
 
                 <!-- OTP Verified Success Badge -->
@@ -352,15 +376,17 @@
                 <div class="field-group pw-field-group" *ngIf="forgotPasswordOtpSent && forgotPasswordOtpVerified">
                   <label class="field-label" for="reset-password">
                     <svg viewBox="0 0 20 20" fill="currentColor" class="label-svg-icon" aria-hidden="true">
-                      <path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd" />
+                      <path fill-rule="evenodd"
+                        d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z"
+                        clip-rule="evenodd" />
                     </svg>
                     <span>New Password</span>
                   </label>
                   <div class="input-with-icon-left input-with-toggle">
                     <ion-icon name="lock-closed-outline" class="left-icon"></ion-icon>
-                    <input id="reset-password" [type]="showPasswordText ? 'text' : 'password'" formControlName="password"
-                      placeholder="Enter new password" class="form-input has-left-icon" (focus)="showPwStrength = true"
-                      (blur)="showPwStrength = false" />
+                    <input id="reset-password" [type]="showPasswordText ? 'text' : 'password'"
+                      formControlName="password" placeholder="Enter new password" class="form-input has-left-icon"
+                      (focus)="showPwStrength = true" (blur)="showPwStrength = false" />
                     <button type="button" class="eye-toggle" (mousedown)="$event.preventDefault()"
                       (click)="showPasswordText = !showPasswordText" tabindex="-1">
                       <ion-icon [name]="showPasswordText ? 'eye-off-outline' : 'eye-outline'"></ion-icon>
@@ -388,8 +414,8 @@
                 </div>
 
                 <!-- SEND OTP BUTTON -->
-                <button class="btn-primary" type="button" *ngIf="!forgotPasswordOtpSent" (click)="sendForgotPasswordOtp()"
-                  [disabled]="forgotPasswordForm.get('employee_id')?.invalid">
+                <button class="btn-primary" type="button" *ngIf="!forgotPasswordOtpSent"
+                  (click)="sendForgotPasswordOtp()" [disabled]="forgotPasswordForm.get('employee_id')?.invalid">
                   Send OTP
                 </button>
 
@@ -418,7 +444,8 @@
             <!-- Bottom Trust Strip -->
             <div class="trust-strip">
               <div class="trust-item">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="trust-svg-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                  stroke-linejoin="round" class="trust-svg-icon" aria-hidden="true">
                   <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
                   <path d="M9 12l2 2 4-4" />
                 </svg>
@@ -429,7 +456,8 @@
               </div>
               <div class="trust-divider"></div>
               <div class="trust-item">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="trust-svg-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                  stroke-linejoin="round" class="trust-svg-icon" aria-hidden="true">
                   <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
                 </svg>
                 <div class="trust-text">
@@ -439,9 +467,11 @@
               </div>
               <div class="trust-divider"></div>
               <div class="trust-item">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="trust-svg-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                  stroke-linejoin="round" class="trust-svg-icon" aria-hidden="true">
                   <path d="M3 18v-6a9 9 0 0 1 18 0v6" />
-                  <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
+                  <path
+                    d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
                 </svg>
                 <div class="trust-text">
                   <strong>24&times;7</strong>
