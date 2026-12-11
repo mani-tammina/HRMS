@@ -41,6 +41,210 @@ function parseFormulaOverride(formulaOrValue) {
   return null;
 }
 
+/**
+ * Batch-resolves runtime payroll structures and components for all employees in a run
+ * to avoid N+1 queries (INFORMATION_SCHEMA, contracts, templates, snapshots).
+ */
+async function resolvePayrollStructuresBatch(conn, employeeIds, sd, ed, runBy) {
+  const resolvedMap = new Map();
+  if (!employeeIds || employeeIds.length === 0) return resolvedMap;
+
+  // 1. Fetch active contracts for all employees in one query (ordered latest first)
+  const [contractRows] = await conn.query(
+    `SELECT esc.*, t.template_name
+     FROM employee_salary_contracts esc
+     JOIN salary_structure_templates t ON t.template_id = esc.template_id
+     WHERE esc.employee_id IN (?)
+       AND esc.effective_from <= ?
+       AND (esc.effective_to IS NULL OR esc.effective_to >= ?)
+       AND esc.status = 'Active'
+     ORDER BY esc.employee_id ASC, esc.effective_from DESC, esc.contract_id DESC`,
+    [employeeIds, ed, sd]
+  );
+
+  const contractByEmp = new Map();
+  const templateIds = new Set();
+  for (const row of contractRows) {
+    if (!contractByEmp.has(row.employee_id)) {
+      contractByEmp.set(row.employee_id, row);
+      templateIds.add(row.template_id);
+    }
+  }
+  if (contractByEmp.size === 0) return resolvedMap;
+
+  // 2. Check schema column once and load each distinct template once
+  const supportsMasterComponents = await hasMasterCompositionColumn(conn);
+  const templateComponentsMap = new Map();
+  for (const templateId of templateIds) {
+    const compRows = await loadTemplateComponents(conn, templateId, supportsMasterComponents);
+    if (compRows.length > 0) {
+      templateComponentsMap.set(templateId, compRows.map((row) => {
+        const override = parseFormulaOverride(row.formula_or_value);
+        return {
+          id: row.component_ref_id,
+          code: row.code,
+          name: row.name,
+          component_type: row.component_type,
+          calculation_type: (override && override.calculation_type) ? override.calculation_type : row.calculation_type,
+          value: override ? override.value : Number(row.value || 0),
+          percentage_of_code: (override && override.percentage_of_code) ? override.percentage_of_code : row.percentage_of_code,
+          taxable: Number(row.taxable || 0) === 1,
+          prorated: Number(row.prorated || 0) === 1,
+          sequence: row.sequence,
+          formula_or_value: row.formula_or_value
+        };
+      }));
+    }
+  }
+
+  // 3. Pre-fetch existing runtime snapshots for all employees with valid templates
+  const empIdsWithTemplates = [];
+  for (const [empId, contract] of contractByEmp.entries()) {
+    if (templateComponentsMap.has(contract.template_id)) {
+      empIdsWithTemplates.push(empId);
+    }
+  }
+  if (empIdsWithTemplates.length === 0) return resolvedMap;
+
+  const [existingStructRows] = await conn.query(
+    `SELECT * FROM salary_structures
+     WHERE employee_id IN (?) AND notes LIKE 'AUTO_TEMPLATE_CONTRACT:%'
+     ORDER BY version DESC, id DESC`,
+    [empIdsWithTemplates]
+  );
+
+  const existingByEmpAndKey = new Map();
+  const existingStructIds = [];
+  for (const st of existingStructRows) {
+    const mapKey = `${st.employee_id}:${st.notes}`;
+    if (!existingByEmpAndKey.has(mapKey)) {
+      existingByEmpAndKey.set(mapKey, st);
+      existingStructIds.push(st.id);
+    }
+  }
+
+  // 4. Bulk-fetch components for all existing runtime snapshots
+  const existingCompsByStructId = new Map();
+  if (existingStructIds.length > 0) {
+    const [existingCompRows] = await conn.query(
+      'SELECT * FROM salary_components WHERE structure_id IN (?) ORDER BY sequence ASC',
+      [existingStructIds]
+    );
+    for (const comp of existingCompRows) {
+      if (!existingCompsByStructId.has(comp.structure_id)) {
+        existingCompsByStructId.set(comp.structure_id, []);
+      }
+      existingCompsByStructId.get(comp.structure_id).push(comp);
+    }
+  }
+
+  // 5. Identify employees needing a new runtime snapshot and fetch their max versions in one query
+  const missingEmpIds = [];
+  for (const empId of empIdsWithTemplates) {
+    const contract = contractByEmp.get(empId);
+    const snapshotKey = `AUTO_TEMPLATE_CONTRACT:${contract.contract_id}`;
+    const existingStruct = existingByEmpAndKey.get(`${empId}:${snapshotKey}`);
+    if (existingStruct) {
+      resolvedMap.set(empId, {
+        structure: existingStruct,
+        components: existingCompsByStructId.get(existingStruct.id) || []
+      });
+    } else {
+      missingEmpIds.push(empId);
+    }
+  }
+
+  if (missingEmpIds.length > 0) {
+    const [verRows] = await conn.query(
+      `SELECT employee_id, COALESCE(MAX(version), 0) AS max_version
+       FROM salary_structures
+       WHERE employee_id IN (?)
+       GROUP BY employee_id`,
+      [missingEmpIds]
+    );
+    const maxVerByEmp = new Map();
+    for (const vr of verRows) {
+      maxVerByEmp.set(vr.employee_id, Number(vr.max_version || 0));
+    }
+
+    const newCompInsertRows = [];
+    for (const empId of missingEmpIds) {
+      const contract = contractByEmp.get(empId);
+      const templateComponents = templateComponentsMap.get(contract.template_id);
+      const snapshotKey = `AUTO_TEMPLATE_CONTRACT:${contract.contract_id}`;
+      const nextVersion = (maxVerByEmp.get(empId) || 0) + 1;
+      const structureName = `${contract.template_name || 'Template'} Runtime Snapshot`;
+      const ctcAmount = Number(contract.annual_ctc || 0);
+
+      const [ins] = await conn.query(
+        `INSERT INTO salary_structures
+          (employee_id, structure_name, ctc_amount, effective_from, effective_to, is_active, version, created_by, notes)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [empId, structureName, ctcAmount, contract.effective_from, null, 1, nextVersion, runBy || null, snapshotKey]
+      );
+      const structureId = ins.insertId;
+      const snapshotNotes = `Snapshot from template_id=${contract.template_id}, contract_id=${contract.contract_id}`;
+
+      const builtComponents = [];
+      for (const comp of templateComponents) {
+        const compRow = {
+          structure_id: structureId,
+          code: comp.code,
+          name: comp.name,
+          component_type: comp.component_type,
+          calculation_type: comp.calculation_type,
+          value: Number(comp.value || 0),
+          percentage_of_code: comp.percentage_of_code || null,
+          taxable: comp.taxable ? 1 : 0,
+          prorated: comp.prorated ? 1 : 0,
+          sequence: comp.sequence || 10,
+          notes: snapshotNotes
+        };
+        builtComponents.push(compRow);
+        newCompInsertRows.push([
+          compRow.structure_id,
+          compRow.code,
+          compRow.name,
+          compRow.component_type,
+          compRow.calculation_type,
+          compRow.value,
+          compRow.percentage_of_code,
+          compRow.taxable,
+          compRow.prorated,
+          compRow.sequence,
+          compRow.notes
+        ]);
+      }
+
+      resolvedMap.set(empId, {
+        structure: {
+          id: structureId,
+          employee_id: empId,
+          structure_name: structureName,
+          ctc_amount: ctcAmount,
+          effective_from: contract.effective_from,
+          effective_to: null,
+          is_active: 1,
+          version: nextVersion,
+          created_by: runBy || null,
+          notes: snapshotKey
+        },
+        components: builtComponents
+      });
+    }
+
+    await bulkInsert(
+      conn,
+      `INSERT INTO salary_components
+        (structure_id, code, name, component_type, calculation_type, value, percentage_of_code, taxable, prorated, sequence, notes)
+       VALUES ?`,
+      newCompInsertRows
+    );
+  }
+
+  return resolvedMap;
+}
+
 async function ensureRuntimeStructureSnapshot(conn, employeeId, contract, templateName, components, runBy) {
   const snapshotKey = `AUTO_TEMPLATE_CONTRACT:${contract.contract_id}`;
   const [existing] = await conn.query(
@@ -110,6 +314,14 @@ async function ensureRuntimeStructureSnapshot(conn, employeeId, contract, templa
   return { structure: snapshotRows[0], components: snapshotComponents };
 }
 
+async function bulkInsert(conn, sqlPrefix, rows, chunkSize = 500) {
+  if (!rows || rows.length === 0) return;
+  for (let i = 0; i < rows.length; i += chunkSize) {
+    const chunk = rows.slice(i, i + chunkSize);
+    await conn.query(sqlPrefix, [chunk]);
+  }
+}
+
 async function hasMasterCompositionColumn(conn) {
   const [rows] = await conn.query(
     `SELECT COUNT(*) AS count
@@ -121,10 +333,12 @@ async function hasMasterCompositionColumn(conn) {
   return Number(rows[0].count || 0) > 0;
 }
 
-async function loadTemplateComponents(conn, templateId) {
-  const supportsMasterComponents = await hasMasterCompositionColumn(conn);
+async function loadTemplateComponents(conn, templateId, supportsMasterComponents) {
+  const hasMaster = supportsMasterComponents !== undefined
+    ? supportsMasterComponents
+    : await hasMasterCompositionColumn(conn);
 
-  if (supportsMasterComponents) {
+  if (hasMaster) {
     const [rows] = await conn.query(
       `SELECT sc.composition_id, sc.formula_or_value,
               COALESCE(mc.component_id, c.id) AS component_ref_id,
@@ -226,6 +440,210 @@ async function resolvePayrollStructure(conn, employeeId, sd, ed, runBy, options 
   }
 
   return null;
+}
+
+/**
+ * Batch-resolves runtime payroll structures and components for all employees in a run
+ * to avoid N+1 queries (INFORMATION_SCHEMA, contracts, templates, snapshots).
+ */
+async function resolvePayrollStructuresBatch(conn, employeeIds, sd, ed, runBy) {
+  const resolvedMap = new Map();
+  if (!employeeIds || employeeIds.length === 0) return resolvedMap;
+
+  // 1. Fetch active contracts for all employees in one query (ordered latest first)
+  const [contractRows] = await conn.query(
+    `SELECT esc.*, t.template_name
+     FROM employee_salary_contracts esc
+     JOIN salary_structure_templates t ON t.template_id = esc.template_id
+     WHERE esc.employee_id IN (?)
+       AND esc.effective_from <= ?
+       AND (esc.effective_to IS NULL OR esc.effective_to >= ?)
+       AND esc.status = 'Active'
+     ORDER BY esc.employee_id ASC, esc.effective_from DESC, esc.contract_id DESC`,
+    [employeeIds, ed, sd]
+  );
+
+  const contractByEmp = new Map();
+  const templateIds = new Set();
+  for (const row of contractRows) {
+    if (!contractByEmp.has(row.employee_id)) {
+      contractByEmp.set(row.employee_id, row);
+      templateIds.add(row.template_id);
+    }
+  }
+  if (contractByEmp.size === 0) return resolvedMap;
+
+  // 2. Check schema column once and load each distinct template once
+  const supportsMasterComponents = await hasMasterCompositionColumn(conn);
+  const templateComponentsMap = new Map();
+  for (const templateId of templateIds) {
+    const compRows = await loadTemplateComponents(conn, templateId, supportsMasterComponents);
+    if (compRows.length > 0) {
+      templateComponentsMap.set(templateId, compRows.map((row) => {
+        const override = parseFormulaOverride(row.formula_or_value);
+        return {
+          id: row.component_ref_id,
+          code: row.code,
+          name: row.name,
+          component_type: row.component_type,
+          calculation_type: (override && override.calculation_type) ? override.calculation_type : row.calculation_type,
+          value: override ? override.value : Number(row.value || 0),
+          percentage_of_code: (override && override.percentage_of_code) ? override.percentage_of_code : row.percentage_of_code,
+          taxable: Number(row.taxable || 0) === 1,
+          prorated: Number(row.prorated || 0) === 1,
+          sequence: row.sequence,
+          formula_or_value: row.formula_or_value
+        };
+      }));
+    }
+  }
+
+  // 3. Pre-fetch existing runtime snapshots for all employees with valid templates
+  const empIdsWithTemplates = [];
+  for (const [empId, contract] of contractByEmp.entries()) {
+    if (templateComponentsMap.has(contract.template_id)) {
+      empIdsWithTemplates.push(empId);
+    }
+  }
+  if (empIdsWithTemplates.length === 0) return resolvedMap;
+
+  const [existingStructRows] = await conn.query(
+    `SELECT * FROM salary_structures
+     WHERE employee_id IN (?) AND notes LIKE 'AUTO_TEMPLATE_CONTRACT:%'
+     ORDER BY version DESC, id DESC`,
+    [empIdsWithTemplates]
+  );
+
+  const existingByEmpAndKey = new Map();
+  const existingStructIds = [];
+  for (const st of existingStructRows) {
+    const mapKey = `${st.employee_id}:${st.notes}`;
+    if (!existingByEmpAndKey.has(mapKey)) {
+      existingByEmpAndKey.set(mapKey, st);
+      existingStructIds.push(st.id);
+    }
+  }
+
+  // 4. Bulk-fetch components for all existing runtime snapshots
+  const existingCompsByStructId = new Map();
+  if (existingStructIds.length > 0) {
+    const [existingCompRows] = await conn.query(
+      'SELECT * FROM salary_components WHERE structure_id IN (?) ORDER BY sequence ASC',
+      [existingStructIds]
+    );
+    for (const comp of existingCompRows) {
+      if (!existingCompsByStructId.has(comp.structure_id)) {
+        existingCompsByStructId.set(comp.structure_id, []);
+      }
+      existingCompsByStructId.get(comp.structure_id).push(comp);
+    }
+  }
+
+  // 5. Identify employees needing a new runtime snapshot and fetch their max versions in one query
+  const missingEmpIds = [];
+  for (const empId of empIdsWithTemplates) {
+    const contract = contractByEmp.get(empId);
+    const snapshotKey = `AUTO_TEMPLATE_CONTRACT:${contract.contract_id}`;
+    const existingStruct = existingByEmpAndKey.get(`${empId}:${snapshotKey}`);
+    if (existingStruct) {
+      resolvedMap.set(empId, {
+        structure: existingStruct,
+        components: existingCompsByStructId.get(existingStruct.id) || []
+      });
+    } else {
+      missingEmpIds.push(empId);
+    }
+  }
+
+  if (missingEmpIds.length > 0) {
+    const [verRows] = await conn.query(
+      `SELECT employee_id, COALESCE(MAX(version), 0) AS max_version
+       FROM salary_structures
+       WHERE employee_id IN (?)
+       GROUP BY employee_id`,
+      [missingEmpIds]
+    );
+    const maxVerByEmp = new Map();
+    for (const vr of verRows) {
+      maxVerByEmp.set(vr.employee_id, Number(vr.max_version || 0));
+    }
+
+    const newCompInsertRows = [];
+    for (const empId of missingEmpIds) {
+      const contract = contractByEmp.get(empId);
+      const templateComponents = templateComponentsMap.get(contract.template_id);
+      const snapshotKey = `AUTO_TEMPLATE_CONTRACT:${contract.contract_id}`;
+      const nextVersion = (maxVerByEmp.get(empId) || 0) + 1;
+      const structureName = `${contract.template_name || 'Template'} Runtime Snapshot`;
+      const ctcAmount = Number(contract.annual_ctc || 0);
+
+      const [ins] = await conn.query(
+        `INSERT INTO salary_structures
+          (employee_id, structure_name, ctc_amount, effective_from, effective_to, is_active, version, created_by, notes)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [empId, structureName, ctcAmount, contract.effective_from, null, 1, nextVersion, runBy || null, snapshotKey]
+      );
+      const structureId = ins.insertId;
+      const snapshotNotes = `Snapshot from template_id=${contract.template_id}, contract_id=${contract.contract_id}`;
+
+      const builtComponents = [];
+      for (const comp of templateComponents) {
+        const compRow = {
+          structure_id: structureId,
+          code: comp.code,
+          name: comp.name,
+          component_type: comp.component_type,
+          calculation_type: comp.calculation_type,
+          value: Number(comp.value || 0),
+          percentage_of_code: comp.percentage_of_code || null,
+          taxable: comp.taxable ? 1 : 0,
+          prorated: comp.prorated ? 1 : 0,
+          sequence: comp.sequence || 10,
+          notes: snapshotNotes
+        };
+        builtComponents.push(compRow);
+        newCompInsertRows.push([
+          compRow.structure_id,
+          compRow.code,
+          compRow.name,
+          compRow.component_type,
+          compRow.calculation_type,
+          compRow.value,
+          compRow.percentage_of_code,
+          compRow.taxable,
+          compRow.prorated,
+          compRow.sequence,
+          compRow.notes
+        ]);
+      }
+
+      resolvedMap.set(empId, {
+        structure: {
+          id: structureId,
+          employee_id: empId,
+          structure_name: structureName,
+          ctc_amount: ctcAmount,
+          effective_from: contract.effective_from,
+          effective_to: null,
+          is_active: 1,
+          version: nextVersion,
+          created_by: runBy || null,
+          notes: snapshotKey
+        },
+        components: builtComponents
+      });
+    }
+
+    await bulkInsert(
+      conn,
+      `INSERT INTO salary_components
+        (structure_id, code, name, component_type, calculation_type, value, percentage_of_code, taxable, prorated, sequence, notes)
+       VALUES ?`,
+      newCompInsertRows
+    );
+  }
+
+  return resolvedMap;
 }
 
 async function runPayroll(year, month, runBy = null) {
@@ -343,7 +761,17 @@ async function runPayroll(year, month, runBy = null) {
     const leavesByEmp = {};
     allLeaves.forEach(l => {
       if (!leavesByEmp[l.employee_id]) leavesByEmp[l.employee_id] = [];
-      leavesByEmp[l.employee_id].push(l);
+      const lStart = new Date(l.start_date);
+      lStart.setHours(0, 0, 0, 0);
+      const lEnd = new Date(l.end_date);
+      lEnd.setHours(0, 0, 0, 0);
+      leavesByEmp[l.employee_id].push({
+        type_code: l.type_code,
+        is_paid: l.is_paid,
+        is_half_day: l.is_half_day,
+        startMs: lStart.getTime(),
+        endMs: lEnd.getTime()
+      });
     });
 
     // 4. Fetch all active holidays for the period
@@ -353,6 +781,26 @@ async function runPayroll(year, month, runBy = null) {
       WHERE is_active = 1 AND holiday_date BETWEEN ? AND ?
       `, [sd, ed]);
 
+    // Pre-parse holidays by date string once instead of parsing JSON inside employee x day loop
+    const holidaysByDate = new Map();
+    for (const h of (holidaysList || [])) {
+      const hDateStr = new Date(h.holiday_date).toDateString();
+      let parsedLocs = null;
+      const hasAppLocs = h.applicable_locations && h.applicable_locations !== '' && h.applicable_locations !== 'null' && h.applicable_locations !== '[]';
+      if (hasAppLocs) {
+        try {
+          const locs = typeof h.applicable_locations === 'string' ? JSON.parse(h.applicable_locations) : h.applicable_locations;
+          if (Array.isArray(locs)) parsedLocs = locs.map(Number);
+        } catch (e) {}
+      }
+      if (!holidaysByDate.has(hDateStr)) holidaysByDate.set(hDateStr, []);
+      holidaysByDate.get(hDateStr).push({
+        location_id: h.location_id ? Number(h.location_id) : null,
+        isGlobal: !h.location_id && !hasAppLocs,
+        parsedLocs
+      });
+    }
+
     const now = new Date();
     const todayStr = now.toDateString();
     let leavePlanPenaltyMap = new Map();
@@ -361,6 +809,29 @@ async function runPayroll(year, month, runBy = null) {
       (spList || []).forEach(sp => leavePlanPenaltyMap.set(sp.leave_plan_id, Number(sp.penalty_value)));
     } catch (_) { }
 
+    // Pre-compute calendar days for the month once
+    const WEEKDAY_NAMES = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+    const daysInMonth = [];
+    {
+      const curr = new Date(sd);
+      const end = new Date(ed);
+      while (curr <= end) {
+        const dStr = curr.toDateString();
+        const check = new Date(curr);
+        check.setHours(0, 0, 0, 0);
+        daysInMonth.push({
+          dStr,
+          isToday: dStr === todayStr,
+          isFuture: curr > now && dStr !== todayStr,
+          weekday: WEEKDAY_NAMES[curr.getDay()],
+          dayMs: check.getTime(),
+          dayHolidays: holidaysByDate.get(dStr) || null
+        });
+        curr.setDate(curr.getDate() + 1);
+      }
+    }
+
+    const workingDaysCount = new Date(year, month, 0).getDate();
     const snapshots = [];
 
     for (const emp of employees) {
@@ -374,68 +845,53 @@ async function runPayroll(year, month, runBy = null) {
       let weekend_days = 0;
       let lop_from_leaves = 0;
 
-      const weekOffDays = [];
-      if (emp.sunday_off) weekOffDays.push('sunday');
-      if (emp.monday_off) weekOffDays.push('monday');
-      if (emp.tuesday_off) weekOffDays.push('tuesday');
-      if (emp.wednesday_off) weekOffDays.push('wednesday');
-      if (emp.thursday_off) weekOffDays.push('thursday');
-      if (emp.friday_off) weekOffDays.push('friday');
-      if (emp.saturday_off) weekOffDays.push('saturday');
+      const weekOffSet = new Set();
+      if (emp.sunday_off) weekOffSet.add('sunday');
+      if (emp.monday_off) weekOffSet.add('monday');
+      if (emp.tuesday_off) weekOffSet.add('tuesday');
+      if (emp.wednesday_off) weekOffSet.add('wednesday');
+      if (emp.thursday_off) weekOffSet.add('thursday');
+      if (emp.friday_off) weekOffSet.add('friday');
+      if (emp.saturday_off) weekOffSet.add('saturday');
 
       const empAtt = attMap[emp.id] || {};
       const empLeaves = leavesByEmp[emp.id] || [];
+      const empLoc = emp.LocationId || emp.location_id ? Number(emp.LocationId || emp.location_id) : null;
+      const isNoAttendance = emp.attendance_policy_name === 'No Attendance';
 
-      let curr = new Date(sd);
-      const end = new Date(ed);
-
-      while (curr <= end) {
-        const dStr = curr.toDateString();
-        const isFuture = curr > now && dStr !== todayStr;
-        const weekday = curr.toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase();
-
-        const matchingHoliday = (holidaysList || []).find(h => {
-          const hDateStr = new Date(h.holiday_date).toDateString();
-          if (hDateStr !== dStr) return false;
-          const empLoc = emp.LocationId || emp.location_id;
-          if (!h.location_id && (!h.applicable_locations || h.applicable_locations === '' || h.applicable_locations === 'null' || h.applicable_locations === '[]')) return true;
-          if (empLoc && Number(h.location_id) === Number(empLoc)) return true;
-          if (empLoc && h.applicable_locations) {
-            try {
-              const locs = typeof h.applicable_locations === 'string' ? JSON.parse(h.applicable_locations) : h.applicable_locations;
-              if (Array.isArray(locs) && locs.map(Number).includes(Number(empLoc))) return true;
-            } catch (e) {}
+      for (const day of daysInMonth) {
+        let matchingHoliday = false;
+        if (day.dayHolidays) {
+          for (const h of day.dayHolidays) {
+            if (h.isGlobal || (empLoc && (h.location_id === empLoc || (h.parsedLocs && h.parsedLocs.includes(empLoc))))) {
+              matchingHoliday = true;
+              break;
+            }
           }
-          return false;
-        });
+        }
 
         // Leave Check
-        const todaysLeaves = empLeaves.filter(l => {
-          const lStart = new Date(l.start_date);
-          const lEnd = new Date(l.end_date);
-          const check = new Date(curr);
-          check.setHours(0,0,0,0);
-          lStart.setHours(0,0,0,0);
-          lEnd.setHours(0,0,0,0);
-          return check >= lStart && check <= lEnd;
-        });
-
-        if (todaysLeaves.length > 0) {
-          todaysLeaves.forEach(l => {
+        let hasTodaysLeave = false;
+        for (const l of empLeaves) {
+          if (day.dayMs >= l.startMs && day.dayMs <= l.endMs) {
+            hasTodaysLeave = true;
             const weight = l.is_half_day ? 0.5 : 1.0;
             leave_days += weight;
             // Treat as LOP if: explicit LOP/UL type code OR the leave type is marked as unpaid (is_paid = 0)
             const isUnpaid = l.type_code === 'LOP' || l.type_code === 'UL' || !l.is_paid;
             if (isUnpaid) lop_from_leaves += weight;
-          });
+          }
+        }
+
+        if (hasTodaysLeave) {
+          // Already tallied above
         } else if (matchingHoliday) {
           // Holiday is NOT absent or penalty or regular working day
           holiday_days++;
-        } else if (weekOffDays.includes(weekday)) {
+        } else if (weekOffSet.has(day.weekday)) {
           weekend_days++;
-        } else if (empAtt[dStr]) {
-          const record = empAtt[dStr];
-          const isNoAttendance = emp.attendance_policy_name === 'No Attendance';
+        } else if (empAtt[day.dStr]) {
+          const record = empAtt[day.dStr];
           if (record.status === 'present') present_days++;
           else if (record.status === 'half-day') present_days += 0.5;
           else if (record.status === 'penalty') {
@@ -450,8 +906,7 @@ async function runPayroll(year, month, runBy = null) {
             if (!isNoAttendance) regular_absent_days++;
             else present_days++;
           }
-        } else if (!isFuture && dStr !== todayStr) {
-          const isNoAttendance = emp.attendance_policy_name === 'No Attendance';
+        } else if (!day.isFuture && !day.isToday) {
           if (!isNoAttendance) {
             // No log penalty rule
             penalty_absent_days++;
@@ -460,17 +915,16 @@ async function runPayroll(year, month, runBy = null) {
             present_days++;
           }
         }
-        curr.setDate(curr.getDate() + 1);
       }
 
       const lop_days = (regular_absent_days * 1.0) + penalty_lop + lop_from_leaves;
       const total_absent = regular_absent_days + penalty_absent_days;
-      const total_working = present_days + total_absent + leave_days; // Days where work was expected or leave taken
-      const paid_days = (new Date(year, month, 0).getDate()) - lop_days;
+      const paid_days = workingDaysCount - lop_days;
 
       snapshots.push({
+        cycle_id: cycleId,
         employee_id: emp.id,
-        working_days: new Date(year, month, 0).getDate(),
+        working_days: workingDaysCount,
         paid_days: paid_days,
         lop_days: lop_days,
         total_present: present_days,
@@ -482,19 +936,23 @@ async function runPayroll(year, month, runBy = null) {
     // Clean up existing snapshots for this cycle to ensure a fresh run
     await conn.query('DELETE FROM payroll_attendance_snapshots WHERE cycle_id = ?', [cycleId]);
 
-    // Insert snapshots
-    for (const s of snapshots) {
-      await conn.query(
-        `INSERT INTO payroll_attendance_snapshots(cycle_id, employee_id, working_days, paid_days, lop_days, total_present, total_absent, total_leave, snapshot_ts)
-    VALUES(?, ?, ?, ?, ?, ?, ?, ?, NOW())`,
-        [cycleId, s.employee_id, s.working_days, s.paid_days, s.lop_days, s.total_present, s.total_absent, s.total_leave]
-      );
-    }
+    // Bulk-insert snapshots (avoids N individual INSERTs + redundant SELECT *)
+    const snapshotInsertRows = snapshots.map(s => [
+      cycleId, s.employee_id, s.working_days, s.paid_days, s.lop_days, s.total_present, s.total_absent, s.total_leave, now
+    ]);
+    await bulkInsert(
+      conn,
+      `INSERT INTO payroll_attendance_snapshots(cycle_id, employee_id, working_days, paid_days, lop_days, total_present, total_absent, total_leave, snapshot_ts) VALUES ?`,
+      snapshotInsertRows
+    );
 
-    // Fetch snapshots to process employees
-    const [snapshotRows] = await conn.query(
-      'SELECT * FROM payroll_attendance_snapshots WHERE cycle_id = ?',
-      [cycleId]
+    // Batch-resolve salary structures and templates for all employees in the run
+    const resolvedStructuresMap = await resolvePayrollStructuresBatch(
+      conn,
+      snapshots.map(s => s.employee_id),
+      sd,
+      ed,
+      runBy
     );
 
     let totalEmployeesCount = 0;
@@ -502,11 +960,15 @@ async function runPayroll(year, month, runBy = null) {
     let totalDeductions = 0.0;
     let totalNet = 0.0;
 
-    for (const s of snapshotRows) {
+    const allBreakupInsertRows = [];
+    const allTaxInsertRows = [];
+    const allPayslipInsertRows = [];
+
+    for (const s of snapshots) {
       const employeeId = s.employee_id;
 
-      // Resolve pay structure from template contracts first; fallback to legacy structures during migration.
-      const resolved = await resolvePayrollStructure(conn, employeeId, sd, ed, runBy, { createSnapshot: true });
+      // Resolve pay structure from pre-fetched batch map
+      const resolved = resolvedStructuresMap.get(employeeId);
       if (!resolved) {
         // No structure - skip payroll for this employee (auditable by logging)
         continue;
@@ -647,56 +1109,47 @@ async function runPayroll(year, month, runBy = null) {
       );
       const employeeSalaryId = salaryRes.insertId;
 
-      // Insert component breakups (includes ESI_ER, ESI_EE, PF_DEDUCT if in template)
+      // Collect component breakups in memory for bulk insert & payslip JSON
+      const breakupsRows = [];
       for (const comp of components) {
         const amt = Number(computed[comp.code] || 0).toFixed(2);
-        await conn.query(
-          `INSERT INTO payroll_salary_breakups(employee_salary_id, component_code, component_name, component_type, amount, taxable, prorated, metadata)
-    VALUES(?, ?, ?, ?, ?, ?, ?, ?)`,
-          [employeeSalaryId, comp.code, comp.name, comp.component_type, amt, comp.taxable, comp.prorated, null]
-        );
+        const taxableFlag = comp.taxable ? 1 : 0;
+        const proratedFlag = comp.prorated ? 1 : 0;
+        allBreakupInsertRows.push([
+          employeeSalaryId, comp.code, comp.name, comp.component_type, amt, taxableFlag, proratedFlag, null
+        ]);
+        breakupsRows.push({
+          component_code: comp.code,
+          component_name: comp.name,
+          component_type: comp.component_type,
+          amount: amt,
+          taxable: taxableFlag,
+          prorated: proratedFlag
+        });
       }
 
-      // Insert PF, ESI, TDS, and PT as payroll_tax_deductions lines for payslip summary
+      // Collect PF, ESI, TDS, and PT as payroll_tax_deductions lines in memory for bulk insert & payslip JSON
+      const taxLinesRows = [];
       if (pfAmountEmp > 0) {
-        await conn.query(
-          `INSERT INTO payroll_tax_deductions(employee_salary_id, deduction_code, deduction_name, amount, metadata)
-    VALUES(?, ?, ?, ?, ?)`,
-          [employeeSalaryId, 'PF_EMP', 'Employee PF', pfAmountEmp.toFixed(2), null]
-        );
+        const pfStr = pfAmountEmp.toFixed(2);
+        allTaxInsertRows.push([employeeSalaryId, 'PF_EMP', 'Employee PF', pfStr, null]);
+        taxLinesRows.push({ deduction_code: 'PF_EMP', deduction_name: 'Employee PF', amount: pfStr });
       }
       if (esiAmountEmp > 0) {
-        await conn.query(
-          `INSERT INTO payroll_tax_deductions(employee_salary_id, deduction_code, deduction_name, amount, metadata)
-    VALUES(?, ?, ?, ?, ?)`,
-          [employeeSalaryId, 'ESI_EE', 'Employee ESI', esiAmountEmp.toFixed(2), null]
-        );
+        const esiStr = esiAmountEmp.toFixed(2);
+        allTaxInsertRows.push([employeeSalaryId, 'ESI_EE', 'Employee ESI', esiStr, null]);
+        taxLinesRows.push({ deduction_code: 'ESI_EE', deduction_name: 'Employee ESI', amount: esiStr });
       }
       if (ptAmount > 0) {
-        await conn.query(
-          `INSERT INTO payroll_tax_deductions(employee_salary_id, deduction_code, deduction_name, amount, metadata)
-    VALUES(?, ?, ?, ?, ?)`,
-          [employeeSalaryId, 'PT', 'Professional Tax', ptAmount.toFixed(2), null]
-        );
+        const ptStr = ptAmount.toFixed(2);
+        allTaxInsertRows.push([employeeSalaryId, 'PT', 'Professional Tax', ptStr, null]);
+        taxLinesRows.push({ deduction_code: 'PT', deduction_name: 'Professional Tax', amount: ptStr });
       }
       if (tds > 0) {
-        await conn.query(
-          `INSERT INTO payroll_tax_deductions(employee_salary_id, deduction_code, deduction_name, amount, metadata)
-    VALUES(?, ?, ?, ?, ?)`,
-          [employeeSalaryId, 'TDS', 'Income Tax (TDS)', tds.toFixed(2), null]
-        );
+        const tdsStr = tds.toFixed(2);
+        allTaxInsertRows.push([employeeSalaryId, 'TDS', 'Income Tax (TDS)', tdsStr, null]);
+        taxLinesRows.push({ deduction_code: 'TDS', deduction_name: 'Income Tax (TDS)', amount: tdsStr });
       }
-
-      // Create payslip JSON snapshot
-      // Create payslip JSON snapshot
-      const [breakupsRows] = await conn.query(
-        `SELECT component_code, component_name, component_type, amount, taxable, prorated FROM payroll_salary_breakups WHERE employee_salary_id = ? `,
-        [employeeSalaryId]
-      );
-      const [taxLinesRows] = await conn.query(
-        `SELECT deduction_code, deduction_name, amount FROM payroll_tax_deductions WHERE employee_salary_id = ? `,
-        [employeeSalaryId]
-      );
 
       // User requested to hide Employer components and bundle them into Special Allowance
       let erBundle = 0;
@@ -790,10 +1243,7 @@ async function runPayroll(year, month, runBy = null) {
         }
       };
 
-      await conn.query(
-        `INSERT INTO payroll_payslips(employee_salary_id, payslip_json, generated_at) VALUES(?, ?, NOW())`,
-        [employeeSalaryId, JSON.stringify(payslip)]
-      );
+      allPayslipInsertRows.push([employeeSalaryId, JSON.stringify(payslip), now]);
 
       totalEmployeesCount += 1;
       const empGross = Number(resolved.structure.ctc_amount || 0) / 12;
@@ -801,6 +1251,23 @@ async function runPayroll(year, month, runBy = null) {
       totalDeductions += deductions;
       totalNet += (empGross - deductions);
     }
+
+    // Bulk-insert all breakups, tax deductions, and payslips
+    await bulkInsert(
+      conn,
+      `INSERT INTO payroll_salary_breakups(employee_salary_id, component_code, component_name, component_type, amount, taxable, prorated, metadata) VALUES ?`,
+      allBreakupInsertRows
+    );
+    await bulkInsert(
+      conn,
+      `INSERT INTO payroll_tax_deductions(employee_salary_id, deduction_code, deduction_name, amount, metadata) VALUES ?`,
+      allTaxInsertRows
+    );
+    await bulkInsert(
+      conn,
+      `INSERT INTO payroll_payslips(employee_salary_id, payslip_json, generated_at) VALUES ?`,
+      allPayslipInsertRows
+    );
 
     // Update run totals and mark completed
     await conn.query(

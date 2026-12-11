@@ -368,17 +368,18 @@ router.put("/plans/:id", auth, hr, async (req, res) => {
         [req.params.id],
       );
 
-      // Insert new allocations
-      for (const allocation of allocations) {
+      // Bulk-insert new allocations
+      if (allocations.length > 0) {
+        const allocRows = allocations.map((allocation) => [
+          req.params.id,
+          allocation.leave_type_id,
+          allocation.days_allocated,
+          allocation.prorate_on_joining !== false ? 1 : 0,
+        ]);
         await c.query(
           `INSERT INTO leave_plan_allocations (leave_plan_id, leave_type_id, days_allocated, prorate_on_joining)
-                     VALUES (?, ?, ?, ?)`,
-          [
-            req.params.id,
-            allocation.leave_type_id,
-            allocation.days_allocated,
-            allocation.prorate_on_joining !== false ? 1 : 0,
-          ],
+           VALUES ?`,
+          [allocRows],
         );
       }
 
@@ -402,41 +403,39 @@ router.put("/plans/:id", auth, hr, async (req, res) => {
 
         const activeTypeIds = allocations.map((a) => a.leave_type_id);
 
-        for (const year of yearsToSync) {
-          // 1. DELETE balances for leave types removed from the plan
-          if (activeTypeIds.length > 0) {
-            for (const chunk of empIdChunks) {
-              await c.query(
-                `DELETE FROM employee_leave_balances 
-                 WHERE leave_year = ? AND employee_id IN (?) AND leave_type_id NOT IN (?)`,
-                [year, chunk, activeTypeIds],
-              );
-            }
-          } else {
-            for (const chunk of empIdChunks) {
-              await c.query(
-                `DELETE FROM employee_leave_balances 
-                 WHERE leave_year = ? AND employee_id IN (?)`,
-                [year, chunk],
-              );
-            }
+        // 1. DELETE balances for leave types removed from the plan
+        if (activeTypeIds.length > 0) {
+          for (const chunk of empIdChunks) {
+            await c.query(
+              `DELETE FROM employee_leave_balances 
+               WHERE leave_year IN (?) AND employee_id IN (?) AND leave_type_id NOT IN (?)`,
+              [yearsToSync, chunk, activeTypeIds],
+            );
           }
+        } else {
+          for (const chunk of empIdChunks) {
+            await c.query(
+              `DELETE FROM employee_leave_balances 
+               WHERE leave_year IN (?) AND employee_id IN (?)`,
+              [yearsToSync, chunk],
+            );
+          }
+        }
 
-          // 2. UPDATE existing balances only
-          for (const alloc of allocations) {
-            const daysAllocated = Number(alloc.days_allocated) || 0;
-            const typeId = alloc.leave_type_id;
+        // 2. UPDATE existing balances only
+        for (const alloc of allocations) {
+          const daysAllocated = Number(alloc.days_allocated) || 0;
+          const typeId = alloc.leave_type_id;
 
-            for (const chunk of empIdChunks) {
-              await c.query(
-                `UPDATE employee_leave_balances 
-                 SET 
-                   available_days = ? + COALESCE(carry_forward_days, 0) - COALESCE(used_days, 0),
-                   allocated_days = ?
-                 WHERE leave_year = ? AND leave_type_id = ? AND employee_id IN (?)`,
-                [daysAllocated, daysAllocated, year, typeId, chunk],
-              );
-            }
+          for (const chunk of empIdChunks) {
+            await c.query(
+              `UPDATE employee_leave_balances 
+               SET 
+                 available_days = ? + COALESCE(carry_forward_days, 0) - COALESCE(used_days, 0),
+                 allocated_days = ?
+               WHERE leave_year IN (?) AND leave_type_id = ? AND employee_id IN (?)`,
+              [daysAllocated, daysAllocated, yearsToSync, typeId, chunk],
+            );
           }
         }
         console.log(
@@ -615,6 +614,23 @@ router.post("/initialize-balance/:employeeId", auth, hr, async (req, res) => {
     const yearStartDate = new Date(currentYear, 0, 1);
     const yearEndDate = new Date(currentYear, 11, 31);
 
+    // Fetch plan start month once before looping over allocations
+    let planStartMonth = 1;
+    if (allocations.some((a) => (a.type_code || "").toUpperCase() === "CL")) {
+      try {
+        const [planRows] = await c.query(
+          "SELECT leave_year_start_month FROM leave_plans WHERE id = ?",
+          [employee.leave_plan_id],
+        );
+        if (planRows && planRows[0] && planRows[0].leave_year_start_month) {
+          planStartMonth = planRows[0].leave_year_start_month;
+        }
+      } catch (e) {
+        planStartMonth = 1;
+      }
+    }
+
+    const balanceRows = [];
     for (const allocation of allocations) {
       let allocatedDays = allocation.days_allocated;
 
@@ -633,19 +649,6 @@ router.post("/initialize-balance/:employeeId", auth, hr, async (req, res) => {
       let initialAvailable = allocatedDays;
       const typeCode = (allocation.type_code || "").toUpperCase();
       if (typeCode === "CL") {
-        // fetch plan start month
-        let planStartMonth = 1;
-        try {
-          const [planRows] = await c.query(
-            "SELECT leave_year_start_month FROM leave_plans WHERE id = ?",
-            [employee.leave_plan_id],
-          );
-          if (planRows && planRows[0] && planRows[0].leave_year_start_month)
-            planStartMonth = planRows[0].leave_year_start_month;
-        } catch (e) {
-          planStartMonth = 1;
-        }
-
         initialAvailable = computeCLAvailable(
           allocatedDays,
           0,
@@ -657,22 +660,33 @@ router.post("/initialize-balance/:employeeId", auth, hr, async (req, res) => {
         );
       }
 
-      // Use INSERT ... ON DUPLICATE KEY UPDATE to handle both new and existing balances
+      balanceRows.push([
+        employeeId,
+        allocation.leave_type_id,
+        currentYear,
+        allocatedDays,
+        initialAvailable,
+      ]);
+    }
+
+    if (balanceRows.length > 0) {
       await c.query(
         `INSERT INTO employee_leave_balances 
              (employee_id, leave_type_id, leave_year, allocated_days, used_days, carry_forward_days, available_days)
-           VALUES (?, ?, ?, ?, 0, 0, ?)
+           VALUES ?
            ON DUPLICATE KEY UPDATE 
-             available_days = ? + COALESCE(carry_forward_days, 0) - COALESCE(used_days, 0),
-             allocated_days = ?`,
+             available_days = VALUES(available_days) + COALESCE(carry_forward_days, 0) - COALESCE(used_days, 0),
+             allocated_days = VALUES(allocated_days)`,
         [
-          employeeId,
-          allocation.leave_type_id,
-          currentYear,
-          allocatedDays,
-          initialAvailable,
-          initialAvailable,
-          allocatedDays,
+          balanceRows.map(([empId, typeId, yr, allocDays, avail]) => [
+            empId,
+            typeId,
+            yr,
+            allocDays,
+            0,
+            0,
+            avail,
+          ]),
         ],
       );
     }

@@ -42,6 +42,36 @@ router.post("/employees", auth, roleAuth(["admin", "hr"]), upload.single("file")
     let skipped = 0;
     let errors = [];
 
+    // Pre-load lookup caches for this upload to avoid ~20+ repeated queries per Excel row
+    const masterCache = new Map();
+    const getMasterCached = async (table, col, val, extra = null) => {
+        if (!val) return null;
+        const key = `${table}\0${col}\0${String(val).trim().toLowerCase()}`;
+        if (masterCache.has(key)) return masterCache.get(key);
+        const id = extra
+            ? await getOrCreateMaster(c, table, col, val, extra)
+            : await getOrCreateMaster(c, table, col, val);
+        if (id) masterCache.set(key, id);
+        return id;
+    };
+
+    const locationCache = new Map();
+    const subDeptCache = new Map();
+
+    let noAttendancePolicyId = null;
+    try {
+        const [noAtt] = await c.query("SELECT id FROM attendance_policies WHERE name = 'No Attendance' LIMIT 1");
+        if (noAtt.length > 0) noAttendancePolicyId = noAtt[0].id;
+    } catch (_) {}
+
+    const empIdByNumber = new Map();
+    try {
+        const [allEmps] = await c.query("SELECT id, EmployeeNumber FROM employees WHERE EmployeeNumber IS NOT NULL");
+        for (const e of allEmps) {
+            empIdByNumber.set(String(e.EmployeeNumber).trim(), e.id);
+        }
+    } catch (_) {}
+
     for (const r of rows) {
         try {
             const empNo = r.EmployeeNumber || r['Employee Number'] || r.employee_number || r['Employee Code'] || r.employee_code || r.EmployeeCode || r['Emp No'] || r['Emp Number'] || r.emp_no || r.EmployeeID || r['Employee ID'] || null;
@@ -81,56 +111,66 @@ router.post("/employees", auth, roleAuth(["admin", "hr"]), upload.single("file")
             console.log(`\n📋 Processing Employee: ${empNo} - ${r.FullName || r.Name || ''}`);
             console.log(`   Master Data: Location="${locationName}", Dept="${departmentName}", Desig="${designationName}"`);
 
-            // Create/update location with country
+            // Create/update location with country (cached per upload)
             let locationId = null;
             if (locationName) {
-                const [existingLoc] = await c.query('SELECT id FROM locations WHERE name = ?', [locationName]);
-                if (existingLoc.length) {
-                    locationId = existingLoc[0].id;
-                    if (locationCountry) {
-                        await c.query('UPDATE locations SET country = ? WHERE id = ?', [locationCountry, locationId]);
-                    }
+                const locKey = `${String(locationName).trim().toLowerCase()}\0${locationCountry || ''}`;
+                if (locationCache.has(locKey)) {
+                    locationId = locationCache.get(locKey);
                 } else {
-                    const [newLoc] = await c.query('INSERT INTO locations (name, country) VALUES (?, ?)', [locationName, locationCountry]);
-                    locationId = newLoc.insertId;
+                    const [existingLoc] = await c.query('SELECT id FROM locations WHERE name = ?', [locationName]);
+                    if (existingLoc.length) {
+                        locationId = existingLoc[0].id;
+                        if (locationCountry) {
+                            await c.query('UPDATE locations SET country = ? WHERE id = ?', [locationCountry, locationId]);
+                        }
+                    } else {
+                        const [newLoc] = await c.query('INSERT INTO locations (name, country) VALUES (?, ?)', [locationName, locationCountry]);
+                        locationId = newLoc.insertId;
+                    }
+                    locationCache.set(locKey, locationId);
                 }
             }
             const locId = locationId;
-            const deptId = departmentName ? await getOrCreateMaster(c, 'departments', 'name', departmentName) : null;
+            const deptId = departmentName ? await getMasterCached('departments', 'name', departmentName) : null;
 
-            // Sub-department needs parent department_id
+            // Sub-department needs parent department_id (cached per upload)
             let subDeptId = null;
             if (subDepartmentName && deptId) {
-                const [existingSubDept] = await c.query(
-                    'SELECT id FROM sub_departments WHERE name = ? AND department_id = ?',
-                    [subDepartmentName, deptId]
-                );
-                if (existingSubDept.length) {
-                    subDeptId = existingSubDept[0].id;
+                const subKey = `${deptId}\0${String(subDepartmentName).trim().toLowerCase()}`;
+                if (subDeptCache.has(subKey)) {
+                    subDeptId = subDeptCache.get(subKey);
                 } else {
-                    const [newSubDept] = await c.query(
-                        'INSERT INTO sub_departments (name, department_id) VALUES (?, ?)',
+                    const [existingSubDept] = await c.query(
+                        'SELECT id FROM sub_departments WHERE name = ? AND department_id = ?',
                         [subDepartmentName, deptId]
                     );
-                    subDeptId = newSubDept.insertId;
-                    console.log(`✓ Created new sub_departments: ${subDepartmentName} (ID: ${subDeptId})`);
+                    if (existingSubDept.length) {
+                        subDeptId = existingSubDept[0].id;
+                    } else {
+                        const [newSubDept] = await c.query(
+                            'INSERT INTO sub_departments (name, department_id) VALUES (?, ?)',
+                            [subDepartmentName, deptId]
+                        );
+                        subDeptId = newSubDept.insertId;
+                        console.log(`✓ Created new sub_departments: ${subDepartmentName} (ID: ${subDeptId})`);
+                    }
+                    subDeptCache.set(subKey, subDeptId);
                 }
             }
 
-            const desgId = designationName ? await getOrCreateMaster(c, 'designations', 'name', designationName) : null;
-            const secondaryDesgId = secondaryDesignationName ? await getOrCreateMaster(c, 'designations', 'name', secondaryDesignationName) : null;
-            const buId = buName ? await getOrCreateMaster(c, 'business_units', 'name', buName) : null;
-            const legalId = legalName ? await getOrCreateMaster(c, 'legal_entities', 'name', legalName) : null;
-            const costId = costCenterCode ? await getOrCreateMaster(c, 'cost_centers', 'code', costCenterCode) : null;
-            const bandId = bandName ? await getOrCreateMaster(c, 'bands', 'name', bandName) : null;
-            const payGradeId = payGradeName ? await getOrCreateMaster(c, 'pay_grades', 'name', payGradeName) : null;
+            const desgId = designationName ? await getMasterCached('designations', 'name', designationName) : null;
+            const secondaryDesgId = secondaryDesignationName ? await getMasterCached('designations', 'name', secondaryDesignationName) : null;
+            const buId = buName ? await getMasterCached('business_units', 'name', buName) : null;
+            const legalId = legalName ? await getMasterCached('legal_entities', 'name', legalName) : null;
+            const costId = costCenterCode ? await getMasterCached('cost_centers', 'code', costCenterCode) : null;
+            const bandId = bandName ? await getMasterCached('bands', 'name', bandName) : null;
+            const payGradeId = payGradeName ? await getMasterCached('pay_grades', 'name', payGradeName) : null;
 
             // Policy IDs
-            const leavePlanId = leavePlanName ? await getOrCreateMaster(c, 'leave_plans', 'name', leavePlanName) : null;
-            const shiftPolicyId = shiftPolicyName ? await getOrCreateMaster(c, 'shift_policies', 'name', shiftPolicyName) : null;
-            // const weeklyOffPolicyId = weeklyOffPolicyName ? await getOrCreateMaster(c, 'weekly_off_policies', 'name', weeklyOffPolicyName) : null;
-            const weeklyOffPolicyId = await getOrCreateMaster(
-                c,
+            const leavePlanId = leavePlanName ? await getMasterCached('leave_plans', 'name', leavePlanName) : null;
+            const shiftPolicyId = shiftPolicyName ? await getMasterCached('shift_policies', 'name', shiftPolicyName) : null;
+            const weeklyOffPolicyId = await getMasterCached(
                 'weekly_off_policies',
                 'name',
                 weeklyOffPolicyName,
@@ -140,45 +180,35 @@ router.post("/employees", auth, roleAuth(["admin", "hr"]), upload.single("file")
                     shift_policy_id: shiftPolicyId
                 }
             );
-            let attendancePolicyId = attendancePolicyName ? await getOrCreateMaster(c, 'attendance_policies', 'name', attendancePolicyName) : null;
+            let attendancePolicyId = attendancePolicyName ? await getMasterCached('attendance_policies', 'name', attendancePolicyName) : null;
             if (!attendancePolicyId) {
-                const [noAtt] = await c.query("SELECT id FROM attendance_policies WHERE name = 'No Attendance' LIMIT 1");
-                if (noAtt.length > 0) attendancePolicyId = noAtt[0].id;
+                attendancePolicyId = noAttendancePolicyId;
             }
-            const attendanceCaptureSchemeId = attendanceCaptureSchemeName ? await getOrCreateMaster(c, 'attendance_capture_schemes', 'name', attendanceCaptureSchemeName) : null;
-            const holidayListId = holidayListName ? await getOrCreateMaster(c, 'holiday_lists', 'name', holidayListName) : null;
-            const expensePolicyId = expensePolicyName ? await getOrCreateMaster(c, 'expense_policies', 'name', expensePolicyName) : null;
+            const attendanceCaptureSchemeId = attendanceCaptureSchemeName ? await getMasterCached('attendance_capture_schemes', 'name', attendanceCaptureSchemeName) : null;
+            const holidayListId = holidayListName ? await getMasterCached('holiday_lists', 'name', holidayListName) : null;
+            const expensePolicyId = expensePolicyName ? await getMasterCached('expense_policies', 'name', expensePolicyName) : null;
 
             console.log(`   IDs: Loc=${locationId}, Dept=${deptId}, Desig=${desgId}, Band=${bandId}`);
 
-            // Reporting Manager lookup (by EmployeeNumber)
+            // Reporting Manager lookup (cached by EmployeeNumber)
             let reportingManagerId = null;
-            if (r.ReportingManager || r['Reporting Manager'] || r.ReportingManagerEmployeeNumber) {
-                const [mgr] = await c.query(
-                    `SELECT id FROM employees WHERE EmployeeNumber = ? LIMIT 1`,
-                    [r.ReportingManager || r['Reporting Manager'] || r.ReportingManagerEmployeeNumber]
-                );
-                if (mgr.length > 0) reportingManagerId = mgr[0].id;
+            const mgrKey = r.ReportingManager || r['Reporting Manager'] || r.ReportingManagerEmployeeNumber;
+            if (mgrKey) {
+                reportingManagerId = empIdByNumber.get(String(mgrKey).trim()) || null;
             }
 
-            // Dotted Line Manager lookup (by EmployeeNumber)
+            // Dotted Line Manager lookup (cached by EmployeeNumber)
             let dottedLineManagerId = null;
             if (r.DottedLineManager || r['Dotted Line Manager']) {
                 const dottedMgrNum = String(r.DottedLineManager || r['Dotted Line Manager']).trim();
                 if (dottedMgrNum && dottedMgrNum !== 'Not Applicable' && dottedMgrNum !== 'N/A') {
-                    const [dMgr] = await c.query(
-                        `SELECT id FROM employees WHERE EmployeeNumber = ? LIMIT 1`,
-                        [dottedMgrNum]
-                    );
-                    if (dMgr.length > 0) dottedLineManagerId = dMgr[0].id;
+                    dottedLineManagerId = empIdByNumber.get(dottedMgrNum) || null;
                 }
             }
 
             // ---- Check employee exists ----
-            const [existing] = await c.query(
-                `SELECT id FROM employees WHERE EmployeeNumber = ?`,
-                [empNo]
-            );
+            const existingEmpId = empIdByNumber.get(String(empNo).trim());
+            const existing = existingEmpId ? [{ id: existingEmpId }] : [];
 
             if (existing.length > 0) {
                 // ---------- UPDATE ----------
@@ -367,7 +397,7 @@ router.post("/employees", auth, roleAuth(["admin", "hr"]), upload.single("file")
                     }
                 }
 
-                await c.query(
+                const [insEmpRes] = await c.query(
                     `INSERT INTO employees
                      (EmployeeNumber, attendance_number, FirstName, MiddleName, LastName, FullName, 
                       WorkEmail, PersonalEmail, mobile_number, residence_number, PhoneNumber,
@@ -465,6 +495,7 @@ router.post("/employees", auth, roleAuth(["admin", "hr"]), upload.single("file")
                         r.comments || r.Comments || null
                     ]
                 );
+                empIdByNumber.set(String(empNo).trim(), insEmpRes.insertId);
                 inserted++;
             }
 

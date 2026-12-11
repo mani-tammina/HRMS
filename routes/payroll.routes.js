@@ -118,6 +118,10 @@ async function revertPayrollAttendanceForCycle(c, cycleId) {
     );
 
     const backedUpEmployees = new Set();
+    const updateGroups = new Map(); // key -> { status, approval_status, notes, pairs: [[empId, dateStr], ...] }
+    const deletePairs = [];
+    const bioUpdateGroups = new Map(); // bioStatus -> [[empId, dateStr], ...]
+
     for (const snap of snaps) {
         if (!snap.notes) continue;
         let parsed = null;
@@ -132,29 +136,58 @@ async function revertPayrollAttendanceForCycle(c, cycleId) {
         backedUpEmployees.add(snap.employee_id);
         for (const [dateStr, orig] of Object.entries(backup)) {
             if (orig && orig.existed) {
-                await c.query(
-                    `UPDATE attendance
-                     SET status = ?, approval_status = ?, notes = ?, updated_at = NOW()
-                     WHERE employee_id = ? AND attendance_date = ?`,
-                    [orig.status || 'absent', orig.approval_status || 'approved', orig.notes ?? null, snap.employee_id, dateStr]
-                );
+                const st = orig.status || 'absent';
+                const appSt = orig.approval_status || 'approved';
+                const n = orig.notes ?? null;
+                const key = `${st}\0${appSt}\0${n === null ? '__NULL__' : n}`;
+                if (!updateGroups.has(key)) {
+                    updateGroups.set(key, { status: st, approval_status: appSt, notes: n, pairs: [] });
+                }
+                updateGroups.get(key).pairs.push([snap.employee_id, dateStr]);
             } else {
-                await c.query(
-                    `DELETE FROM attendance
-                     WHERE employee_id = ? AND attendance_date = ? AND first_check_in IS NULL
-                       AND (notes = '[REGULARIZED] Regularized via Payroll LOP Finalization' OR notes = 'LOP')`,
-                    [snap.employee_id, dateStr]
-                );
+                deletePairs.push([snap.employee_id, dateStr]);
             }
 
             if (orig && orig.bio_status !== undefined) {
-                await c.query(
-                    `UPDATE biometric_daily_attendance
-                     SET status = ?
-                     WHERE employee_id = ? AND attendance_date = ?`,
-                    [orig.bio_status, snap.employee_id, dateStr]
-                );
+                const bioKey = orig.bio_status === null ? '__NULL__' : String(orig.bio_status);
+                if (!bioUpdateGroups.has(bioKey)) {
+                    bioUpdateGroups.set(bioKey, { bioStatus: orig.bio_status, pairs: [] });
+                }
+                bioUpdateGroups.get(bioKey).pairs.push([snap.employee_id, dateStr]);
             }
+        }
+    }
+
+    const CHUNK = 500;
+    for (const grp of updateGroups.values()) {
+        for (let i = 0; i < grp.pairs.length; i += CHUNK) {
+            await c.query(
+                `UPDATE attendance
+                 SET status = ?, approval_status = ?, notes = ?, updated_at = NOW()
+                 WHERE (employee_id, attendance_date) IN (?)`,
+                [grp.status, grp.approval_status, grp.notes, grp.pairs.slice(i, i + CHUNK)]
+            );
+        }
+    }
+
+    for (let i = 0; i < deletePairs.length; i += CHUNK) {
+        await c.query(
+            `DELETE FROM attendance
+             WHERE first_check_in IS NULL
+               AND (notes = '[REGULARIZED] Regularized via Payroll LOP Finalization' OR notes = 'LOP')
+               AND (employee_id, attendance_date) IN (?)`,
+            [deletePairs.slice(i, i + CHUNK)]
+        );
+    }
+
+    for (const grp of bioUpdateGroups.values()) {
+        for (let i = 0; i < grp.pairs.length; i += CHUNK) {
+            await c.query(
+                `UPDATE biometric_daily_attendance
+                 SET status = ?
+                 WHERE (employee_id, attendance_date) IN (?)`,
+                [grp.bioStatus, grp.pairs.slice(i, i + CHUNK)]
+            );
         }
     }
 
