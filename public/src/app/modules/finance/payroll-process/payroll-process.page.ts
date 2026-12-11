@@ -13,7 +13,7 @@ import {
   V2RunSummary
 } from '../../../core/services/payroll-api.service';
 import { ToasterService } from '../../../core/services/toaster.service';
-import { applyAnnualCtcProfTaxToPreview, applyDojProrationToPreview, enrichPreviewWithExitDates } from '../../../core/utils/payroll-tax.util';
+import { applyAnnualCtcProfTaxToPreview, applyDojProrationToPreview, enrichPreviewWithExitDates, getProratedRemunerationAmount, getWorkingDays } from '../../../core/utils/payroll-tax.util';
 
 // Step definitions — 6-step flow: Run → Summary → Preview → Validate → Lock → Paid
 type StepKey = 'run' | 'summary' | 'preview' | 'validate' | 'lock' | 'paid';
@@ -790,6 +790,14 @@ export class PayrollProcessPage implements OnInit {
   }
 
   // ─── Helpers ──────────────────────────────────────────────
+  getProratedMonthlyGross(emp: any): number {
+    return getProratedRemunerationAmount(emp);
+  }
+
+  getWorkingDays(emp: any): number {
+    return getWorkingDays(emp);
+  }
+
   formatCurrency(val: any): string {
     const num = Number(val) || 0;
     return '₹' + num.toLocaleString('en-IN', { maximumFractionDigits: 0 });
@@ -1050,7 +1058,7 @@ export class PayrollProcessPage implements OnInit {
         'Loss of Pay Days': lopDays,
         'Days Payable': paidDays,
         'Payable Units': `${paidDays}/${calDays} Days`,
-        'Remuneration Amount': `${Number(emp.monthly_gross || 0).toFixed(2)} / MONTH`,
+        'Remuneration Amount': `${getProratedRemunerationAmount(emp).toFixed(2)} / MONTH`,
         'Basic': basic,
         'HRA': hra,
         'Medical Allowance': medical,

@@ -6,7 +6,7 @@ import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { PayrollApiService, PayrollDashboardData, PayrollTimelineMonth } from '../../../core/services/payroll-api.service';
 import { ToasterService } from '../../../core/services/toaster.service';
-import { applyAnnualCtcProfTaxToPreview, applyDojProrationToPreview, enrichPreviewWithExitDates } from '../../../core/utils/payroll-tax.util';
+import { applyAnnualCtcProfTaxToPreview, applyDojProrationToPreview, enrichPreviewWithExitDates, getProratedRemunerationAmount } from '../../../core/utils/payroll-tax.util';
 
 @Component({
   selector: 'app-payroll-dashboard',
@@ -1266,7 +1266,7 @@ export class PayrollDashboardPage implements OnInit {
         'Loss of Pay Days': lopDays,
         'Days Payable': paidDays,
         'Payable Units': `${paidDays}/${calDays} Days`,
-        'Remuneration Amount': `${Number(emp.monthly_gross || 0).toFixed(2)} / MONTH`,
+        'Remuneration Amount': `${getProratedRemunerationAmount(emp).toFixed(2)} / MONTH`,
         'Basic': basic,
         'HRA': hra,
         'Medical Allowance': medical,

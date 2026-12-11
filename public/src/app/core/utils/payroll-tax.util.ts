@@ -26,6 +26,14 @@ export function getMonthlyProfTaxFromCtc(annualCtc: number): number {
   return Math.round(getAnnualProfTaxFromCtc(annualCtc) / 12);
 }
 
+/** Returns Monthly Professional Tax (₹0 / ₹150 / ₹200) based on Monthly Remuneration Amount. */
+export function getMonthlyProfTaxFromRemuneration(monthlyRemuneration: number): number {
+  const amount = Number(monthlyRemuneration) || 0;
+  if (amount <= 15000) return 0;
+  if (amount <= 20000) return 150;
+  return 200;
+}
+
 export function isEmployerPfCodeOrName(code?: string, name?: string): boolean {
   const c = (code || '').toUpperCase();
   const n = (name || '').toUpperCase();
@@ -60,17 +68,21 @@ export function getMonthlyEsiEmployee(
 }
 
 /**
- * Overrides each preview employee's Professional Tax, ESI_ER, and ESI_EE from their Annual CTC
- * and adjusts total_deductions / total_net / total_net_payout accordingly.
+ * Overrides each preview employee's Professional Tax (from prorated Monthly Remuneration Amount),
+ * ESI_ER, and ESI_EE (from Annual CTC) and adjusts total_deductions / total_net / total_net_payout accordingly.
  */
 export function applyAnnualCtcProfTaxToPreview(employees: any[]): any[] {
   if (!Array.isArray(employees)) return [];
   return employees.map(emp => {
     const annualCtc = Number(emp.annual_ctc || 0);
-    if (!annualCtc) return emp;
+    const hasMonthlyGross = emp.monthly_gross !== undefined && emp.monthly_gross !== null;
+    const monthlyRemuneration = getProratedRemunerationAmount(emp);
+    if (!annualCtc && !hasMonthlyGross) return emp;
 
     const monthlyCtc = annualCtc / 12;
-    const monthlyPt = getMonthlyProfTaxFromCtc(annualCtc);
+    const monthlyPt = hasMonthlyGross
+      ? getMonthlyProfTaxFromRemuneration(monthlyRemuneration)
+      : getMonthlyProfTaxFromCtc(annualCtc);
     const comps = Array.isArray(emp.components) ? [...emp.components] : [];
 
     // 1. Professional Tax
@@ -250,6 +262,34 @@ export function getEligiblePayableDaysForEmployee(
   }
 
   return Math.max(0, endDay - startDay + 1);
+}
+
+/**
+ * Calculates the month's Remuneration Amount prorated by Days Payable (`paid_days / calendar_days`).
+ */
+export function getProratedRemunerationAmount(emp: any): number {
+  const baseMonthlyGross = Number(emp?.monthly_gross || 0);
+  const calDays = Number(emp?.calendar_days || 30);
+  const paidDays =
+    emp?.paid_days !== undefined && emp?.paid_days !== null
+      ? Number(emp.paid_days)
+      : calDays;
+
+  if (calDays <= 0 || paidDays <= 0 || baseMonthlyGross <= 0) {
+    return 0;
+  }
+
+  return Math.round(baseMonthlyGross * (paidDays / calDays) * 100) / 100;
+}
+
+/**
+ * Returns working days for a preview employee, falling back to calendar days.
+ */
+export function getWorkingDays(emp: any): number {
+  if (emp?.working_days !== undefined && emp?.working_days !== null) {
+    return Number(emp.working_days) || 0;
+  }
+  return Number(emp?.calendar_days || 0);
 }
 
 /**

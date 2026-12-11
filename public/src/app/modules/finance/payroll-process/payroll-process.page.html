@@ -501,14 +501,17 @@
             <div class="summary-operator"></div>
             <div class="summary-item success">
               <div class="label">Est. Net (Deposit)</div>
-              <div class="value" style="color: #10b981">{{ formatCurrency(previewData.data?.estimate?.totalPayout !== undefined ? previewData.data?.estimate?.totalPayout : (previewData.data?.estimate?.totalNet || 0)) }}
+              <div class="value" style="color: #10b981">{{ formatCurrency(previewData.data?.estimate?.totalPayout !==
+                undefined ? previewData.data?.estimate?.totalPayout : (previewData.data?.estimate?.totalNet || 0)) }}
               </div>
             </div>
-            <div class="summary-item warning" *ngIf="estimateTotalHeld > 0" style="background: #fffbeb; border: 1px solid #fef3c7; border-radius: 8px; padding: 10px 14px;">
+            <div class="summary-item warning" *ngIf="estimateTotalHeld > 0"
+              style="background: #fffbeb; border: 1px solid #fef3c7; border-radius: 8px; padding: 10px 14px;">
               <div class="label" style="color: #b45309; font-size: 0.8rem; font-weight: 600;">Salaries on Hold</div>
               <div class="value" style="color: #d97706; font-size: 1.15rem; font-weight: 700;">
                 -{{ formatCurrency(estimateTotalHeld) }}
-                <span style="font-size: 0.72rem; font-weight: normal; color: #92400e; display: block;">({{ estimateHeldCount }} on hold)</span>
+                <span style="font-size: 0.72rem; font-weight: normal; color: #92400e; display: block;">({{
+                  estimateHeldCount }} on hold)</span>
               </div>
             </div>
             <div class="summary-operator">+</div>
@@ -566,6 +569,7 @@
                     <th class="num">Annual CTC</th>
                     <th class="num">Monthly Gross</th>
                     <th class="num highlight-attendance">Calendar Days</th>
+                    <th class="num highlight-attendance">Working Days</th>
                     <th class="num highlight-attendance">Present Days</th>
                     <th class="num highlight-lop">LOP</th>
                     <th class="num highlight-paid">Paid Days</th>
@@ -586,15 +590,18 @@
                       <div class="emp-info">
                         <span class="emp-name">{{ emp.full_name }}</span>
                         <span class="emp-id">{{ emp.employee_number }}</span>
-                        <span class="hold-badge" *ngIf="emp.is_on_hold" style="display: inline-block; background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; border-radius: 4px; font-size: 10px; padding: 1px 5px; font-weight: 600; margin-top: 2px;">
-                          {{ emp.hold_status === 'FULL' ? 'SALARY ON HOLD' : ('HOLD: INR ' + (emp.held_amount || 0).toLocaleString('en-IN')) }}
+                        <span class="hold-badge" *ngIf="emp.is_on_hold"
+                          style="display: inline-block; background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; border-radius: 4px; font-size: 10px; padding: 1px 5px; font-weight: 600; margin-top: 2px;">
+                          {{ emp.hold_status === 'FULL' ? 'SALARY ON HOLD' : ('HOLD: INR ' + (emp.held_amount ||
+                          0).toLocaleString('en-IN')) }}
                         </span>
                       </div>
                     </td>
                     <td><span class="template-badge">{{ emp.template_name || 'N/A' }}</span></td>
                     <td class="num">{{ formatCurrency(emp.annual_ctc) }}</td>
-                    <td class="num bold">{{ formatCurrency(emp.monthly_gross) }}</td>
+                    <td class="num bold">{{ formatCurrency(getProratedMonthlyGross(emp)) }}</td>
                     <td class="num">{{ emp.calendar_days }}</td>
+                    <td class="num">{{ getWorkingDays(emp) }}</td>
                     <td class="num highlight-attendance">{{ emp.present_days !== undefined ? emp.present_days : 0 }}
                     </td>
                     <td class="num bold lop-val">{{ emp.lop_days }}</td>
@@ -610,8 +617,10 @@
                     <td class="num bold deductions-val">{{ formatCurrency(emp.total_deductions) }}</td>
                     <td class="num bold net-val">{{ formatCurrency(emp.total_net) }}</td>
                     <td class="num bold payout-val">
-                      <div>{{ formatCurrency(emp.total_net_payout !== undefined ? emp.total_net_payout : emp.total_net) }}</div>
-                      <small *ngIf="emp.is_on_hold" style="color: #ef4444; font-size: 10px; display: block; font-weight: normal;">
+                      <div>{{ formatCurrency(emp.total_net_payout !== undefined ? emp.total_net_payout : emp.total_net)
+                        }}</div>
+                      <small *ngIf="emp.is_on_hold"
+                        style="color: #ef4444; font-size: 10px; display: block; font-weight: normal;">
                         (-{{ formatCurrency(emp.held_amount) }} held)
                       </small>
                     </td>

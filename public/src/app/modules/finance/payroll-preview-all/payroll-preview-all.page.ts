@@ -3,7 +3,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
 import { PayrollApiService, PayrollPreviewResponse } from '../../../core/services/payroll-api.service';
 import { ToasterService } from '../../../core/services/toaster.service';
-import { applyAnnualCtcProfTaxToPreview } from '../../../core/utils/payroll-tax.util';
+import { applyAnnualCtcProfTaxToPreview, getProratedRemunerationAmount, getWorkingDays } from '../../../core/utils/payroll-tax.util';
 import { ViewChild } from '@angular/core';
 
 @Component({
@@ -113,6 +113,14 @@ export class PayrollPreviewAllPage implements OnInit {
     if (end > total - 10) {
       this.loadMorePreview();
     }
+  }
+
+  getProratedMonthlyGross(emp: any): number {
+    return getProratedRemunerationAmount(emp);
+  }
+
+  getWorkingDays(emp: any): number {
+    return getWorkingDays(emp);
   }
 
   formatCurrency(val: any): string {
