@@ -303,6 +303,68 @@ export class PayrollDashboardPage implements OnInit {
         totalEsi: esiEmpShare + esiErShare,
         employees: esiEmployees
       };
+
+      const pfEmployees = previewEmployees
+        .map((emp: any) => {
+          const employeeShare = this.getEmployeePf(emp);
+          const employerShare = this.getEmployerPf(emp);
+          return {
+            fullName: emp.full_name || '',
+            employeeNumber: emp.employee_number || '',
+            designation: emp.designation || 'Staff',
+            employeeShare,
+            employerShare,
+            totalPf: employeeShare + employerShare
+          };
+        })
+        .filter((e: any) => e.employeeShare > 0 || e.employerShare > 0);
+      const pfEmpShare = pfEmployees.reduce((sum: number, e: any) => sum + e.employeeShare, 0);
+      const pfErShare = pfEmployees.reduce((sum: number, e: any) => sum + e.employerShare, 0);
+
+      cards.providentFund = {
+        ...(cards.providentFund || {}),
+        employeesCount: pfEmployees.length,
+        linkedRecordsCount: pfEmployees.length,
+        employeeShare: pfEmpShare,
+        employerShare: pfErShare,
+        totalPf: pfEmpShare + pfErShare,
+        employees: pfEmployees
+      };
+
+      // Sync Dashboard Equation cards (Total Payroll Cost, Employee Deposit, Total Deductions, Total Contributions)
+      // with the exact same adjusted previewEmployees used by the Excel export.
+      if (this.dashboardData.equation) {
+        const eq = this.dashboardData.equation;
+        const totalDepositRaw = previewEmployees.reduce((sum: number, emp: any) => {
+          const val = emp.total_net_payout !== undefined ? emp.total_net_payout : (emp.total_net || 0);
+          return sum + (Number(val) || 0);
+        }, 0);
+        const totalTdsRaw = previewEmployees.reduce((sum: number, emp: any) => {
+          const tdsVal = emp.tds !== undefined
+            ? emp.tds
+            : (this.getComponentAmount(emp, 'Income Tax') ||
+              this.getComponentAmount(emp, 'INCOME_TAX') ||
+              this.getComponentAmount(emp, 'TDS'));
+          return sum + (Number(tdsVal) || 0);
+        }, 0);
+
+        const round2 = (n: number) => Math.round(n * 100) / 100;
+        const employeeDepositEq = round2(totalDepositRaw);
+        const totalDeductionsEq = round2(pfErShare + esiErShare + totalPt + totalTdsRaw);
+        const totalContributionsEq = round2(pfEmpShare + esiEmpShare);
+        const totalPayrollCostEq = round2(employeeDepositEq + totalDeductionsEq + totalContributionsEq);
+
+        eq.employeeDeposit = employeeDepositEq;
+        eq.totalDeductions = totalDeductionsEq;
+        eq.totalContributions = totalContributionsEq;
+        eq.totalDeductionsContributions = round2(totalDeductionsEq + totalContributionsEq);
+        eq.totalPayrollCost = totalPayrollCostEq;
+
+        eq.depositDelta = round2(employeeDepositEq - (Number(eq.prevMonthDeposit) || 0));
+        eq.deductionsDelta = round2(totalDeductionsEq - (Number(eq.prevMonthDeductions) || 0));
+        eq.contributionsDelta = round2(totalContributionsEq - (Number(eq.prevMonthContributions) || 0));
+        eq.costDelta = round2(totalPayrollCostEq - (Number(eq.prevMonthCost) || 0));
+      }
     });
   }
 
@@ -1300,6 +1362,9 @@ export class PayrollDashboardPage implements OnInit {
         const val = data.reduce((acc, row: any) => acc + (Number(row[key]) || 0), 0);
         return Math.round(val * 100) / 100;
       };
+      const totalRemuneration = Math.round(
+        employees.reduce((acc, emp) => acc + getProratedRemunerationAmount(emp), 0) * 100
+      ) / 100;
 
       const totalRow: any = {
         'Employee Number': '',
@@ -1321,7 +1386,7 @@ export class PayrollDashboardPage implements OnInit {
         'Loss of Pay Days': '',
         'Days Payable': '',
         'Payable Units': '',
-        'Remuneration Amount': '',
+        'Remuneration Amount': totalRemuneration,
         'Basic': sum('Basic'),
         'HRA': sum('HRA'),
         'Medical Allowance': sum('Medical Allowance'),

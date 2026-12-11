@@ -1009,6 +1009,17 @@ export class LeaveAttendancePayablePage implements OnInit {
     this.transferLopSummaryToReversal();
   }
 
+  setAllFinalLopToZero() {
+    if (!this.lopSummaryRecords || this.lopSummaryRecords.length === 0) return;
+    for (const row of this.lopSummaryRecords) {
+      const actual = Number(row.actual_lop || 0);
+      row.adjustment = -actual;
+      row.final_lop = 0;
+    }
+    this.transferLopSummaryToReversal();
+    this.toaster.showSuccess('All Final LOP values set to 0. Click Save & Continue to apply.');
+  }
+
   get filteredLopSummary(): LopSummaryRow[] {
     let list = this.lopSummaryRecords;
     // Show only employees who have LOPs (> 0) of that generated payroll month

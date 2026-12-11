@@ -329,6 +329,11 @@ export function applyDojProrationToPreview(employees: any[], year: number, month
     const newPaidDays = eligibleDays === 0 ? 0 : Math.min(currentPaidDays, eligibleDays);
     const ratio = currentPaidDays > 0 ? newPaidDays / currentPaidDays : 0;
 
+    const isPfComponent = (c: any) => {
+      const label = `${c?.code || ''} ${c?.name || ''}`;
+      return /\b(pf|provident)\b/i.test(label) || /_PF\b|\bPF_/i.test(c?.code || '');
+    };
+
     const isNonEarning = (c: any) => {
       const t = (c?.type || '').toLowerCase();
       const label = `${c?.code || ''} ${c?.name || ''}`;
@@ -336,7 +341,7 @@ export function applyDojProrationToPreview(employees: any[], year: number, month
         t === 'deduction' ||
         t === 'contribution' ||
         isProfTaxCodeOrName(c?.code, c?.name) ||
-        /\b(pf|provident|esi|tds|income tax|lwf)\b/i.test(label)
+        /\b(esi|tds|income tax|lwf)\b/i.test(label)
       );
     };
 
@@ -344,6 +349,9 @@ export function applyDojProrationToPreview(employees: any[], year: number, month
       ? emp.components.map((c: any) => {
         if (newPaidDays === 0) {
           return { ...c, amount: 0 };
+        }
+        if (isPfComponent(c)) {
+          return { ...c, amount: Math.round((Number(c.amount) || 0) * ratio) };
         }
         if (isNonEarning(c)) {
           return c;
@@ -356,12 +364,21 @@ export function applyDojProrationToPreview(employees: any[], year: number, month
     const updatedEarnings = newPaidDays === 0 ? 0 : Math.round(prevEarnings * ratio);
     const earningsDelta = updatedEarnings - prevEarnings;
 
-    const updatedNet = newPaidDays === 0 ? 0 : Math.max(0, (Number(emp.total_net) || 0) + earningsDelta);
+    const prevPfEmp = Number(emp.pf_employee) || 0;
+    const nextPfEmp = newPaidDays === 0 ? 0 : Math.round(prevPfEmp * ratio);
+    const prevPfEr = Number(emp.pf_employer) || 0;
+    const nextPfEr = newPaidDays === 0 ? 0 : Math.round(prevPfEr * ratio);
+    const pfEmpDelta = nextPfEmp - prevPfEmp;
+
+    const updatedDeductions =
+      newPaidDays === 0 ? 0 : Math.max(0, (Number(emp.total_deductions) || 0) + pfEmpDelta);
+    const updatedNet =
+      newPaidDays === 0 ? 0 : Math.max(0, (Number(emp.total_net) || 0) + earningsDelta - pfEmpDelta);
     const updatedPayout =
       emp.total_net_payout !== undefined
         ? newPaidDays === 0
           ? 0
-          : Math.max(0, (Number(emp.total_net_payout) || 0) + earningsDelta)
+          : Math.max(0, (Number(emp.total_net_payout) || 0) + earningsDelta - pfEmpDelta)
         : undefined;
 
     return {
@@ -373,11 +390,11 @@ export function applyDojProrationToPreview(employees: any[], year: number, month
       lop_days: Math.max(0, eligibleDays - newPaidDays),
       components: comps,
       total_earnings: updatedEarnings,
+      total_deductions: updatedDeductions,
+      ...(emp.pf_employee !== undefined ? { pf_employee: nextPfEmp } : {}),
+      ...(emp.pf_employer !== undefined ? { pf_employer: nextPfEr } : {}),
       ...(newPaidDays === 0
         ? {
-          total_deductions: 0,
-          pf_employee: 0,
-          pf_employer: 0,
           esi_employee: 0,
           esi_employer: 0,
           professional_tax: 0,

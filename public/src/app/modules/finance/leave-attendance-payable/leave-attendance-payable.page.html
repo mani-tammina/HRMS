@@ -555,6 +555,14 @@
               <button type="button" class="btn-add-employee" (click)="openAddEmployeeModal()">
                 + Add Employee
               </button>
+              <button
+                type="button"
+                class="btn-outline-purple"
+                (click)="setAllFinalLopToZero()"
+                [disabled]="filteredLopSummary.length === 0"
+                title="Set Final LOP to 0 for all employees">
+                Set All Final LOP to 0
+              </button>
             </div>
 
             <div class="toolbar-right">
