@@ -22,6 +22,9 @@ export class PayslipsPage implements OnInit, OnDestroy {
   currentEmployee: any;
   loading = true;
 
+
+
+
   actualPayableDays: number = 0;
   totalWorkingDays: number = 0;
   lopDays: number = 0;
@@ -163,7 +166,7 @@ export class PayslipsPage implements OnInit, OnDestroy {
               const bActive = b.status?.toLowerCase() === 'active';
               if (aActive && !bActive) return -1;
               if (!aActive && bActive) return 1;
-              
+
               // 2. Sort by effective_from date: Most recent first
               const aDate = new Date(a.effective_from || 0).getTime();
               const bDate = new Date(b.effective_from || 0).getTime();
@@ -348,7 +351,7 @@ export class PayslipsPage implements OnInit, OnDestroy {
       // Add total Employer and PT to Special Allowance if this is the Special Allowance component
       const isSpecial = code === 'SPECIAL' || (name || '').toUpperCase().includes('SPECIAL ALLOWANCE');
       // NOTE: Removed manual addition of employer/pt here as per user request to match backend API exactly.
-      
+
       const compObj = { name, actual: actualAmt, paid: paidAmt, isER };
 
       if (isER) return;
@@ -377,10 +380,10 @@ export class PayslipsPage implements OnInit, OnDestroy {
     this.totalActualContributions = Math.round(this.totalActualContributions);
     this.totalTaxes = Math.round(this.totalTaxes);
     this.totalActualTaxes = Math.round(this.totalActualTaxes);
-    
+
     this.totalDeductions = this.totalContributions + this.totalTaxes;
     this.totalActualDeductions = this.totalActualContributions + this.totalActualTaxes;
-    
+
     this.netSalary = Math.round(this.totalEarnings - this.totalDeductions);
     this.netSalaryInWords = this.toWords(this.netSalary);
   }
