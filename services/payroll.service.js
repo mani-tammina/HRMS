@@ -683,6 +683,7 @@ async function runPayroll(year, month, runBy = null) {
     // 1. Fetch only employees who have clocked in during the period (web or biometric)
     const [employees] = await conn.query(`
       SELECT e.id, e.leave_plan_id, e.FirstName, e.LastName, e.LocationId, e.attendance_policy_id, ap.name as attendance_policy_name,
+             e.DateJoined, e.exit_date,
              wop.sunday_off, wop.monday_off, wop.tuesday_off, wop.wednesday_off, 
              wop.thursday_off, wop.friday_off, wop.saturday_off,
              sp.start_time, mlt.threshold_hours as missing_log_threshold
@@ -859,7 +860,23 @@ async function runPayroll(year, month, runBy = null) {
       const empLoc = emp.LocationId || emp.location_id ? Number(emp.LocationId || emp.location_id) : null;
       const isNoAttendance = emp.attendance_policy_name === 'No Attendance';
 
+      const toLocalMidnightMs = (val) => {
+        if (!val) return null;
+        if (val instanceof Date && !isNaN(val.getTime())) {
+          return new Date(val.getFullYear(), val.getMonth(), val.getDate()).getTime();
+        }
+        const m = String(val).match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime();
+        const d = new Date(val);
+        return isNaN(d.getTime()) ? null : new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+      };
+      const dojMs = toLocalMidnightMs(emp.DateJoined);
+      const exitMs = toLocalMidnightMs(emp.exit_date);
+
       for (const day of daysInMonth) {
+        // Only check attendance/LOP within the employee's active employment window [DateJoined, exit_date]
+        if (dojMs !== null && day.dayMs < dojMs) continue;
+        if (exitMs !== null && day.dayMs > exitMs) continue;
         let matchingHoliday = false;
         if (day.dayHolidays) {
           for (const h of day.dayHolidays) {

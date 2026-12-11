@@ -1025,6 +1025,7 @@ router.get("/v2/leave-attendance-payable", auth, async (req, res) => {
         // 1. Working employees
         const [workingEmployees] = await c.query(`
             SELECT e.id, e.EmployeeNumber, e.FirstName, e.LastName, e.FullName,
+                   e.DateJoined, e.exit_date,
                    d.name as department_name, des.name as designation_name
             FROM employees e
             LEFT JOIN departments d ON e.DepartmentId = d.id
@@ -1196,7 +1197,7 @@ router.get("/v2/leave-attendance-payable", auth, async (req, res) => {
         // 4. Step 3: LOP Summary — ONLY employees who have LOPs of that generated payroll month
         const [snapshotRows] = await c.query(`
             SELECT pas.id, pas.employee_id, pas.lop_days, pas.working_days, pas.paid_days, pas.notes,
-                   e.EmployeeNumber, e.FullName, e.FirstName, e.LastName,
+                   e.EmployeeNumber, e.FullName, e.FirstName, e.LastName, e.DateJoined, e.exit_date,
                    d.name as department_name, des.name as designation_name
             FROM payroll_attendance_snapshots pas
             JOIN payroll_cycles cy ON cy.id = pas.cycle_id
@@ -1234,6 +1235,9 @@ router.get("/v2/leave-attendance-payable", auth, async (req, res) => {
                     employee_code: code,
                     department: row.department_name || 'General',
                     designation: row.designation_name || 'Staff',
+                    date_of_joining: row.DateJoined || null,
+                    last_working_day: row.exit_date || null,
+                    exit_date: row.exit_date || null,
                     actual_lop: actualLop,
                     adjustment: adjustment,
                     final_lop: finalLop,
@@ -1248,7 +1252,7 @@ router.get("/v2/leave-attendance-payable", auth, async (req, res) => {
             // If no cycle snapshots exist yet, check leaves for any explicit LOP/unpaid leaves for that month
             const [leaveRows] = await c.query(`
                 SELECT l.employee_id, SUM(l.total_days) as lop_days,
-                       e.EmployeeNumber, e.FullName, e.FirstName, e.LastName,
+                       e.EmployeeNumber, e.FullName, e.FirstName, e.LastName, e.DateJoined, e.exit_date,
                        d.name as department_name, des.name as designation_name
                 FROM leaves l
                 JOIN leave_types lt ON lt.id = l.leave_type_id
@@ -1256,6 +1260,7 @@ router.get("/v2/leave-attendance-payable", auth, async (req, res) => {
                 LEFT JOIN departments d ON e.DepartmentId = d.id
                 LEFT JOIN designations des ON e.DesignationId = des.id
                 WHERE (DATE_FORMAT(l.start_date, '%Y-%m') = ? OR DATE_FORMAT(l.end_date, '%Y-%m') = ?)
+                  AND (e.exit_date IS NULL OR l.start_date <= e.exit_date)
                   AND (lt.type_code IN ('LOP', 'UL') OR lt.is_paid = 0 OR LOWER(lt.type_name) LIKE '%loss of pay%' OR LOWER(lt.type_name) LIKE '%unpaid%')
                 GROUP BY l.employee_id
                 HAVING lop_days > 0
@@ -1274,6 +1279,9 @@ router.get("/v2/leave-attendance-payable", auth, async (req, res) => {
                         employee_code: code,
                         department: row.department_name || 'General',
                         designation: row.designation_name || 'Staff',
+                        date_of_joining: row.DateJoined || null,
+                        last_working_day: row.exit_date || null,
+                        exit_date: row.exit_date || null,
                         actual_lop: actualLop,
                         adjustment: null,
                         final_lop: actualLop,
@@ -3660,7 +3668,7 @@ router.put("/v2/salaries-on-hold-arrears/arrear/:id", auth, async (req, res) => 
             parsedReason = typeof existing[0].reason === 'string' && existing[0].reason.startsWith('{')
                 ? JSON.parse(existing[0].reason)
                 : {};
-        } catch (_) {}
+        } catch (_) { }
 
         parsedReason.category = category || parsedReason.category || 'Salary Arrears';
         parsedReason.period = period !== undefined ? period : (parsedReason.period || '');
