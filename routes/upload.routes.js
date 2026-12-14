@@ -62,7 +62,7 @@ router.post("/employees", auth, roleAuth(["admin", "hr"]), upload.single("file")
     try {
         const [noAtt] = await c.query("SELECT id FROM attendance_policies WHERE name = 'No Attendance' LIMIT 1");
         if (noAtt.length > 0) noAttendancePolicyId = noAtt[0].id;
-    } catch (_) {}
+    } catch (_) { }
 
     const empIdByNumber = new Map();
     try {
@@ -70,7 +70,7 @@ router.post("/employees", auth, roleAuth(["admin", "hr"]), upload.single("file")
         for (const e of allEmps) {
             empIdByNumber.set(String(e.EmployeeNumber).trim(), e.id);
         }
-    } catch (_) {}
+    } catch (_) { }
 
     for (const r of rows) {
         try {
@@ -1730,14 +1730,9 @@ router.post("/payroll-contracts", auth, roleAuth(["admin", "hr"]), upload.single
                     // Universal for ALL employees: Normalize annual CTC
                     annualCTC = normalizeAnnual(annualInput);
                 } else if (generalAmount > 0) {
-                    // Universal for ALL employees:
-                    // If under 200,000, it is a monthly figure (min annual package in company is > 300,000)
-                    // Pure monthly * 12 without adding 1800
-                    if (generalAmount < 200000) {
-                        annualCTC = Math.round(generalAmount * 12);
-                    } else {
-                        annualCTC = normalizeAnnual(generalAmount);
-                    }
+                    // Treat general remuneration/amount columns as Annual CTC;
+                    // explicit monthly columns are handled by monthlyInput above.
+                    annualCTC = normalizeAnnual(generalAmount);
                 }
                 const templateNameFromRow = r.template_name || r.TemplateName || r['Template Name'] || r.Template || r.salary_template || r.SalaryTemplate;
 
