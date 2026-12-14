@@ -23,19 +23,28 @@
 
     <!-- ═══════════ ATTENDANCE REPORTS HEADER ═══════════ -->
     <div class="reports-header-card">
-      <svg class="header-bg-curves" viewBox="0 0 1200 140" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M0,110 C220,30 420,145 700,85 C920,38 1060,95 1200,45 L1200,140 L0,140 Z"
-          fill="#1F74BB" fill-opacity="0.05"></path>
-        <path d="M0,125 C280,75 480,15 760,95 C960,150 1090,70 1200,90 L1200,140 L0,140 Z"
-          fill="#1F74BB" fill-opacity="0.06"></path>
-        <path d="M520,0 C680,65 860,15 1040,55 C1120,73 1165,45 1200,25 L1200,0 Z"
-          fill="#1F74BB" fill-opacity="0.04"></path>
+      <svg class="header-bg-curves" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true">
+        <path class="curve-left" d="M0,78 C55,78 95,98 115,120 L0,120 Z"></path>
+        <path class="curve-right-soft" d="M890,120 C935,55 1035,10 1155,0 L1200,0 L1200,120 Z"></path>
+        <path class="curve-right-mid" d="M955,120 C1000,60 1085,22 1200,12 L1200,120 Z"></path>
+        <path class="curve-right-blue" d="M1020,120 C1062,68 1125,38 1200,34 L1200,120 Z"></path>
+        <path class="curve-right-deep" d="M1090,120 C1122,88 1160,72 1200,70 L1200,120 Z"></path>
+        <!-- Decorative dots -->
+        <circle class="curve-dot dot-primary" cx="845" cy="24" r="3.5"></circle>
+        <circle class="curve-dot dot-light" cx="868" cy="40" r="2.5"></circle>
+        <circle class="curve-dot dot-primary" cx="888" cy="18" r="2"></circle>
+        <circle class="curve-dot dot-light" cx="920" cy="36" r="4"></circle>
+        <circle class="curve-dot dot-primary" cx="942" cy="22" r="2.5"></circle>
+        <circle class="curve-dot dot-dark" cx="910" cy="60" r="2.5"></circle>
+        <circle class="curve-dot dot-primary" cx="145" cy="96" r="3"></circle>
+        <circle class="curve-dot dot-light" cx="164" cy="82" r="2"></circle>
       </svg>
       <div class="header-main">
         <div class="header-title-block">
           <div class="header-icon-badge">
-            <ion-icon name="people-outline"></ion-icon>
+            <ion-icon name="people"></ion-icon>
           </div>
+          <span class="header-divider" aria-hidden="true"></span>
           <div class="header-title-text">
             <h2>Attendance Reports</h2>
             <p class="current-date-label">
@@ -44,18 +53,19 @@
           </div>
         </div>
 
-        <div class="header-controls">
-          <!-- Global Search for HR -->
-          <div class="global-search-wrapper control-search" *ngIf="isHR">
-            <ion-searchbar placeholder="Search employee globally..." [(ngModel)]="globalSearchQuery"
-              (ionInput)="onGlobalSearch()" (ionClear)="resetGlobalSearch()"
-              class="premium-global-search"></ion-searchbar>
-          </div>
+        <!-- Global Search for HR (centered) -->
+        <div class="global-search-wrapper control-search" *ngIf="isHR">
+          <ion-searchbar placeholder="Search employee globally..." [(ngModel)]="globalSearchQuery"
+            (ionInput)="onGlobalSearch()" (ionClear)="resetGlobalSearch()"
+            class="premium-global-search"></ion-searchbar>
+        </div>
 
+        <div class="header-controls">
           <div class="date-selector">
-            <div class="team-search control-search">
+            <div class="team-search control-search" *ngIf="false">
               <ion-searchbar (ionInput)="filterTeam($event)" [(ngModel)]="searchTerm" placeholder="Filter team..."
                 class="compact-team-search"></ion-searchbar>
+              <ion-icon name="chevron-down-outline" class="control-chevron"></ion-icon>
             </div>
             <ion-button fill="clear" color="primary" class="reset-btn" (click)="resetToToday()"
               *ngIf="!isTodaySelected()">
@@ -63,8 +73,9 @@
               Back to Today
             </ion-button>
             <div class="date-picker-wrapper">
-              <ion-icon name="calendar-clear-outline" class="picker-filter-icon"></ion-icon>
+              <ion-icon name="calendar" class="picker-filter-icon"></ion-icon>
               <ion-datetime-button datetime="datetime"></ion-datetime-button>
+              <ion-icon name="chevron-down-outline" class="picker-chevron"></ion-icon>
               <ion-modal [keepContentsMounted]="true">
                 <ng-template>
                   <ion-datetime id="datetime" presentation="date" [(ngModel)]="selectedDate" [max]="maxDate"

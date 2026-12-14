@@ -76,25 +76,12 @@
 .reports-header-card {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(135deg, #ffffff 0%, #f8fbff 100%);
-  border: 1px solid #dbe7f3;
+  background: linear-gradient(100deg, #f3f8ff 0%, #ffffff 48%, #edf5ff 100%);
+  border: 1px solid #dbeafe;
   border-radius: 16px;
   padding: 20px 24px;
   margin-bottom: 24px;
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
-
-  &::before {
-    content: '';
-    position: absolute;
-    top: -60px;
-    left: -40px;
-    width: 220px;
-    height: 220px;
-    border-radius: 50%;
-    background: radial-gradient(circle, rgba(31, 116, 187, 0.08) 0%, rgba(31, 116, 187, 0) 70%);
-    pointer-events: none;
-    z-index: 0;
-  }
+  box-shadow: 0 6px 20px rgba(31, 116, 187, 0.08);
 
   .header-bg-curves {
     position: absolute;
@@ -103,6 +90,46 @@
     height: 100%;
     pointer-events: none;
     z-index: 0;
+
+    .curve-left {
+      fill: vars.$color-primary-light;
+      fill-opacity: 0.9;
+    }
+
+    .curve-right-soft {
+      fill: vars.$color-primary-light;
+      fill-opacity: 0.65;
+    }
+
+    .curve-right-mid {
+      fill: vars.$color-primary;
+      fill-opacity: 0.1;
+    }
+
+    .curve-right-blue {
+      fill: vars.$color-primary;
+      fill-opacity: 0.22;
+    }
+
+    .curve-right-deep {
+      fill: vars.$color-sidebar;
+      fill-opacity: 0.12;
+    }
+
+    .dot-primary {
+      fill: vars.$color-primary;
+      fill-opacity: 0.28;
+    }
+
+    .dot-light {
+      fill: vars.$color-primary;
+      fill-opacity: 0.15;
+    }
+
+    .dot-dark {
+      fill: vars.$color-sidebar;
+      fill-opacity: 0.22;
+    }
   }
 
   .header-main {
@@ -117,14 +144,14 @@
     .header-title-block {
       display: flex;
       align-items: center;
-      gap: 14px;
+      gap: 16px;
       min-width: 0;
 
       .header-icon-badge {
-        width: 44px;
-        height: 44px;
+        width: 50px;
+        height: 50px;
         border-radius: 12px;
-        background: vars.$color-primary-light;
+        background: #e1effe;
         color: vars.$color-primary;
         display: flex;
         align-items: center;
@@ -132,8 +159,15 @@
         flex-shrink: 0;
 
         ion-icon {
-          font-size: 22px;
+          font-size: 24px;
         }
+      }
+
+      .header-divider {
+        width: 1px;
+        height: 36px;
+        background: #cbd5e1;
+        flex-shrink: 0;
       }
 
       .header-title-text {
@@ -144,7 +178,7 @@
         margin: 0;
         font-size: 20px;
         font-weight: vars.$fw-bold;
-        color: vars.$color-text-primary;
+        color: vars.$color-sidebar;
         letter-spacing: -0.02em;
         line-height: 1.25;
       }
@@ -152,7 +186,7 @@
       .current-date-label {
         margin: 3px 0 0 0;
         font-size: 13px;
-        color: vars.$color-text-subtle;
+        color: vars.$color-text-muted;
         font-weight: vars.$fw-medium;
         line-height: 1.4;
 
@@ -168,26 +202,27 @@
       align-items: center;
       flex-wrap: wrap;
       gap: 12px;
-      margin-left: auto;
+      flex-shrink: 0;
     }
   }
 
   .control-search {
-    height: 42px;
-    background: #f8fafc;
+    height: 44px;
+    background: #ffffff;
     border: 1px solid #e2e8f0;
     border-radius: 10px;
     display: flex;
     align-items: center;
-    transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+    padding-left: 10px;
+    padding-right: 10px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    transition: border-color 0.18s ease, box-shadow 0.18s ease;
 
     &:hover {
       border-color: #cbd5e1;
-      background: #ffffff;
     }
 
     &:focus-within {
-      background: #ffffff;
       border-color: vars.$color-primary;
       box-shadow: 0 0 0 3px rgba(31, 116, 187, 0.12);
     }
@@ -197,13 +232,21 @@
       --box-shadow: none;
       --border-radius: 10px;
       --color: #{vars.$color-text-primary};
-      --placeholder-color: #{vars.$color-text-placeholder};
-      --icon-color: #{vars.$color-text-subtle};
+      --placeholder-color: #{vars.$color-text-subtle};
+      --icon-color: #{vars.$color-text-muted};
       --clear-button-color: #{vars.$color-text-subtle};
-      padding: 0 4px;
+      padding: 0 2px;
       height: 100%;
-      min-height: 40px;
+      min-height: 42px;
       font-size: 13.5px;
+      flex: 1;
+    }
+
+    .control-chevron {
+      font-size: 15px;
+      color: vars.$color-text-subtle;
+      flex-shrink: 0;
+      pointer-events: none;
     }
   }
 
@@ -220,7 +263,7 @@
       font-size: 12px;
       font-weight: vars.$fw-semibold;
       letter-spacing: 0.02em;
-      height: 42px;
+      height: 44px;
       border-radius: 10px;
       --border-radius: 10px;
       --background: #{vars.$color-primary-light};
@@ -235,11 +278,12 @@
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      height: 42px;
+      height: 44px;
       background: #ffffff;
-      border: 1px solid #cbd5e1;
+      border: 1.5px solid vars.$color-primary;
       border-radius: 10px;
       padding: 0 14px;
+      box-shadow: 0 1px 3px rgba(31, 116, 187, 0.08);
       transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
       cursor: pointer;
 
@@ -249,15 +293,21 @@
         flex-shrink: 0;
       }
 
+      .picker-chevron {
+        font-size: 14px;
+        color: vars.$color-sidebar;
+        flex-shrink: 0;
+        margin-left: 2px;
+      }
+
       &:hover {
-        background: #f8fafc;
-        border-color: vars.$color-primary;
-        box-shadow: 0 0 0 3px rgba(31, 116, 187, 0.1);
+        background: #f8fbff;
+        box-shadow: 0 0 0 3px rgba(31, 116, 187, 0.14);
       }
 
       ion-datetime-button {
         --background: transparent;
-        --color: #{vars.$color-text-primary};
+        --color: #{vars.$color-sidebar};
         --padding-start: 0;
         --padding-end: 0;
         font-weight: vars.$fw-semibold;
@@ -266,7 +316,7 @@
         &::part(native) {
           background: transparent;
           padding: 0;
-          color: vars.$color-text-primary;
+          color: vars.$color-sidebar;
           font-weight: vars.$fw-semibold;
           font-size: 13.5px;
         }
@@ -747,8 +797,10 @@
 }
 
 .global-search-wrapper {
-  width: 310px;
-  min-width: 240px;
+  flex: 1 1 380px;
+  max-width: 480px;
+  min-width: 260px;
+  margin: 0 auto;
 }
 
 .global-search-dropdown {
@@ -762,14 +814,15 @@
 }
 
 @media (max-width: 1180px) {
-  .reports-header-card .header-main .header-controls {
-    width: 100%;
-    margin-left: 0;
+  .global-search-wrapper {
+    order: 3;
+    flex: 1 1 100%;
+    max-width: 100%;
+    margin: 0;
   }
 
-  .global-search-wrapper {
-    flex: 1 1 240px;
-    width: auto;
+  .reports-header-card .header-main .header-controls {
+    margin-left: auto;
   }
 
   .date-selector {
