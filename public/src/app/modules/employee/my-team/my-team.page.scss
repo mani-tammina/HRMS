@@ -74,63 +74,160 @@
 
 /* ═══════════════ HEADER CARD ═══════════════ */
 .reports-header-card {
-  background: vars.$color-bg-card;
-  border: 1px solid vars.$color-border;
-  border-radius: vars.$radius-xl;
-  padding: 32px;
-  margin-bottom: 32px;
-  box-shadow: vars.$shadow-sm;
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #ffffff 0%, #f8fbff 100%);
+  border: 1px solid #dbe7f3;
+  border-radius: 16px;
+  padding: 20px 24px;
+  margin-bottom: 24px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: -60px;
+    left: -40px;
+    width: 220px;
+    height: 220px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(31, 116, 187, 0.08) 0%, rgba(31, 116, 187, 0) 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .header-bg-curves {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 0;
+  }
 
   .header-main {
+    position: relative;
+    z-index: 1;
     display: flex;
     justify-content: space-between;
     align-items: center;
     flex-wrap: wrap;
-    gap: 24px;
+    gap: 16px 24px;
 
     .header-title-block {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+
+      .header-icon-badge {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        background: vars.$color-primary-light;
+        color: vars.$color-primary;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+
+        ion-icon {
+          font-size: 22px;
+        }
+      }
+
+      .header-title-text {
+        min-width: 0;
+      }
+
       h2 {
         margin: 0;
-        font-size: vars.$fs-heading-lg;
+        font-size: 20px;
         font-weight: vars.$fw-bold;
         color: vars.$color-text-primary;
-        letter-spacing: vars.$ls-tight;
+        letter-spacing: -0.02em;
+        line-height: 1.25;
       }
 
       .current-date-label {
-        margin: 6px 0 0 0;
-        font-size: vars.$fs-body;
-        color: vars.$color-text-muted;
+        margin: 3px 0 0 0;
+        font-size: 13px;
+        color: vars.$color-text-subtle;
         font-weight: vars.$fw-medium;
+        line-height: 1.4;
 
         strong {
           color: vars.$color-primary;
-          font-weight: vars.$fw-bold;
+          font-weight: vars.$fw-semibold;
         }
       }
+    }
+
+    .header-controls {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-left: auto;
+    }
+  }
+
+  .control-search {
+    height: 42px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+
+    &:hover {
+      border-color: #cbd5e1;
+      background: #ffffff;
+    }
+
+    &:focus-within {
+      background: #ffffff;
+      border-color: vars.$color-primary;
+      box-shadow: 0 0 0 3px rgba(31, 116, 187, 0.12);
+    }
+
+    ion-searchbar {
+      --background: transparent;
+      --box-shadow: none;
+      --border-radius: 10px;
+      --color: #{vars.$color-text-primary};
+      --placeholder-color: #{vars.$color-text-placeholder};
+      --icon-color: #{vars.$color-text-subtle};
+      --clear-button-color: #{vars.$color-text-subtle};
+      padding: 0 4px;
+      height: 100%;
+      min-height: 40px;
+      font-size: 13.5px;
     }
   }
 
   .date-selector {
     display: flex;
     align-items: center;
-    gap: 16px;
+    gap: 12px;
     flex-wrap: wrap;
 
     .reset-btn {
-      --padding-start: 16px;
-      --padding-end: 16px;
+      --padding-start: 14px;
+      --padding-end: 14px;
       margin: 0;
       font-size: 12px;
-      font-weight: vars.$fw-bold;
-      text-transform: uppercase;
-      height: 40px;
-      border-radius: vars.$radius-md;
-      --background: #{vars.$color-bg-subtle};
+      font-weight: vars.$fw-semibold;
+      letter-spacing: 0.02em;
+      height: 42px;
+      border-radius: 10px;
+      --border-radius: 10px;
+      --background: #{vars.$color-primary-light};
       --color: #{vars.$color-primary};
 
       &:hover {
-        opacity: 0.8;
+        opacity: 0.9;
       }
     }
 
@@ -138,38 +235,41 @@
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      background: #f1f5f9;
-      border: 1.5px solid #cbd5e1;
-      border-radius: 12px;
-      padding: 4px 14px;
-      transition: all 0.2s ease-in-out;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+      height: 42px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 0 14px;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
       cursor: pointer;
 
       .picker-filter-icon {
-        font-size: 18px;
-        color: #1870B9;
+        font-size: 17px;
+        color: vars.$color-primary;
         flex-shrink: 0;
-        transition: transform 0.2s ease;
       }
 
       &:hover {
-        background: #f0f9ff;
-        border-color: #1870B9;
-        box-shadow: 0 4px 12px rgba(24, 112, 185, 0.12);
-
-        .picker-filter-icon {
-          transform: scale(1.1);
-        }
+        background: #f8fafc;
+        border-color: vars.$color-primary;
+        box-shadow: 0 0 0 3px rgba(31, 116, 187, 0.1);
       }
 
       ion-datetime-button {
         --background: transparent;
-        --color: #0f172a;
+        --color: #{vars.$color-text-primary};
         --padding-start: 0;
         --padding-end: 0;
-        font-weight: 700;
-        font-size: 14px;
+        font-weight: vars.$fw-semibold;
+        font-size: 13.5px;
+
+        &::part(native) {
+          background: transparent;
+          padding: 0;
+          color: vars.$color-text-primary;
+          font-weight: vars.$fw-semibold;
+          font-size: 13.5px;
+        }
       }
     }
   }
@@ -647,17 +747,8 @@
 }
 
 .global-search-wrapper {
-  flex: 1 1 100%;
-  max-width: 450px;
-  margin: 0 40px;
-  min-width: 220px;
-}
-
-.premium-global-search {
-  --background: #ffffff;
-  --border-radius: 12px;
-  border: 1px solid #e2e8f0;
-  height: 48px;
+  width: 310px;
+  min-width: 240px;
 }
 
 .global-search-dropdown {
@@ -666,30 +757,24 @@
 }
 
 .date-selector .team-search {
-  width: 240px;
-  min-width: 160px;
+  width: 225px;
+  min-width: 180px;
 }
 
-.compact-team-search {
-  --background: #ffffff;
-  --border-radius: 10px;
-  // border: 1px solid #e2e8f0;
-  height: 40px;
-}
+@media (max-width: 1180px) {
+  .reports-header-card .header-main .header-controls {
+    width: 100%;
+    margin-left: 0;
+  }
 
-@media (max-width: 1024px) {
   .global-search-wrapper {
-    margin: 0;
-    max-width: 100%;
+    flex: 1 1 240px;
+    width: auto;
   }
 
   .date-selector {
-    width: 100%;
-    gap: 12px;
-  }
-
-  .date-selector .team-search {
-    width: 100%;
+    flex: 1 1 auto;
+    justify-content: flex-end;
   }
 }
 
@@ -701,19 +786,26 @@
   }
 }
 
-@media (max-width:767px) {
+@media (max-width: 767px) {
   .premium-team-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(100%, 1fr));
     gap: 20px;
   }
 
-  .reports-header-card .date-selector {
-    display: block;
-  }
-
   .reports-header-card .header-main {
     align-items: flex-start;
+  }
+
+  .reports-header-card .date-selector {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .global-search-wrapper,
+  .date-selector .team-search {
+    width: 100%;
+    flex: 1 1 100%;
   }
 }
 
@@ -740,18 +832,6 @@
   .manager-approval-bar .approval-pill {
     min-width: 140px;
     padding: 10px 18px;
-  }
-
-  .global-search-wrapper {
-    margin: 0;
-  }
-
-  .date-selector {
-    width: 100%;
-  }
-
-  .date-selector .team-search {
-    width: 100%;
   }
 }
 
@@ -849,66 +929,66 @@
   border-top: 1px dashed #e6ecf4;
 
 
-    .card-pill-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 6px 12px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      border: 1px solid transparent;
-      transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+  .card-pill-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
 
-      ion-icon {
-        font-size: 14px;
-        flex-shrink: 0;
-      }
+    ion-icon {
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+
+    &:hover {
+      transform: translateY(-1px);
+    }
+
+    &.work-report-btn {
+      background: #f0fdfa;
+      color: #0f766e;
+      border-color: #99f6e4;
 
       &:hover {
-        transform: translateY(-1px);
+        background: #ccfbf1;
+        box-shadow: 0 3px 8px rgba(15, 118, 110, 0.14);
+      }
+    }
+
+    &.reporting-team-btn {
+      background: #eff6ff;
+      color: #1d4ed8;
+      border-color: #bfdbfe;
+
+      &:hover {
+        background: #dbeafe;
+        box-shadow: 0 3px 8px rgba(29, 78, 216, 0.14);
       }
 
-      &.work-report-btn {
-        background: #f0fdfa;
-        color: #0f766e;
-        border-color: #99f6e4;
-
-        &:hover {
-          background: #ccfbf1;
-          box-shadow: 0 3px 8px rgba(15, 118, 110, 0.14);
-        }
+      .team-count-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 18px;
+        height: 18px;
+        padding: 0 5px;
+        border-radius: 999px;
+        background: #1d4ed8;
+        color: #ffffff;
+        font-size: 10px;
+        font-weight: 700;
       }
 
-      &.reporting-team-btn {
-        background: #eff6ff;
-        color: #1d4ed8;
-        border-color: #bfdbfe;
-
-        &:hover {
-          background: #dbeafe;
-          box-shadow: 0 3px 8px rgba(29, 78, 216, 0.14);
-        }
-
-        .team-count-badge {
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          min-width: 18px;
-          height: 18px;
-          padding: 0 5px;
-          border-radius: 999px;
-          background: #1d4ed8;
-          color: #ffffff;
-          font-size: 10px;
-          font-weight: 700;
-        }
-
-        .arrow-ic {
-          font-size: 12px;
-          margin-left: -2px;
-        }
+      .arrow-ic {
+        font-size: 12px;
+        margin-left: -2px;
       }
     }
   }
+}
