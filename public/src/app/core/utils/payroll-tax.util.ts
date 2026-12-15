@@ -117,6 +117,10 @@ export function applyAnnualCtcProfTaxToPreview(employees: any[]): any[] {
           : 0
     ) || 0;
 
+    const calDays = Number(emp.calendar_days) || 0;
+    const paidDays = emp.paid_days !== undefined ? Number(emp.paid_days) : calDays;
+    const prorationFactor = calDays > 0 && paidDays < calDays ? Math.max(0, paidDays) / calDays : 1;
+
     let nextEsiEr = prevEsiEr;
     let nextEsiEe = prevEsiEe;
     const hasEsiField =
@@ -135,8 +139,9 @@ export function applyAnnualCtcProfTaxToPreview(employees: any[]): any[] {
             : (emp.pf_employee || 0)
       ) || 0;
 
-      nextEsiEr = getMonthlyEsiEmployer(monthlyCtc, monthlyPfEr);
-      nextEsiEe = getMonthlyEsiEmployee(monthlyCtc, monthlyPfEr, nextEsiEr);
+      const effectiveMonthlyCtc = monthlyCtc * prorationFactor;
+      nextEsiEr = getMonthlyEsiEmployer(effectiveMonthlyCtc, monthlyPfEr);
+      nextEsiEe = getMonthlyEsiEmployee(effectiveMonthlyCtc, monthlyPfEr, nextEsiEr);
 
       if (esiErIndex >= 0) {
         comps[esiErIndex] = { ...comps[esiErIndex], amount: nextEsiEr };
@@ -153,10 +158,7 @@ export function applyAnnualCtcProfTaxToPreview(employees: any[]): any[] {
     };
 
     const saIndex = comps.findIndex((c: any) => isSpecialAllowance(c.code, c.name));
-    const calDays = Number(emp.calendar_days) || 0;
-    const paidDays = emp.paid_days !== undefined ? Number(emp.paid_days) : calDays;
-    const prorationFactor = calDays > 0 && paidDays < calDays ? paidDays / calDays : 1;
-    const saDelta = saIndex >= 0 ? Math.round((prevEsiEr - nextEsiEr) * prorationFactor) : 0;
+    const saDelta = saIndex >= 0 && prorationFactor === 1 ? Math.round(prevEsiEr - nextEsiEr) : 0;
 
     if (saIndex >= 0 && saDelta !== 0) {
       comps[saIndex] = { ...comps[saIndex], amount: Math.max(0, (Number(comps[saIndex].amount) || 0) + saDelta) };
@@ -262,6 +264,18 @@ export function getEligiblePayableDaysForEmployee(
   }
 
   return Math.max(0, endDay - startDay + 1);
+}
+
+/**
+ * Returns the full (unprorated) Monthly CTC (`annual_ctc / 12`), falling back to `monthly_gross`.
+ */
+export function getMonthlyCtcAmount(emp: any): number {
+  const annualCtc = Number(emp?.annual_ctc || 0);
+  if (annualCtc > 0) {
+    return Math.round((annualCtc / 12) * 100) / 100;
+  }
+  const baseMonthlyGross = Number(emp?.monthly_gross || 0);
+  return baseMonthlyGross > 0 ? Math.round(baseMonthlyGross * 100) / 100 : 0;
 }
 
 /**

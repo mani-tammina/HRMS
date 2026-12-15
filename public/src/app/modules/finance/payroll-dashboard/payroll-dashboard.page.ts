@@ -6,7 +6,7 @@ import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { PayrollApiService, PayrollDashboardData, PayrollTimelineMonth } from '../../../core/services/payroll-api.service';
 import { ToasterService } from '../../../core/services/toaster.service';
-import { applyAnnualCtcProfTaxToPreview, applyDojProrationToPreview, enrichPreviewWithExitDates, getProratedRemunerationAmount } from '../../../core/utils/payroll-tax.util';
+import { applyAnnualCtcProfTaxToPreview, applyDojProrationToPreview, enrichPreviewWithExitDates, getMonthlyCtcAmount, getProratedRemunerationAmount } from '../../../core/utils/payroll-tax.util';
 
 @Component({
   selector: 'app-payroll-dashboard',
@@ -1328,7 +1328,7 @@ export class PayrollDashboardPage implements OnInit {
         'Loss of Pay Days': lopDays,
         'Days Payable': paidDays,
         'Payable Units': `${paidDays}/${calDays} Days`,
-        'Remuneration Amount': `${getProratedRemunerationAmount(emp).toFixed(2)} / MONTH`,
+        'Remuneration Amount': `${getMonthlyCtcAmount(emp).toFixed(2)} / MONTH`,
         'Basic': basic,
         'HRA': hra,
         'Medical Allowance': medical,
@@ -1363,7 +1363,7 @@ export class PayrollDashboardPage implements OnInit {
         return Math.round(val * 100) / 100;
       };
       const totalRemuneration = Math.round(
-        employees.reduce((acc, emp) => acc + getProratedRemunerationAmount(emp), 0) * 100
+        employees.reduce((acc, emp) => acc + getMonthlyCtcAmount(emp), 0) * 100
       ) / 100;
 
       const totalRow: any = {

@@ -13,7 +13,7 @@ import {
   V2RunSummary
 } from '../../../core/services/payroll-api.service';
 import { ToasterService } from '../../../core/services/toaster.service';
-import { applyAnnualCtcProfTaxToPreview, applyDojProrationToPreview, enrichPreviewWithExitDates, getProratedRemunerationAmount, getWorkingDays } from '../../../core/utils/payroll-tax.util';
+import { applyAnnualCtcProfTaxToPreview, applyDojProrationToPreview, enrichPreviewWithExitDates, getMonthlyCtcAmount, getProratedRemunerationAmount, getWorkingDays } from '../../../core/utils/payroll-tax.util';
 
 // Step definitions — 6-step flow: Run → Summary → Preview → Validate → Lock → Paid
 type StepKey = 'run' | 'summary' | 'preview' | 'validate' | 'lock' | 'paid';
@@ -1058,7 +1058,7 @@ export class PayrollProcessPage implements OnInit {
         'Loss of Pay Days': lopDays,
         'Days Payable': paidDays,
         'Payable Units': `${paidDays}/${calDays} Days`,
-        'Remuneration Amount': `${getProratedRemunerationAmount(emp).toFixed(2)} / MONTH`,
+        'Remuneration Amount': `${getMonthlyCtcAmount(emp).toFixed(2)} / MONTH`,
         'Basic': basic,
         'HRA': hra,
         'Medical Allowance': medical,
