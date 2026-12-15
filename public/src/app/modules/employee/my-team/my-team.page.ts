@@ -434,7 +434,8 @@ export class MyTeamPage implements OnInit, OnDestroy {
       relativeTo: this.route,
       state: {
         employeeName: fullName || member.EmployeeNumber,
-        employeeNumber: member.EmployeeNumber
+        employeeNumber: member.EmployeeNumber,
+        profileImage: member?.profile_image || member?.ProfileImage || ''
       }
     });
   }

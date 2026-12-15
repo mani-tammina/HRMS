@@ -342,4 +342,79 @@ export class SeparationPage implements OnInit {
   closeTracking() {
     this.trackingResignation = null;
   }
+
+  get separationStats() {
+    const list = this.resignationRequests || [];
+    let pending = 0;
+    let clearance = 0;
+    let relieved = 0;
+
+    for (const req of list) {
+      const status = String(req?.status || '').toLowerCase();
+      if (status === 'submitted' || status === 'manager review' || status === 'hr review') {
+        pending++;
+      } else if (status === 'exit clearance') {
+        clearance++;
+      } else if (status === 'relieved') {
+        relieved++;
+      }
+    }
+
+    return {
+      total: list.length,
+      pending,
+      clearance,
+      relieved
+    };
+  }
+
+  getInitials(firstName?: string, lastName?: string): string {
+    const f = (firstName || '').trim().charAt(0);
+    const l = (lastName || '').trim().charAt(0);
+    return `${f}${l}`.toUpperCase() || 'EM';
+  }
+
+  exportRequestsCsv(): void {
+    if (!this.resignationRequests || this.resignationRequests.length === 0) {
+      this.presentToast('No resignation records to export.', 'danger');
+      return;
+    }
+
+    const headers = [
+      'Employee ID',
+      'Employee Name',
+      'Department',
+      'Designation',
+      'Applied Date',
+      'Notice Days',
+      'Calculated LWD',
+      'Preferred LWD',
+      'Status'
+    ];
+
+    const escapeCsv = (val: any) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+
+    const rows = this.resignationRequests.map((req) => [
+      req.EmployeeNumber,
+      `${req.FirstName || ''} ${req.LastName || ''}`.trim(),
+      req.department_name || '',
+      req.designation_name || '',
+      req.created_at ? new Date(req.created_at).toLocaleDateString() : '',
+      req.hr_notice_period_days || req.notice_period_days || '',
+      req.calculated_last_working_date ? new Date(req.calculated_last_working_date).toLocaleDateString() : '',
+      req.preferred_last_working_date ? new Date(req.preferred_last_working_date).toLocaleDateString() : 'N/A',
+      req.status || ''
+    ].map(escapeCsv).join(','));
+
+    const csvContent = [headers.map(escapeCsv).join(','), ...rows].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `resignation-requests-${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  }
 }

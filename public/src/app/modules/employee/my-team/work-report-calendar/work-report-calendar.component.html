@@ -9,7 +9,16 @@
         </button>
 
         <div class="employee-identity">
-          <div class="emp-initials-avatar">{{ getEmployeeInitials() }}</div>
+          <img
+            *ngIf="employeeProfileImage; else initialsAvatar"
+            [src]="employeeProfileImage"
+            [alt]="employeeName || 'Employee'"
+            class="emp-avatar-img"
+            (error)="onProfileImageError()"
+          />
+          <ng-template #initialsAvatar>
+            <div class="emp-initials-avatar">{{ getEmployeeInitials() }}</div>
+          </ng-template>
           <div class="emp-text">
             <h1>{{ employeeName || 'Employee Work Report' }}</h1>
             <div class="emp-sub-row">

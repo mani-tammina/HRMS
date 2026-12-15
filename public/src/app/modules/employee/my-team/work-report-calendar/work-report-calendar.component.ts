@@ -4,6 +4,7 @@ import { ActivatedRoute } from '@angular/router';
 import { IonicModule, ModalController, NavController } from '@ionic/angular';
 import { TimesheetService } from '../../../../core/services/timesheet.service';
 import { TimesheetPreviewComponent } from '../../../attendance/work-track/timesheet-preview.component';
+import { environment } from 'src/environments/environment';
 
 interface WorkCalendarDay {
   day: number | '';
@@ -26,6 +27,7 @@ export class WorkReportCalendarComponent implements OnInit {
   employeeId!: number;
   employeeName = '';
   employeeNumber = '';
+  employeeProfileImage = '';
 
   currentMonth: Date = new Date();
   today: Date = new Date();
@@ -59,6 +61,7 @@ export class WorkReportCalendarComponent implements OnInit {
     const state = history.state || {};
     this.employeeName = state.employeeName || '';
     this.employeeNumber = state.employeeNumber || '';
+    this.employeeProfileImage = this.resolveProfileImage(state.profileImage);
 
     this.generateCalendar(this.currentMonth);
     if (this.employeeId) {
@@ -107,6 +110,26 @@ export class WorkReportCalendarComponent implements OnInit {
       return parts[0].slice(0, 2).toUpperCase();
     }
     return 'EMP';
+  }
+
+  onProfileImageError(): void {
+    this.employeeProfileImage = '';
+  }
+
+  private resolveProfileImage(image?: string): string {
+    if (!image || typeof image !== 'string') {
+      return '';
+    }
+    const trimmed = image.trim();
+    if (!trimmed) {
+      return '';
+    }
+    if (trimmed.startsWith('http')) {
+      return trimmed;
+    }
+    const baseUrl = environment.apiURL.endsWith('/') ? environment.apiURL.slice(0, -1) : environment.apiURL;
+    const imagePath = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+    return `${baseUrl}${imagePath}`;
   }
 
   loadMonthTimesheets() {
