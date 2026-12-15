@@ -1076,12 +1076,18 @@ async function runPayroll(year, month, runBy = null) {
       let esiAmountEr = 0.0;
       const ESI_THRESHOLD = 21000;
 
-      // Use full monthly CTC for ESI calculation if there is ANY LOP, ensuring the amount stays "same"
+      // Use full monthly CTC & full-month PF Employer for ESI calculation when LOP applies
+      const payableRatio = Number(s.working_days || 0) > 0
+        ? Math.max(0, Number(s.paid_days || 0)) / Number(s.working_days)
+        : 1;
+      const fullPfErForEsi = (Number(s.lop_days) > 0 && payableRatio > 0)
+        ? Math.round(pfAmountEr / payableRatio)
+        : pfAmountEr;
       const esiGrossBase = (Number(s.lop_days) > 0) ? (monthlyCtc) : gross;
 
       if (esiGrossBase <= ESI_THRESHOLD) {
-        esiAmountEr = Math.ceil((esiGrossBase - pfAmountEr) * 3.25 / 103.25);
-        esiAmountEmp = Math.ceil((esiGrossBase - pfAmountEr - esiAmountEr) * 0.0075);
+        esiAmountEr = Math.ceil((esiGrossBase - fullPfErForEsi) * 3.25 / 103.25);
+        esiAmountEmp = Math.ceil((esiGrossBase - fullPfErForEsi - esiAmountEr) * 0.0075);
       }
 
       // Update computed results to ensure they are picked up in breakups and correctly subtracted

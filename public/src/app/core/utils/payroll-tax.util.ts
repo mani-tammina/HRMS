@@ -139,9 +139,11 @@ export function applyAnnualCtcProfTaxToPreview(employees: any[]): any[] {
             : (emp.pf_employee || 0)
       ) || 0;
 
-      const effectiveMonthlyCtc = monthlyCtc * prorationFactor;
-      nextEsiEr = getMonthlyEsiEmployer(effectiveMonthlyCtc, monthlyPfEr);
-      nextEsiEe = getMonthlyEsiEmployee(effectiveMonthlyCtc, monthlyPfEr, nextEsiEr);
+      const fullMonthlyPfEr = prorationFactor > 0 && prorationFactor < 1
+        ? Math.round(monthlyPfEr / prorationFactor)
+        : monthlyPfEr;
+      nextEsiEr = getMonthlyEsiEmployer(monthlyCtc, fullMonthlyPfEr);
+      nextEsiEe = getMonthlyEsiEmployee(monthlyCtc, fullMonthlyPfEr, nextEsiEr);
 
       if (esiErIndex >= 0) {
         comps[esiErIndex] = { ...comps[esiErIndex], amount: nextEsiEr };
@@ -158,7 +160,7 @@ export function applyAnnualCtcProfTaxToPreview(employees: any[]): any[] {
     };
 
     const saIndex = comps.findIndex((c: any) => isSpecialAllowance(c.code, c.name));
-    const saDelta = saIndex >= 0 && prorationFactor === 1 ? Math.round(prevEsiEr - nextEsiEr) : 0;
+    const saDelta = saIndex >= 0 ? Math.round(prevEsiEr - nextEsiEr) : 0;
 
     if (saIndex >= 0 && saDelta !== 0) {
       comps[saIndex] = { ...comps[saIndex], amount: Math.max(0, (Number(comps[saIndex].amount) || 0) + saDelta) };

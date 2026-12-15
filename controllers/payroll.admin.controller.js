@@ -529,6 +529,22 @@ async function calculateDryRunFinancials(c, year, month) {
         amt = isErComp
           ? Number(empOverrides.lwf.employer_override_amount || 0)
           : Number(empOverrides.lwf.employee_override_amount || 0);
+      } else if (isEsiComp && calculation_type === 'PERCENTAGE') {
+        const pfErForEsi = fullMonthlyBasic > 0
+          ? Math.round(fullMonthlyBasic * 0.12)
+          : (proRataFactor > 0
+            ? Math.round((Number(computed['PF_ER'] ?? computed['PF_EMPLOYER'] ?? computed['PF_EMP'] ?? computed['PF_DEDUCT'] ?? 0) || 0) / proRataFactor)
+            : 0);
+        if (monthlyGross <= 21000) {
+          if (isErComp) {
+            amt = Math.ceil(Math.max(0, monthlyGross - pfErForEsi) * 3.25 / 103.25);
+          } else {
+            const esiErAmt = computed['ESI_ER'] !== undefined
+              ? Number(computed['ESI_ER'])
+              : Math.ceil(Math.max(0, monthlyGross - pfErForEsi) * 3.25 / 103.25);
+            amt = Math.ceil(Math.max(0, monthlyGross - pfErForEsi - esiErAmt) * 0.0075);
+          }
+        }
       } else if (calculation_type === 'PERCENTAGE') {
         if (percentage_of_code && computed[percentage_of_code] !== undefined) {
           // If percentage of another component (e.g. PF = 12% of BASIC):
