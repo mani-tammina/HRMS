@@ -21,18 +21,76 @@
 /* Google Fonts — Inter (300 Light · 400 Regular · 500 Medium · 600 SemiBold · 700 Bold · 800 ExtraBold · 900 Black) */
 @import url('https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,300;0,14..32,400;0,14..32,500;0,14..32,600;0,14..32,700;0,14..32,800;0,14..32,900;1,14..32,400;1,14..32,500&display=swap');
 
-html.md {
+:root,
+html,
+html.md,
+html.ios {
+  --ion-font-family: #{$font-primary};
   --ion-default-font: #{$font-primary};
 }
 
 html,
 body {
   font-family: $font-primary;
+  font-size: $fs-body;
+  line-height: $lh-normal;
   color: $color-text-primary;
   background-color: $color-bg-page;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   font-feature-settings: 'cv11', 'ss01'; // Inter optical features
+}
+
+/* Global Typography Hierarchy — Headers, Side Headers & Body */
+h1, h2, h3, h4, h5, h6,
+p, span, div, label, a, li,
+button, input, textarea, select,
+table, th, td,
+ion-title, ion-label, ion-button, ion-input, ion-textarea, ion-select, ion-chip, ion-badge {
+  font-family: $font-primary;
+}
+
+h1 {
+  font-size: $fs-heading-xl;
+  font-weight: $fw-bold;
+  line-height: $lh-tight;
+  letter-spacing: $ls-tight;
+}
+
+h2 {
+  font-size: $fs-heading-lg;
+  font-weight: $fw-bold;
+  line-height: $lh-snug;
+}
+
+h3 {
+  font-size: $fs-heading-md;
+  font-weight: $fw-semibold;
+  line-height: $lh-snug;
+}
+
+h4 {
+  font-size: $fs-heading-sm;
+  font-weight: $fw-semibold;
+  line-height: $lh-normal;
+}
+
+h5, h6 {
+  font-size: $fs-body;
+  font-weight: $fw-semibold;
+  line-height: $lh-normal;
+}
+
+p {
+  font-size: $fs-body;
+  font-weight: $fw-regular;
+  line-height: $lh-normal;
+}
+
+ion-toolbar ion-title {
+  font-size: $fs-heading-md;
+  font-weight: $fw-bold;
+  line-height: $lh-snug;
 }
 
 /* =================== INTER TYPOGRAPHY UTILITIES =================== */

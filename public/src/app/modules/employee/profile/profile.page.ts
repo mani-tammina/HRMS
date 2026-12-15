@@ -74,20 +74,12 @@ export class ProfilePage implements OnInit, OnDestroy {
   }
 
   /**
-   * Returns true only if the viewer has the HR/Admin role OR is the direct reporting manager of the viewed employee.
+   * Returns true only if the viewer is viewing their own profile OR has the HR role.
    */
   get canViewLeaves(): boolean {
+    if (this.isOwnProfile) return true;
     const userRole = this.routeGuardService.userRole?.toLowerCase() || '';
-    if (userRole === 'hr' || userRole === 'admin') return true;
-
-    // Manager check: only allow if logged-in user is the direct reporting manager of the viewed employee
-    const reportingManagerId = this.currentEmployee?.reporting_manager_id;
-    if (this.myEmployeeId && reportingManagerId &&
-      Number(this.myEmployeeId) === Number(reportingManagerId)) {
-      return true;
-    }
-
-    return false;
+    return userRole === 'hr';
   }
 
   /**

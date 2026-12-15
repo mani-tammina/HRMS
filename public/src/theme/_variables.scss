@@ -10,8 +10,8 @@
 // 1. FONT FAMILY TOKENS
 // ─────────────────────────────────────────────
 
-$font-primary: 'Inter', ;
-$font-display: 'Inter';
+$font-primary: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+$font-display: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 $font-mono: 'JetBrains Mono', 'Courier New', monospace;
 
 // Font weight scale
@@ -251,17 +251,17 @@ $bp-2xl: 1440px;
 // 5. TYPE SCALE
 // ─────────────────────────────────────────────
 
-$fs-display: clamp(1.75rem, 3vw + 0.5rem, 3rem);
-$fs-heading-xl: clamp(1.375rem, 2vw + 0.5rem, 1.25rem);
-$fs-heading-lg: clamp(1.125rem, 1.5vw + 0.3rem, 1.75rem);
-$fs-heading-md: clamp(1rem, 1vw + 0.25rem, 1.375rem);
-$fs-heading-sm: clamp(0.9375rem, 0.75vw + 0.2rem, 1.25rem);
-$fs-body: clamp(0.875rem, 0.5vw + 0.5rem, 1rem);
-$fs-body-lg: clamp(0.9375rem, 0.4vw + 0.6rem, 1.0625rem);
-$fs-small: clamp(0.75rem, 0.3vw + 0.4rem, 0.8125rem);
-$fs-xs: clamp(0.625rem, 0.2vw + 0.3rem, 0.75rem);
-$fs-table: clamp(0.75rem, 0.4vw + 0.45rem, 0.8125rem);
-$fs-nav-label: clamp(0.5625rem, 0.3vw + 0.2rem, 0.6875rem);
+$fs-display: clamp(1.75rem, 2.5vw + 0.5rem, 2.5rem);       // 28px -> 40px (Hero / Display)
+$fs-heading-xl: clamp(1.5rem, 1.8vw + 0.4rem, 2rem);       // 24px -> 32px (Page H1)
+$fs-heading-lg: clamp(1.25rem, 1.2vw + 0.3rem, 1.5rem);    // 20px -> 24px (Section H2)
+$fs-heading-md: clamp(1.0625rem, 0.8vw + 0.25rem, 1.25rem); // 17px -> 20px (Side / Card H3)
+$fs-heading-sm: clamp(0.9375rem, 0.5vw + 0.2rem, 1.0625rem); // 15px -> 17px (Sub-header H4)
+$fs-body-lg: clamp(0.9375rem, 0.4vw + 0.55rem, 1rem);      // 15px -> 16px (Lead body)
+$fs-body: clamp(0.875rem, 0.3vw + 0.55rem, 0.9375rem);     // 14px -> 15px (Default body)
+$fs-small: clamp(0.75rem, 0.25vw + 0.45rem, 0.8125rem);    // 12px -> 13px (Captions / Labels)
+$fs-xs: clamp(0.6875rem, 0.2vw + 0.35rem, 0.75rem);        // 11px -> 12px (Micro / Badges)
+$fs-table: clamp(0.75rem, 0.25vw + 0.45rem, 0.8125rem);    // 12px -> 13px (Table cells)
+$fs-nav-label: clamp(0.625rem, 0.2vw + 0.25rem, 0.6875rem); // 10px -> 11px (Sidebar nav)
 
 // Icon sizes
 $icon-sm: 1rem;

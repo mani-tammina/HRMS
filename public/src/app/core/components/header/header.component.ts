@@ -200,8 +200,16 @@ export class HeaderComponent implements OnInit, OnDestroy {
 
   async viewProfile() {
     await this.dismissProfilePopover();
-    // Use root navigation so Ionic clears any stacked forward views and transitions smoothly
-    await this.navCtrl.navigateRoot(['/profile'], { queryParams: {} });
+    const myId =
+      this.currentEmployee?.id ||
+      this.currentEmployee?.employee_id ||
+      this.currentEmployee?.data?.id ||
+      (Array.isArray(this.currentEmployee?.data) ? this.currentEmployee.data[0]?.id : null);
+
+    // Navigate to the current user's profile (passing their id ensures queryParams updates even if already viewing another /profile?id=...)
+    await this.navCtrl.navigateRoot(['/profile'], {
+      queryParams: myId ? { id: myId } : {}
+    });
   }
 
   onSearch() {
