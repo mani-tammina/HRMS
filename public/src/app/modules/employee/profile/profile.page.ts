@@ -90,6 +90,15 @@ export class ProfilePage implements OnInit, OnDestroy {
     return false;
   }
 
+  /**
+   * Returns true only if the viewer is viewing their own profile OR has the HR role.
+   */
+  get canViewTopActions(): boolean {
+    if (this.isOwnProfile) return true;
+    const userRole = this.routeGuardService.userRole?.toLowerCase() || '';
+    return userRole === 'hr';
+  }
+
   constructor(
     private route: ActivatedRoute,
     private employeeService: EmployeeService,
