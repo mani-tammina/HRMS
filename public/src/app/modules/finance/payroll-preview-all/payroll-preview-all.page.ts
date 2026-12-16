@@ -3,7 +3,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
 import { PayrollApiService, PayrollPreviewResponse } from '../../../core/services/payroll-api.service';
 import { ToasterService } from '../../../core/services/toaster.service';
-import { applyAnnualCtcProfTaxToPreview, getProratedRemunerationAmount, getWorkingDays } from '../../../core/utils/payroll-tax.util';
+import { applyAnnualCtcProfTaxToPreview, getProratedRemunerationAmount, getWorkingDays, sortEmployeesById } from '../../../core/utils/payroll-tax.util';
 import { ViewChild } from '@angular/core';
 
 @Component({
@@ -64,7 +64,7 @@ export class PayrollPreviewAllPage implements OnInit {
       next: (res) => {
         this.previewData = res;
         const newItems = applyAnnualCtcProfTaxToPreview(res.data?.detailedPreview || []);
-        this.fullDetailedPreview = [...this.fullDetailedPreview, ...newItems];
+        this.fullDetailedPreview = sortEmployeesById([...this.fullDetailedPreview, ...newItems]);
 
         this.isPreviewing = false;
 

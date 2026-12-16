@@ -13,7 +13,7 @@ import {
   V2RunSummary
 } from '../../../core/services/payroll-api.service';
 import { ToasterService } from '../../../core/services/toaster.service';
-import { applyAnnualCtcProfTaxToPreview, applyDojProrationToPreview, enrichPreviewWithExitDates, getMonthlyCtcAmount, getProratedRemunerationAmount, getWorkingDays } from '../../../core/utils/payroll-tax.util';
+import { applyAnnualCtcProfTaxToPreview, applyDojProrationToPreview, compareEmployeeIds, enrichPreviewWithExitDates, getMonthlyCtcAmount, getProratedRemunerationAmount, getWorkingDays, sortEmployeesById } from '../../../core/utils/payroll-tax.util';
 
 // Step definitions — 6-step flow: Run → Summary → Preview → Validate → Lock → Paid
 type StepKey = 'run' | 'summary' | 'preview' | 'validate' | 'lock' | 'paid';
@@ -459,22 +459,62 @@ export class PayrollProcessPage implements OnInit {
     }
 
     this.payrollApi.exportRunExcel(runId).subscribe({
-      next: (blob) => {
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `Payroll_Run_${runId}_Details.xlsx`;
-        document.body.appendChild(a);
-        a.click();
-        window.URL.revokeObjectURL(url);
-        a.remove();
-        this.toaster.showSuccess('Report downloaded successfully.');
-      },
-      error: (err) => {
-        this.toaster.showError('Failed to download report.');
-        console.error(err);
-      }
-    });
+        next: async (blob) => {
+          const filename = `Payroll_Run_${runId}_Details.xlsx`;
+          try {
+            const buffer = await blob.arrayBuffer();
+            const wb = XLSX.read(buffer, { type: 'array' });
+
+            wb.SheetNames.forEach((sheetName) => {
+              const ws = wb.Sheets[sheetName];
+              const rows = XLSX.utils.sheet_to_json<any[]>(ws, { header: 1, defval: '' });
+              if (rows.length <= 2) return;
+
+              const headerIdx = rows.findIndex((row) =>
+                row.some((cell) => /^(employee\s*(id|no|number|code)|emp\s*(id|no|code))$/i.test(String(cell || '').trim()))
+              );
+              if (headerIdx === -1) return;
+
+              const headerRow = rows[headerIdx];
+              const empColIdx = headerRow.findIndex((cell) =>
+                /^(employee\s*(id|no|number|code)|emp\s*(id|no|code))$/i.test(String(cell || '').trim())
+              );
+              if (empColIdx === -1) return;
+
+              const prefixRows = rows.slice(0, headerIdx + 1);
+              const bodyRows = rows.slice(headerIdx + 1);
+              const isTotalRow = (row: any[]) =>
+                row.slice(0, 4).some((cell) => /^(total|grand\s*total)$/i.test(String(cell || '').trim()));
+
+              const dataRows = bodyRows.filter((r) => !isTotalRow(r) && r.some((c) => String(c ?? '').trim() !== ''));
+              const trailingRows = bodyRows.filter((r) => isTotalRow(r));
+
+              dataRows.sort((a, b) => compareEmployeeIds(String(a[empColIdx] || ''), String(b[empColIdx] || '')));
+
+              const sortedSheet = XLSX.utils.aoa_to_sheet([...prefixRows, ...dataRows, ...trailingRows]);
+              if (ws['!cols']) sortedSheet['!cols'] = ws['!cols'];
+              if (ws['!merges']) sortedSheet['!merges'] = ws['!merges'];
+              wb.Sheets[sheetName] = sortedSheet;
+            });
+
+            XLSX.writeFile(wb, filename);
+          } catch {
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(url);
+            a.remove();
+          }
+          this.toaster.showSuccess('Report downloaded successfully.');
+        },
+          error: (err) => {
+            this.toaster.showError('Failed to download report.');
+            console.error(err);
+          }
+      });
   }
 
   // ═══════════════════════════════════════════════════════════
@@ -539,66 +579,67 @@ export class PayrollProcessPage implements OnInit {
       return;
     }
 
-    const data = this.reconciliationData.excludedEmployees.map((emp: any, idx: number) => ({
-      'S.No': idx + 1,
-      'Employee Code': emp.employeeNumber,
-      'Employee Name': emp.fullName,
-      'Department': emp.department,
-      'Designation': emp.designation,
-      'Date of Joining': emp.dateJoined || '',
-      'Month Attendance (Days)': emp.attendanceDays,
-      'Attendance Policy': emp.attendancePolicy,
-      'Exclusion Category': emp.categoryLabel,
-      'Reason for Exclusion': emp.reason,
-      'Recommended Action': emp.action
-    }));
+      const sortedExcluded = sortEmployeesById(this.reconciliationData.excludedEmployees);
+      const data = sortedExcluded.map((emp: any, idx: number) => ({
+        'S.No': idx + 1,
+        'Employee Code': emp.employeeNumber,
+        'Employee Name': emp.fullName,
+        'Department': emp.department,
+        'Designation': emp.designation,
+        'Date of Joining': emp.dateJoined || '',
+        'Month Attendance (Days)': emp.attendanceDays,
+        'Attendance Policy': emp.attendancePolicy,
+        'Exclusion Category': emp.categoryLabel,
+        'Reason for Exclusion': emp.reason,
+        'Recommended Action': emp.action
+      }));
 
-    const ws: XLSX.WorkSheet = XLSX.utils.json_to_sheet(data);
-    const wb: XLSX.WorkBook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Excluded Employees');
+      const ws: XLSX.WorkSheet = XLSX.utils.json_to_sheet(data);
+      const wb: XLSX.WorkBook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Excluded Employees');
 
-    const colWidths = Object.keys(data[0] || {}).map(key => ({
-      wch: Math.max(key.length, 18)
-    }));
-    ws['!cols'] = colWidths;
+      const colWidths = Object.keys(data[0] || {}).map(key => ({
+        wch: Math.max(key.length, 18)
+      }));
+      ws['!cols'] = colWidths;
 
-    const filename = `Payroll_Exclusion_Reconciliation_${this.selectedMonth}.xlsx`;
-    XLSX.writeFile(wb, filename);
-    this.toaster.showSuccess(`Exported ${data.length} excluded employee records successfully`);
-  }
+      const filename = `Payroll_Exclusion_Reconciliation_${this.selectedMonth}.xlsx`;
+      XLSX.writeFile(wb, filename);
+      this.toaster.showSuccess(`Exported ${data.length} excluded employee records successfully`);
+    }
 
   /** Called when user clicks a run card in the list */
   selectRun(run: V2RunSummary) {
-    this.selectedRun = run;
-  }
+      this.selectedRun = run;
+    }
 
   // ═══════════════════════════════════════════════════════════
   // STEP 3 — PREVIEW:  POST /api/payroll/v2/runs/preview
   // ═══════════════════════════════════════════════════════════
 
   startPreview() {
-    const raw: string = this.previewForm.value.month;
-    this.previewMonth = raw.substring(0, 7);
-    const [year, month] = this.previewMonth.split('-').map(Number);
+      const raw: string = this.previewForm.value.month;
+      this.previewMonth = raw.substring(0, 7);
+      const [year, month] = this.previewMonth.split('-').map(Number);
 
-    this.isPreviewing = true;
-    this.previewData = null;
-    this.fullDetailedPreview = [];
-    this.previewPage = 1;
-    this.canLoadMorePreview = true;
+      this.isPreviewing = true;
+      this.previewData = null;
+      this.fullDetailedPreview = [];
+      this.previewPage = 1;
+      this.canLoadMorePreview = true;
 
-    this.loadPreviewData(year, month);
-  }
+      this.loadPreviewData(year, month);
+    }
 
-  loadPreviewData(year: number, month: number, event?: any) {
-    const monthStr = `${year}-${String(month).padStart(2, '0')}`;
-    forkJoin({
-      preview: this.payrollApi.previewPayroll({
-        year,
-        month,
-        page: this.previewPage,
-        limit: this.previewLimit
-      }),
+  loadPreviewData(year: number, month: number, event ?: any) {
+      const monthStr = `${year}-${String(month).padStart(2, '0')}`;
+      forkJoin({
+        preview: this.payrollApi.previewPayroll({
+          year,
+          month,
+          page: this.previewPage,
+          limit: this.previewLimit
+        }),
       exits: this.payrollApi.getNewJoineesExits(monthStr).pipe(catchError(() => of(null)))
     }).subscribe({
       next: ({ preview: res, exits }) => {
@@ -607,7 +648,7 @@ export class PayrollProcessPage implements OnInit {
         const newItems = applyAnnualCtcProfTaxToPreview(
           applyDojProrationToPreview(enriched, year, month)
         );
-        this.fullDetailedPreview = [...this.fullDetailedPreview, ...newItems];
+        this.fullDetailedPreview = sortEmployeesById([...this.fullDetailedPreview, ...newItems]);
 
         const pagination = (res as any).data?.pagination;
         if (!pagination || pagination.currentPage >= pagination.pages) {
@@ -989,175 +1030,176 @@ export class PayrollProcessPage implements OnInit {
       return 0;
     };
 
-    const data = employees.map((emp: any) => {
-      const basic = getComp(emp, 'Basic Salary', 'BASIC');
-      const hra = getComp(emp, 'House Rent Allowance', 'HRA');
-      const medical = getComp(emp, 'Medical Allowance', 'MEDICAL');
-      const transport = getComp(emp, 'Transport Allowance', 'Conveyance Allowance', 'TRANSPORT ALLOWANCE', 'CONVEYANCE');
-      const special = getComp(emp, 'Special Allowance', 'SPECIAL');
-      const bonus = getComp(emp, 'Bonus / Incentive', 'BONUS') || Number(emp.bonus || 0);
-      const arrears = getComp(emp, 'Salary Arrears', 'ARREAR') || Number(emp.arrears || 0);
-      const overtime = getComp(emp, 'Overtime Payment', 'OVERTIME') || Number(emp.overtime || 0);
+      const sortedEmployees = sortEmployeesById(employees);
+      const data = sortedEmployees.map((emp: any) => {
+        const basic = getComp(emp, 'Basic Salary', 'BASIC');
+        const hra = getComp(emp, 'House Rent Allowance', 'HRA');
+        const medical = getComp(emp, 'Medical Allowance', 'MEDICAL');
+        const transport = getComp(emp, 'Transport Allowance', 'Conveyance Allowance', 'TRANSPORT ALLOWANCE', 'CONVEYANCE');
+        const special = getComp(emp, 'Special Allowance', 'SPECIAL');
+        const bonus = getComp(emp, 'Bonus / Incentive', 'BONUS') || Number(emp.bonus || 0);
+        const arrears = getComp(emp, 'Salary Arrears', 'ARREAR') || Number(emp.arrears || 0);
+        const overtime = getComp(emp, 'Overtime Payment', 'OVERTIME') || Number(emp.overtime || 0);
 
-      const grossA = Number(emp.total_earnings || 0);
-      const pfEmployee = this.getEmployeePf(emp);
-      const pfEmployer = this.getEmployerPf(emp);
-      const esiEmployee = this.getEmployeeEsi(emp);
-      const esiEmployer = this.getEmployerEsi(emp);
-      const totalContributionsB = pfEmployee + esiEmployee;
-      const total = grossA + pfEmployer + esiEmployer;
+        const grossA = Number(emp.total_earnings || 0);
+        const pfEmployee = this.getEmployeePf(emp);
+        const pfEmployer = this.getEmployerPf(emp);
+        const esiEmployee = this.getEmployeeEsi(emp);
+        const esiEmployer = this.getEmployerEsi(emp);
+        const totalContributionsB = pfEmployee + esiEmployee;
+        const total = grossA + pfEmployer + esiEmployer;
 
-      const profTax = Number(emp.professional_tax !== undefined ? emp.professional_tax : getComp(emp, 'Professional Tax', 'PROF_TAX', 'PT'));
-      const incomeTax = Number(emp.tds !== undefined ? emp.tds : getComp(emp, 'Income Tax', 'INCOME_TAX', 'TDS'));
-      const baseDeductionsC = Math.max(0, Number(emp.total_deductions || 0) - totalContributionsB);
-      const totalDeductionsC = emp.tds !== undefined ? baseDeductionsC : Math.max(baseDeductionsC, profTax + incomeTax);
-      const netPayABC = grossA - totalContributionsB - totalDeductionsC;
+        const profTax = Number(emp.professional_tax !== undefined ? emp.professional_tax : getComp(emp, 'Professional Tax', 'PROF_TAX', 'PT'));
+        const incomeTax = Number(emp.tds !== undefined ? emp.tds : getComp(emp, 'Income Tax', 'INCOME_TAX', 'TDS'));
+        const baseDeductionsC = Math.max(0, Number(emp.total_deductions || 0) - totalContributionsB);
+        const totalDeductionsC = emp.tds !== undefined ? baseDeductionsC : Math.max(baseDeductionsC, profTax + incomeTax);
+        const netPayABC = grossA - totalContributionsB - totalDeductionsC;
 
-      const cashAdvanceD = Number(emp.cash_advance || 0);
-      const settlementE = 0;
-      const reimbursementF = Number(emp.base_reimbursements !== undefined ? emp.base_reimbursements : (emp.total_reimbursements || 0));
-      const totalNetPay = netPayABC + cashAdvanceD + settlementE + reimbursementF;
+        const cashAdvanceD = Number(emp.cash_advance || 0);
+        const settlementE = 0;
+        const reimbursementF = Number(emp.base_reimbursements !== undefined ? emp.base_reimbursements : (emp.total_reimbursements || 0));
+        const totalNetPay = netPayABC + cashAdvanceD + settlementE + reimbursementF;
 
-      const calDays = emp.calendar_days || 30;
-      const paidDays = emp.paid_days !== undefined ? emp.paid_days : calDays;
-      const workingDays = calDays;
-      const lopDays = (emp.lop_days !== undefined && emp.lop_days !== null)
-        ? Number(emp.lop_days)
-        : Math.max(0, calDays - paidDays);
+        const calDays = emp.calendar_days || 30;
+        const paidDays = emp.paid_days !== undefined ? emp.paid_days : calDays;
+        const workingDays = calDays;
+        const lopDays = (emp.lop_days !== undefined && emp.lop_days !== null)
+          ? Number(emp.lop_days)
+          : Math.max(0, calDays - paidDays);
 
-      // Lookup employee directory data for demographic details (fallback for empty fields)
-      const empNumKey = String(emp.employee_number || '').trim().toUpperCase();
-      const empIdKey = String(emp.employee_id || '');
-      const empInfo = empMap.get(empNumKey) || empMap.get(empIdKey) || {};
+        // Lookup employee directory data for demographic details (fallback for empty fields)
+        const empNumKey = String(emp.employee_number || '').trim().toUpperCase();
+        const empIdKey = String(emp.employee_id || '');
+        const empInfo = empMap.get(empNumKey) || empMap.get(empIdKey) || {};
 
-      const panNumber = emp.pan_number || empInfo.PANNumber || empInfo.pan_number || empInfo.pan || '';
-      const employmentStatus = emp.employment_status || empInfo.EmploymentStatus || empInfo.employment_status || 'Working';
-      const dateOfJoining = emp.date_of_joining || empInfo.DateJoined || empInfo.date_of_joining || empInfo.joining_date || '';
-      const gender = emp.gender || empInfo.Gender || empInfo.gender || '';
-      const dateOfBirth = emp.date_of_birth || empInfo.DateOfBirth || empInfo.date_of_birth || empInfo.dob || '';
-      const locId = empInfo.LocationId || emp.location_id;
-      const location = emp.location || (locId ? locMap.get(locId) : '') || empInfo.location_name || empInfo.Location || '';
+        const panNumber = emp.pan_number || empInfo.PANNumber || empInfo.pan_number || empInfo.pan || '';
+        const employmentStatus = emp.employment_status || empInfo.EmploymentStatus || empInfo.employment_status || 'Working';
+        const dateOfJoining = emp.date_of_joining || empInfo.DateJoined || empInfo.date_of_joining || empInfo.joining_date || '';
+        const gender = emp.gender || empInfo.Gender || empInfo.gender || '';
+        const dateOfBirth = emp.date_of_birth || empInfo.DateOfBirth || empInfo.date_of_birth || empInfo.dob || '';
+        const locId = empInfo.LocationId || emp.location_id;
+        const location = emp.location || (locId ? locMap.get(locId) : '') || empInfo.location_name || empInfo.Location || '';
 
-      return {
-        'Employee Number': emp.employee_number || '',
-        'Employee Name': emp.full_name || '',
-        'Job Title': emp.designation || '',
-        'PAN Number': panNumber,
-        'Employment Status': employmentStatus,
-        'Date Of Joining': dateOfJoining ? String(dateOfJoining).substring(0, 10) : '',
-        'Gender': gender,
-        'Date Of Birth': dateOfBirth ? String(dateOfBirth).substring(0, 10) : '',
-        'Location': location,
-        'Department': emp.department || '',
-        'Payroll Month': payrollMonthStr,
-        'Payroll Type': 'Regular',
-        'Status': 'ExecutedAsSalary',
-        'Status Description': 'ExecutedAsSalary',
-        'Actual Payable days': calDays,
-        'Working days': workingDays,
-        'Loss of Pay Days': lopDays,
-        'Days Payable': paidDays,
-        'Payable Units': `${paidDays}/${calDays} Days`,
-        'Remuneration Amount': `${getMonthlyCtcAmount(emp).toFixed(2)} / MONTH`,
-        'Basic': basic,
-        'HRA': hra,
-        'Medical Allowance': medical,
-        'Transport Allowance': transport,
-        'Special Allowance': special,
-        'Bonus': bonus,
-        'Arrears': arrears,
-        'Overtime': overtime,
-        'Gross(A)': grossA,
-        'PF - Employer': pfEmployer,
-        'ESI Employer': esiEmployer,
-        'Total': total,
-        'PF Employee': pfEmployee,
-        'ESI Employee': esiEmployee,
-        'Total Contributions(B)': totalContributionsB,
-        'Professional Tax': profTax,
-        'Income Tax': incomeTax,
-        'Total Deductions(C)': totalDeductionsC,
-        'Net Pay(A-B-C)': netPayABC,
-        'Cash Advance(D)': cashAdvanceD,
-        'Settlement Aganist Advance(E)': settlementE,
-        'Total Reimbursements(F)': reimbursementF,
-        'Total Net Pay(A-B-C+D+E+F)': totalNetPay
-      };
-    });
+        return {
+          'Employee Number': emp.employee_number || '',
+          'Employee Name': emp.full_name || '',
+          'Job Title': emp.designation || '',
+          'PAN Number': panNumber,
+          'Employment Status': employmentStatus,
+          'Date Of Joining': dateOfJoining ? String(dateOfJoining).substring(0, 10) : '',
+          'Gender': gender,
+          'Date Of Birth': dateOfBirth ? String(dateOfBirth).substring(0, 10) : '',
+          'Location': location,
+          'Department': emp.department || '',
+          'Payroll Month': payrollMonthStr,
+          'Payroll Type': 'Regular',
+          'Status': 'ExecutedAsSalary',
+          'Status Description': 'ExecutedAsSalary',
+          'Actual Payable days': calDays,
+          'Working days': workingDays,
+          'Loss of Pay Days': lopDays,
+          'Days Payable': paidDays,
+          'Payable Units': `${paidDays}/${calDays} Days`,
+          'Remuneration Amount': `${getMonthlyCtcAmount(emp).toFixed(2)} / MONTH`,
+          'Basic': basic,
+          'HRA': hra,
+          'Medical Allowance': medical,
+          'Transport Allowance': transport,
+          'Special Allowance': special,
+          'Bonus': bonus,
+          'Arrears': arrears,
+          'Overtime': overtime,
+          'Gross(A)': grossA,
+          'PF - Employer': pfEmployer,
+          'ESI Employer': esiEmployer,
+          'Total': total,
+          'PF Employee': pfEmployee,
+          'ESI Employee': esiEmployee,
+          'Total Contributions(B)': totalContributionsB,
+          'Professional Tax': profTax,
+          'Income Tax': incomeTax,
+          'Total Deductions(C)': totalDeductionsC,
+          'Net Pay(A-B-C)': netPayABC,
+          'Cash Advance(D)': cashAdvanceD,
+          'Settlement Aganist Advance(E)': settlementE,
+          'Total Reimbursements(F)': reimbursementF,
+          'Total Net Pay(A-B-C+D+E+F)': totalNetPay
+        };
+      });
 
-    const employeeCount = data.length;
+      const employeeCount = data.length;
 
-    if (data.length > 0) {
-      const sum = (key: string): number => {
-        const val = data.reduce((acc, row: any) => acc + (Number(row[key]) || 0), 0);
-        return Math.round(val * 100) / 100;
-      };
+      if (data.length > 0) {
+        const sum = (key: string): number => {
+          const val = data.reduce((acc, row: any) => acc + (Number(row[key]) || 0), 0);
+          return Math.round(val * 100) / 100;
+        };
 
-      const totalRow: any = {
-        'Employee Number': '',
-        'Employee Name': 'TOTAL',
-        'Job Title': '',
-        'PAN Number': '',
-        'Employment Status': '',
-        'Date Of Joining': '',
-        'Gender': '',
-        'Date Of Birth': '',
-        'Location': '',
-        'Department': '',
-        'Payroll Month': payrollMonthStr,
-        'Payroll Type': '',
-        'Status': '',
-        'Status Description': '',
-        'Actual Payable days': '',
-        'Working days': '',
-        'Loss of Pay Days': '',
-        'Days Payable': '',
-        'Payable Units': '',
-        'Remuneration Amount': '',
-        'Basic': sum('Basic'),
-        'HRA': sum('HRA'),
-        'Medical Allowance': sum('Medical Allowance'),
-        'Transport Allowance': sum('Transport Allowance'),
-        'Special Allowance': sum('Special Allowance'),
-        'Bonus': sum('Bonus'),
-        'Arrears': sum('Arrears'),
-        'Overtime': sum('Overtime'),
-        'Gross(A)': sum('Gross(A)'),
-        'PF - Employer': sum('PF - Employer'),
-        'ESI Employer': sum('ESI Employer'),
-        'Total': sum('Total'),
-        'PF Employee': sum('PF Employee'),
-        'ESI Employee': sum('ESI Employee'),
-        'Total Contributions(B)': sum('Total Contributions(B)'),
-        'Professional Tax': sum('Professional Tax'),
-        'Income Tax': sum('Income Tax'),
-        'Total Deductions(C)': sum('Total Deductions(C)'),
-        'Net Pay(A-B-C)': sum('Net Pay(A-B-C)'),
-        'Cash Advance(D)': sum('Cash Advance(D)'),
-        'Settlement Aganist Advance(E)': sum('Settlement Aganist Advance(E)'),
-        'Total Reimbursements(F)': sum('Total Reimbursements(F)'),
-        'Total Net Pay(A-B-C+D+E+F)': sum('Total Net Pay(A-B-C+D+E+F)')
-      };
+        const totalRow: any = {
+          'Employee Number': '',
+          'Employee Name': 'TOTAL',
+          'Job Title': '',
+          'PAN Number': '',
+          'Employment Status': '',
+          'Date Of Joining': '',
+          'Gender': '',
+          'Date Of Birth': '',
+          'Location': '',
+          'Department': '',
+          'Payroll Month': payrollMonthStr,
+          'Payroll Type': '',
+          'Status': '',
+          'Status Description': '',
+          'Actual Payable days': '',
+          'Working days': '',
+          'Loss of Pay Days': '',
+          'Days Payable': '',
+          'Payable Units': '',
+          'Remuneration Amount': '',
+          'Basic': sum('Basic'),
+          'HRA': sum('HRA'),
+          'Medical Allowance': sum('Medical Allowance'),
+          'Transport Allowance': sum('Transport Allowance'),
+          'Special Allowance': sum('Special Allowance'),
+          'Bonus': sum('Bonus'),
+          'Arrears': sum('Arrears'),
+          'Overtime': sum('Overtime'),
+          'Gross(A)': sum('Gross(A)'),
+          'PF - Employer': sum('PF - Employer'),
+          'ESI Employer': sum('ESI Employer'),
+          'Total': sum('Total'),
+          'PF Employee': sum('PF Employee'),
+          'ESI Employee': sum('ESI Employee'),
+          'Total Contributions(B)': sum('Total Contributions(B)'),
+          'Professional Tax': sum('Professional Tax'),
+          'Income Tax': sum('Income Tax'),
+          'Total Deductions(C)': sum('Total Deductions(C)'),
+          'Net Pay(A-B-C)': sum('Net Pay(A-B-C)'),
+          'Cash Advance(D)': sum('Cash Advance(D)'),
+          'Settlement Aganist Advance(E)': sum('Settlement Aganist Advance(E)'),
+          'Total Reimbursements(F)': sum('Total Reimbursements(F)'),
+          'Total Net Pay(A-B-C+D+E+F)': sum('Total Net Pay(A-B-C+D+E+F)')
+        };
 
-      data.push(totalRow);
+        data.push(totalRow);
+      }
+
+      const ws: XLSX.WorkSheet = XLSX.utils.json_to_sheet(data);
+      const wb: XLSX.WorkBook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Payroll Preview');
+
+      // Auto fit column widths
+      const colWidths = Object.keys(data[0] || {}).map(key => ({
+        wch: Math.max(key.length, 12)
+      }));
+      ws['!cols'] = colWidths;
+
+      const filename = `Payroll_Preview_${this.previewMonth || payrollMonthStr.replace(/\s+/g, '_')}.xlsx`;
+      XLSX.writeFile(wb, filename);
+      this.toaster.showSuccess(`Exported ${employeeCount} employees successfully`);
     }
 
-    const ws: XLSX.WorkSheet = XLSX.utils.json_to_sheet(data);
-    const wb: XLSX.WorkBook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Payroll Preview');
-
-    // Auto fit column widths
-    const colWidths = Object.keys(data[0] || {}).map(key => ({
-      wch: Math.max(key.length, 12)
-    }));
-    ws['!cols'] = colWidths;
-
-    const filename = `Payroll_Preview_${this.previewMonth || payrollMonthStr.replace(/\s+/g, '_')}.xlsx`;
-    XLSX.writeFile(wb, filename);
-    this.toaster.showSuccess(`Exported ${employeeCount} employees successfully`);
-  }
-
   trackByEmpId(index: number, item: any) {
-    return item.employee_id;
-  }
+      return item.employee_id;
+    }
 }

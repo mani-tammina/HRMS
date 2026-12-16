@@ -478,3 +478,43 @@ export function enrichPreviewWithExitDates(employees: any[], exitsRes: any): any
     };
   });
 }
+
+/**
+ * Extracts a normalized employee code/ID string from common payroll/employee object shapes.
+ */
+export function extractEmployeeCode(item: any): string {
+  const raw =
+    item?.employee_number ??
+    item?.employeeNumber ??
+    item?.EmployeeNumber ??
+    item?.employee_code ??
+    item?.EmployeeCode ??
+    item?.emp_code ??
+    item?.empCode ??
+    item?.code ??
+    '';
+  return String(raw).trim();
+}
+
+/**
+ * Natural numeric-aware comparator for Employee IDs (e.g. STSS-001, STSS-002, ..., STSS-010).
+ * Empty values are placed at the end.
+ */
+export function compareEmployeeIds(aId: string, bId: string): number {
+  const a = String(aId || '').trim();
+  const b = String(bId || '').trim();
+  if (!a && !b) return 0;
+  if (!a) return 1;
+  if (!b) return -1;
+  return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+}
+
+/**
+ * Returns a new array sorted ascending by Employee ID (STSS-001, STSS-002, ...).
+ */
+export function sortEmployeesById<T>(list: T[]): T[] {
+  if (!Array.isArray(list) || list.length <= 1) {
+    return Array.isArray(list) ? [...list] : [];
+  }
+  return [...list].sort((a, b) => compareEmployeeIds(extractEmployeeCode(a), extractEmployeeCode(b)));
+}

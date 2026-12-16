@@ -6,7 +6,7 @@ import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { PayrollApiService } from '../../../core/services/payroll-api.service';
 import { ToasterService } from '../../../core/services/toaster.service';
-import { applyAnnualCtcProfTaxToPreview, applyDojProrationToPreview, enrichPreviewWithExitDates } from '../../../core/utils/payroll-tax.util';
+import { applyAnnualCtcProfTaxToPreview, applyDojProrationToPreview, enrichPreviewWithExitDates, sortEmployeesById } from '../../../core/utils/payroll-tax.util';
 
 export interface BankSummaryItem {
   name: string;
@@ -121,20 +121,20 @@ export class PaymentPreviewPage implements OnInit {
       preview: preview$,
       exits: this.payrollApi.getNewJoineesExits(this.selectedMonth).pipe(catchError(() => of(null)))
     }).subscribe({
-        next: ({ batches: res, preview, exits }) => {
-          this.isLoading = false;
-          if (res && res.success && res.data) {
-            this.batchData = this.filterPayingEmployees(res.data, preview, exits);
-          } else {
-            this.toaster.showError('Unable to load payment batches');
-          }
-        },
-          error: (err) => {
-            this.isLoading = false;
-            console.error('Error fetching payment batches:', err);
-            this.toaster.showError(err?.error?.error || 'Failed to load payment preview');
-          }
-      });
+      next: ({ batches: res, preview, exits }) => {
+        this.isLoading = false;
+        if (res && res.success && res.data) {
+          this.batchData = this.filterPayingEmployees(res.data, preview, exits);
+        } else {
+          this.toaster.showError('Unable to load payment batches');
+        }
+      },
+      error: (err) => {
+        this.isLoading = false;
+        console.error('Error fetching payment batches:', err);
+        this.toaster.showError(err?.error?.error || 'Failed to load payment preview');
+      }
+    });
   }
 
   private filterPayingEmployees(data: PaymentBatchesData, previewRes: any, exitsRes?: any): PaymentBatchesData {
@@ -307,9 +307,10 @@ export class PaymentPreviewPage implements OnInit {
       ? (this.batchData?.nonBatchedEmployees || [])
       : (this.batchData?.batchedEmployees || []);
 
-    const employees = bank
+    const filtered = bank
       ? sourceList.filter(e => (e.bank_name || 'Other') === bank)
       : sourceList;
+    const employees = sortEmployeesById(filtered);
 
     if (!employees.length) {
       this.toaster.showWarning(`No paying employees found for ${bank ? bank + ' in ' : ''}${this.selectedMonth}.`);
