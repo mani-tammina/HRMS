@@ -1,6 +1,6 @@
 import { Component, OnInit, OnDestroy, ChangeDetectorRef, HostListener, ViewChild } from '@angular/core';
 import { Router } from '@angular/router';
-import { IonPopover, NavController } from '@ionic/angular';
+import { IonPopover, MenuController, NavController } from '@ionic/angular';
 import { Subject, takeUntil } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { EmployeeService } from '../../services/employee.service';
@@ -8,6 +8,7 @@ import { AuthService } from '../../services/auth.service';
 import { RouteGuardService } from '../../services/route-guard.service';
 import { AdminService } from '../../services/admin.service';
 import { BrandingService } from '../../services/branding.service';
+import { SidebarService } from '../../services/sidebar.service';
 
 @Component({
   selector: 'app-header',
@@ -80,6 +81,7 @@ export class HeaderComponent implements OnInit, OnDestroy {
   env: string = '';
   isAdmin: boolean = false;
   isAuthenticated: boolean = false;
+  isSidebarOpen: boolean = true;
 
   // Master Data
   departments: any[] = [];
@@ -94,13 +96,30 @@ export class HeaderComponent implements OnInit, OnDestroy {
     private routeGuardService: RouteGuardService,
     private authService: AuthService,
     private brandingService: BrandingService,
+    private sidebarService: SidebarService,
+    private menuController: MenuController,
     private cdr: ChangeDetectorRef
   ) { }
+
+  toggleSidebar() {
+    if (window.innerWidth < 768) {
+      this.menuController.toggle();
+    } else {
+      this.sidebarService.toggle();
+    }
+  }
 
   ngOnInit() {
     this.env = environment.apiURL.startsWith('http') ? environment.apiURL : `${environment.apiURL}`;
     this.isAdmin = this.routeGuardService.userRole?.toLowerCase() === 'admin';
     this.filteredQuickActions = this.quickActions;
+
+    this.sidebarService.isOpen$
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(open => {
+        this.isSidebarOpen = open;
+        this.cdr.detectChanges();
+      });
 
     // Listen to reactive company branding updates (uploaded logo)
     this.brandingService.logoUrl$

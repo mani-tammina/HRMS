@@ -1,849 +1,838 @@
 <ion-content [fullscreen]="true" class="dashboard-content">
-  <ion-grid class="ion-margin main-block">
-    <ion-row>
-      <ion-col size="12" class="welcome-block">
-        <ion-card class="welcome-card-premium">
-          <div class="glass-overlay"></div>
-          <div class="glow-flare flare-1"></div>
-          <div class="glow-flare flare-2"></div>
+  <div class="dashboard-container">
 
-          <div class="welcome-main-layout">
-            <div class="welcome-left-panel">
-              <div class="user-profile-group">
-                <div class="premium-avatar-wrapper">
-                  <div class="avatar-glow"></div>
-                  <img *ngIf="currentEmployee" [src]="profileImageUrl" class="premium-avatar-img" alt="Profile"
-                    fetchpriority="high" loading="eager" onerror="this.src='assets/Profile_Picture.png'">
-                  <div class="premium-avatar-placeholder" *ngIf="!currentEmployee || !profileImageUrl">
-                    <ion-icon name="person"></ion-icon>
-                  </div>
-                </div>
+    <!-- ═══ TOP WELCOME BANNER ═══ -->
+    <section class="welcome-banner">
+      <div class="banner-decor-waves" aria-hidden="true">
+        <svg viewBox="0 0 1200 160" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="bannerCurveLeft" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#93c5fd" stop-opacity="0.35" />
+              <stop offset="100%" stop-color="#c4b5fd" stop-opacity="0.22" />
+            </linearGradient>
+            <linearGradient id="bannerCurveMid" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#a5b4fc" stop-opacity="0.28" />
+              <stop offset="100%" stop-color="#818cf8" stop-opacity="0.45" />
+            </linearGradient>
+            <linearGradient id="bannerCurveRight" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#a78bfa" stop-opacity="0.38" />
+              <stop offset="100%" stop-color="#60a5fa" stop-opacity="0.52" />
+            </linearGradient>
+          </defs>
+          <!-- Subtle window light behind desk -->
+          <g opacity="0.55">
+            <rect x="565" y="0" width="96" height="118" rx="4" fill="#ffffff" fill-opacity="0.55" />
+            <line x1="613" y1="0" x2="613" y2="118" stroke="#dbeafe" stroke-width="3" />
+            <line x1="565" y1="54" x2="661" y2="54" stroke="#dbeafe" stroke-width="3" />
+          </g>
+          <!-- Flowing organic background waves -->
+          <path d="M0,125 C180,95 290,155 470,118 C640,82 770,148 960,92 C1060,62 1140,78 1200,56 L1200,160 L0,160 Z"
+            fill="url(#bannerCurveLeft)" />
+          <path d="M220,160 C350,110 470,70 610,108 C750,145 810,20 960,12 C1070,6 1150,28 1200,18 L1200,160 Z"
+            fill="url(#bannerCurveMid)" />
+          <path d="M740,160 C820,85 900,32 1030,24 C1110,19 1165,36 1200,26 L1200,160 Z"
+            fill="url(#bannerCurveRight)" />
+          <path d="M0,160 C110,122 210,128 320,160 Z" fill="rgba(147, 197, 253, 0.25)" />
+        </svg>
+      </div>
 
-                <div class="premium-user-details">
-                  <p class="premium-greeting">{{ greeting }}</p>
-                  <div class="premium-name-row">
-                    <h2 class="premium-name">{{ currentEmployee?.FullName || 'User' }}</h2>
-                    <span *ngIf="getStatusLabel()" class="premium-status-badge">{{ getStatusLabel() }}</span>
-                  </div>
-                  <p class="premium-meta-info">
-                    {{ todayDate }} &nbsp;•&nbsp;
-                    <span class="site-name" *ngIf="currentEmployee">{{ currentEmployee.location_name }}</span>
-                  </p>
-                  <div class="premium-action-row">
-                    <button class="glass-action-btn" *ngIf="!isCEO()" (click)="attendance()">
-                      <img src="../../../../assets/attendance.png" width="16" height="16" />
-                      <span>My Attendance</span>
-                    </button>
+      <div class="banner-left">
+        <div class="banner-avatar-wrap">
+          <img *ngIf="currentEmployee" [src]="profileImageUrl" class="banner-avatar" alt="Profile" fetchpriority="high"
+            loading="eager" onerror="this.src='assets/Profile_Picture.png'">
+          <div class="banner-avatar-fallback" *ngIf="!currentEmployee || !profileImageUrl">
+            <ion-icon name="person"></ion-icon>
+          </div>
+        </div>
 
-                    <button class="glass-action-btn" *ngIf="!isCEO()" (click)="leaves()">
-                      <img src="../../../../assets/leave.png" width="16" height="16" />
-                      <span>Apply Leave</span>
-                    </button>
+        <div class="banner-greeting-group">
+          <p class="banner-greeting">{{ greeting }}</p>
+          <h1 class="banner-user-name">
+            {{ currentEmployee?.FullName || 'User' }}
+          </h1>
+          <div class="banner-meta-chips">
+            <span class="banner-date-chip">{{ todayDate }}</span>
+            <span class="banner-loc-chip" *ngIf="currentEmployee?.location_name">
+              • {{ currentEmployee.location_name }}
+            </span>
+          </div>
+        </div>
+      </div>
 
-                    <button class="glass-action-btn" (click)="myteam()">
-                      <img src="../../../../assets/team.png" width="16" height="16" />
-                      <span>My Team</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
+      <!-- 3D Desk Illustration Image -->
+      <div class="banner-illustration" aria-hidden="true">
+        <img src="assets/welcome-desk-illustration.png" alt="Workspace illustration" />
+      </div>
 
+      <!-- Quick Action Tiles on Banner Right -->
+      <div class="banner-actions">
+        <button type="button" class="banner-tile tile-attendance" *ngIf="!isCEO()" (click)="attendance()">
+          <div class="tile-icon">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.9"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path
+                d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04l.054-.09A13.916 13.916 0 0 0 8 11a4 4 0 1 1 8 0c0 1.017-.07 2.019-.203 3m-2.118 6.844A21.88 21.88 0 0 0 15.171 17m3.839 1.132c.645-2.266.99-4.659.99-7.132A8 8 0 0 0 8 4.07M3 15.364c.64-1.319 1-2.8 1-4.364 0-1.457.39-2.823 1.07-4" />
+            </svg>
+          </div>
+          <span>My Attendance</span>
+        </button>
 
+        <button type="button" class="banner-tile tile-leave" *ngIf="!isCEO()" (click)="leaves()">
+          <div class="tile-icon">
+            <ion-icon name="calendar-outline"></ion-icon>
+          </div>
+          <span>Apply Leave</span>
+        </button>
+
+        <button type="button" class="banner-tile tile-team" (click)="myteam()">
+          <div class="tile-icon">
+            <ion-icon name="people-outline"></ion-icon>
+          </div>
+          <span>My Team</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ═══ ROW 1: Today's Attendance | Workplace Overview | Leave Balance ═══ -->
+    <div class="dashboard-grid-row row-three-cols">
+
+      <!-- 1. Today's Attendance (Vibrant Blue Card) -->
+      <div class="dash-card attendance-hero-card">
+        <div class="att-card-header">
+          <div class="att-title-group">
+            <div class="att-icon-circle">
+              <ion-icon name="time-outline"></ion-icon>
             </div>
-
-
-            <div class="welcome-right-panel">
-              <div class="time-container">
-                <p class="time-label">Current Time</p>
-                <p class="premium-clock-display">{{ currentTime }}</p>
+            <div class="att-heading-col">
+              <div class="att-title-row">
+                <h3 class="att-title">Today's Attendance</h3>
+                <span class="att-status-pill" [ngClass]="getStatusClass()">
+                  <span class="pill-dot"></span>
+                  {{ getStatusLabel() }}
+                </span>
               </div>
-
-              <div class="premium-clock-action" *ngIf="!isCEO()">
-                <app-clock-button></app-clock-button>
-              </div>
+              <p class="att-subtitle">Your attendance, hours and working status</p>
             </div>
           </div>
-        </ion-card>
-
-      </ion-col>
-    </ion-row>
-
-    <ion-row class="dashboard-row">
-      <ion-col size="12" size-sm="12" size-md="12" size-lg="6" size-xl="6" class="dashboard-col">
-        <ion-card class="overview-block modern-overview-card">
-          <div class="card-header-row">
-            <div class="header-text">
-              <h3 class="overview-title">Today's Overview</h3>
-              <p class="overview-subtitle">Your attendance, progress, and status at a glance</p>
-            </div>
-            <!-- <div class="header-badge">
-              <span class="badge-pill">Attendance Rate • {{ attendanceRate }}% this month</span>
-            </div> -->
+          <div class="att-clock-action-wrap" *ngIf="!isCEO()">
+            <app-clock-button></app-clock-button>
           </div>
+        </div>
 
-          <div class="divider-line"></div>
-
-          <div class="card-body-grid">
-            <!-- Left Column -->
-            <div class="stats-left-col">
-              <div class="stat-item-row">
-                <span class="stat-label">Clock In</span>
-                <span class="stat-value bold-text">{{ formatClockTime(todayAttendance?.first_check_in) }}</span>
-              </div>
-
-              <div class="stat-item-row" *ngIf="todayAttendance?.last_check_out">
-                <span class="stat-label">Clock Out</span>
-                <span class="stat-value bold-text">{{ formatClockTime(todayAttendance?.last_check_out) }}</span>
-              </div>
-
-              <div class="stat-item-row">
-                <span class="stat-label">Status</span>
-                <span class="status-badge-pill" [ngClass]="getStatusClass()">{{ getStatusLabel() }}</span>
-              </div>
-
-              <div class="stat-item-row">
-                <span class="stat-label">Gross Hours</span>
-                <span class="stat-value bold-text">{{ formatGrossHours(todayAttendance?.gross_hours) }}</span>
-              </div>
-
-              <div class="stat-item-row effective-row">
-                <div class="effective-labels">
-                  <span class="stat-label">Effective Hours</span>
-                  <span class="stat-value">{{ formatGrossHours(todayAttendance?.total_work_hours || todayAttendance?.effective_hours) }}</span>
-                </div>
-                <!-- Custom segmented attendance visual bar -->
-                <div class="attendance-visual-wrap">
-                  <div class="attendance-bar" [class.empty-bar]="getAttendanceSegments(todayAttendance).length === 0">
-                    <ng-container *ngIf="getAttendanceSegments(todayAttendance).length > 0; else emptyBar">
-                      <div *ngFor="let seg of getAttendanceSegments(todayAttendance)" class="bar-segment"
-                        [class.seg-work]="seg.type === 'work'" [class.seg-break]="seg.type === 'break'"
-                        [style.width.%]="seg.widthPct">
-                      </div>
-                    </ng-container>
-                    <ng-template #emptyBar>
-                      <div class="bar-segment seg-empty" style="width:100%"></div>
-                    </ng-template>
-                  </div>
-                  <!-- Break duration hint -->
-                  <div class="bar-legend" *ngIf="getBreakHours(todayAttendance)">
-                    <span class="legend-dot dot-work"></span><span class="legend-lbl">Work</span>
-                    <span class="legend-dot dot-break"></span><span class="legend-lbl">Break {{
-                      getBreakHours(todayAttendance) }}</span>
-                  </div>
-                </div>
-              </div>
-
-              <div class="mode-pill-row">
-                <span class="mode-pill" style="text-transform: capitalize;">Mode : {{ todayAttendance?.work_mode || '--'
-                  }}</span>
-              </div>
-            </div>
-
-            <!-- Right Column -->
-            <div class="stats-right-col">
-              <!-- Card 1: This Week -->
-              <!-- <div class="info-mini-card">
-                <div class="mini-card-content">
-                  <span class="mini-card-label">Weekly Gross Hours</span>
-                  <span class="mini-card-value">{{ weeklyGrossHours }}</span>
-                </div>
-                <div class="mini-card-icon green-icon">
-                  <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none"
-                    stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="12" cy="12" r="10"></circle>
-                    <polyline points="12 6 12 12 16 14"></polyline>
-                  </svg>
-                </div>
-              </div> -->
-
-              <!-- Card 2: Avg. Start Time -->
-              <!-- <div class="info-mini-card">
-                <div class="mini-card-content">
-                  <span class="mini-card-label">Avg. Start Time</span>
-                  <span class="mini-card-value">{{ avgStartTime }}</span>
-                </div>
-                <div class="mini-card-icon blue-icon">
-                  <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none"
-                    stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="12" cy="12" r="10" stroke-dasharray="3 3"></circle>
-                    <polyline points="12 6 12 12 15 9"></polyline>
-                  </svg>
-                </div>
-              </div> -->
-            </div>
+        <div class="att-metrics-bar">
+          <div class="att-metric-item">
+            <span class="metric-val">{{ formatClockTime(todayAttendance?.first_check_in) }}</span>
+            <span class="metric-lbl">Clock In</span>
           </div>
-        </ion-card>
-      </ion-col>
-
-      <ion-col size="12" size-sm="12" size-md="12" size-lg="6" size-xl="6" class="dashboard-col">
-        <!-- Quick Links card -->
-        <ion-card class="overview-block modern-overview-card quick-links-card">
-          <div class="card-header-row">
-            <div class="header-text">
-              <h3 class="overview-title">Quick links</h3>
-              <p class="overview-subtitle">Jump into the tools you use the most</p>
-            </div>
-            <div class="header-badge">
-              <span class="badge-pill">Shortcuts</span>
-            </div>
+          <div class="att-metric-item">
+            <span class="metric-val">{{ todayAttendance?.last_check_out ?
+              formatClockTime(todayAttendance?.last_check_out) : '-' }}</span>
+            <span class="metric-lbl">Clock Out</span>
           </div>
-
-          <div class="divider-line"></div>
-
-          <div class="quick-links-grid">
-            <div class="quick-link-tile" (click)="wfhRequest()">
-              <div class="ql-icon-wrap">
-                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"
-                  stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
-                  <polyline points="9 22 9 12 15 12 15 22"></polyline>
-                </svg>
-              </div>
-              <div class="ql-text">
-                <span class="ql-title">WFH request</span>
-                <span class="ql-desc">Request work from home</span>
-              </div>
-            </div>
-
-            <div class="quick-link-tile" (click)="remoteRequest()">
-              <div class="ql-icon-wrap">
-                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"
-                  stroke-linecap="round" stroke-linejoin="round">
-                  <circle cx="12" cy="12" r="10"></circle>
-                  <line x1="2" y1="12" x2="22" y2="12"></line>
-                  <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z">
-                  </path>
-                </svg>
-              </div>
-              <div class="ql-text">
-                <span class="ql-title">Remote request</span>
-                <span class="ql-desc">Request remote work</span>
-              </div>
-            </div>
-
-            <div class="quick-link-tile" (click)="showWorkInProgressToast('Documents')">
-              <div class="ql-icon-wrap">
-                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"
-                  stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                  <polyline points="14 2 14 8 20 8" />
-                  <line x1="16" y1="13" x2="8" y2="13" />
-                  <line x1="16" y1="17" x2="8" y2="17" />
-                  <polyline points="10 9 9 9 8 9" />
-                </svg>
-              </div>
-              <div class="ql-text">
-                <span class="ql-title">Documents</span>
-                <span class="ql-desc">Payslips, letters, policies</span>
-              </div>
-            </div>
-
-            <div class="quick-link-tile" (click)="showWorkInProgressToast('Policies')">
-              <div class="ql-icon-wrap">
-                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"
-                  stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                </svg>
-              </div>
-              <div class="ql-text">
-                <span class="ql-title">Policies</span>
-                <span class="ql-desc">HR, IT &amp; security</span>
-              </div>
-            </div>
-
-            <div class="quick-link-tile" (click)="showWorkInProgressToast('Helpdesk')">
-              <div class="ql-icon-wrap">
-                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"
-                  stroke-linecap="round" stroke-linejoin="round">
-                  <path
-                    d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12 19.79 19.79 0 0 1 1.61 3.35 2 2 0 0 1 3.58 1h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 8.55a16 16 0 0 0 6 6l.92-.92a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 21.73 16l-.19.94a2 2 0 0 1 0 .92z" />
-                </svg>
-              </div>
-              <div class="ql-text">
-                <span class="ql-title">Helpdesk</span>
-                <span class="ql-desc">Raise a ticket</span>
-              </div>
-            </div>
-
-            <div class="quick-link-tile" (click)="showWorkInProgressToast('Assets')">
-              <div class="ql-icon-wrap">
-                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"
-                  stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
-                  <line x1="8" y1="21" x2="16" y2="21" />
-                  <line x1="12" y1="17" x2="12" y2="21" />
-                </svg>
-              </div>
-              <div class="ql-text">
-                <span class="ql-title">Assets</span>
-                <span class="ql-desc">Assigned hardware &amp; more</span>
-              </div>
-            </div>
+          <div class="att-metric-item">
+            <span class="metric-val">{{ formatGrossHours(todayAttendance?.gross_hours) }}</span>
+            <span class="metric-lbl">Gross Hours</span>
           </div>
-        </ion-card>
-      </ion-col>
-    </ion-row>
-
-    <!-- ═══ Row 2: Today's Workplace Status & Leave Balance Side-by-Side ═══ -->
-    <ion-row class="dashboard-row">
-      <!-- Today's Workplace Status Card -->
-      <ion-col size="12" size-sm="12" size-md="12" size-lg="6" size-xl="6" class="dashboard-col">
-        <ion-card class="overview-block modern-overview-card unified-team-status-card">
-          <div class="card-header-row">
-            <div class="header-text">
-              <h3 class="overview-title">Workplace Overview</h3>
-              <p class="overview-subtitle">Employees on leave, WFH, and remote today</p>
-            </div>
+          <div class="att-metric-item">
+            <span class="metric-val">{{ formatGrossHours(todayAttendance?.total_work_hours ||
+              todayAttendance?.effective_hours) }}</span>
+            <span class="metric-lbl">Effective Hours</span>
           </div>
+        </div>
 
-          <div class="divider-line"></div>
-
-          <div class="card-content unified-status-body">
-            <!-- 3 Category Switcher Tabs -->
-            <div class="workplace-tabs-bar">
-              <button type="button" class="wp-tab-btn" [class.active]="activeWorkplaceTab === 'leave'"
-                (click)="setWorkplaceTab('leave')">
-                <span class="status-icon-dot leave-dot"></span>
-                <span class="wp-tab-label">On Leave</span>
-                <span class="wp-tab-badge leave-badge">{{ onLeaveToday.length }}</span>
-              </button>
-              <button type="button" class="wp-tab-btn" [class.active]="activeWorkplaceTab === 'wfh'"
-                (click)="setWorkplaceTab('wfh')">
-                <span class="status-icon-dot wfh-dot"></span>
-                <span class="wp-tab-label">Work From Home</span>
-                <span class="wp-tab-badge wfh-badge">{{ wfhToday.length }}</span>
-              </button>
-              <button type="button" class="wp-tab-btn" [class.active]="activeWorkplaceTab === 'remote'"
-                (click)="setWorkplaceTab('remote')">
-                <span class="status-icon-dot remote-dot"></span>
-                <span class="wp-tab-label">Remote</span>
-                <span class="wp-tab-badge remote-badge">{{ remoteToday.length }}</span>
-              </button>
-            </div>
-
-            <!-- Active Tab Content Area (Spans Full Card Width!) -->
-            <div class="workplace-tab-content">
-              <!-- TAB 1: On Leave -->
-              <ng-container *ngIf="activeWorkplaceTab === 'leave'">
-                <div *ngIf="onLeaveToday.length === 0" class="status-empty-box">
-                  <ion-icon name="checkmark-circle-outline" class="empty-status-icon leave-empty-icon"></ion-icon>
-                  <p class="empty-status-text">Everyone is working today!</p>
-                  <p class="empty-status-sub">No one is on leave today.</p>
-                </div>
-                <div *ngIf="onLeaveToday.length > 0" class="status-scroll-container">
-                  <div class="status-avatar-card" *ngFor="let emp of onLeaveToday">
-                    <div class="status-avatar-wrapper">
-                      <img *ngIf="emp.fullImageUrl" [src]="emp.fullImageUrl" [alt]="emp.FirstName"
-                        class="status-avatar-img" onerror="this.style.display='none'">
-                      <div *ngIf="!emp.fullImageUrl" class="status-initials-avatar"
-                        [style.backgroundColor]="emp.avatarColor">
-                        {{ emp.initials }}
-                      </div>
-                    </div>
-                    <span class="status-emp-name" [title]="emp.FirstName + ' ' + emp.LastName">{{ emp.FirstName
-                      }}</span>
-                    <span class="status-emp-sub" [title]="emp.leave_type || emp.department_name">{{ emp.leave_type ||
-                      emp.department_name || 'On Leave' }}</span>
-                  </div>
-                </div>
-              </ng-container>
-
-              <!-- TAB 2: Work From Home -->
-              <ng-container *ngIf="activeWorkplaceTab === 'wfh'">
-                <div *ngIf="wfhToday.length === 0" class="status-empty-box">
-                  <ion-icon name="home-outline" class="empty-status-icon wfh-empty-icon"></ion-icon>
-                  <p class="empty-status-text">No one working from home today</p>
-                  <p class="empty-status-sub">All team members are at the office.</p>
-                </div>
-                <div *ngIf="wfhToday.length > 0" class="status-scroll-container">
-                  <div class="status-avatar-card" *ngFor="let emp of wfhToday">
-                    <div class="status-avatar-wrapper">
-                      <img *ngIf="emp.fullImageUrl" [src]="emp.fullImageUrl" [alt]="emp.FirstName"
-                        class="status-avatar-img" onerror="this.style.display='none'">
-                      <div *ngIf="!emp.fullImageUrl" class="status-initials-avatar"
-                        [style.backgroundColor]="emp.avatarColor">
-                        {{ emp.initials }}
-                      </div>
-                    </div>
-                    <span class="status-emp-name" [title]="emp.FirstName + ' ' + emp.LastName">{{ emp.FirstName
-                      }}</span>
-                    <span class="status-emp-sub" [title]="emp.department_name || emp.designation_name">{{
-                      emp.department_name || emp.designation_name || 'WFH' }}</span>
-                  </div>
-                </div>
-              </ng-container>
-
-              <!-- TAB 3: Remote -->
-              <ng-container *ngIf="activeWorkplaceTab === 'remote'">
-                <div *ngIf="remoteToday.length === 0" class="status-empty-box">
-                  <ion-icon name="globe-outline" class="empty-status-icon remote-empty-icon"></ion-icon>
-                  <p class="empty-status-text">No remote working Employees today</p>
-                  <p class="empty-status-sub">No team members are working remotely.</p>
-                </div>
-                <div *ngIf="remoteToday.length > 0" class="status-scroll-container">
-                  <div class="status-avatar-card" *ngFor="let emp of remoteToday">
-                    <div class="status-avatar-wrapper">
-                      <img *ngIf="emp.fullImageUrl" [src]="emp.fullImageUrl" [alt]="emp.FirstName"
-                        class="status-avatar-img" onerror="this.style.display='none'">
-                      <div *ngIf="!emp.fullImageUrl" class="status-initials-avatar"
-                        [style.backgroundColor]="emp.avatarColor">
-                        {{ emp.initials }}
-                      </div>
-                    </div>
-                    <span class="status-emp-name" [title]="emp.FirstName + ' ' + emp.LastName">{{ emp.FirstName
-                      }}</span>
-                    <span class="status-emp-sub" [title]="emp.department_name || emp.designation_name">{{
-                      emp.department_name || emp.designation_name || 'Remote' }}</span>
-                  </div>
-                </div>
-              </ng-container>
-            </div>
+        <!-- Glossy Animated Work / Break Progress Bar -->
+        <div class="att-progress-wrap">
+          <div class="progress-header-row">
+            <span class="progress-title">Work &amp; Break Timeline</span>
+            <span class="mode-badge" *ngIf="todayAttendance?.work_mode">{{ todayAttendance.work_mode }}</span>
           </div>
-        </ion-card>
-      </ion-col>
-
-      <!-- Leave balance card -->
-      <ion-col size="12" size-sm="12" size-md="12" size-lg="6" size-xl="6" class="dashboard-col">
-        <ion-card class="overview-block modern-overview-card leave-balance-card-flat">
-          <div class="card-header-row">
-            <div class="header-text">
-              <h3 class="overview-title">Leave balance</h3>
-              <p class="overview-subtitle">Quick view of your available time off</p>
-            </div>
-            <div class="header-badge">
-              <span class="badge-pill">Cycle : {{ leaveCycleLabel }}</span>
-            </div>
-          </div>
-
-          <div class="divider-line"></div>
-
-          <div class="card-content leave-balance-body">
-            <div class="leave-columns-row">
-              <ng-container *ngFor="let leave of leaveCards; trackBy: trackById">
-                <div class="leave-column" *ngIf="leave.code !== 'LOP'">
-                  <div class="leave-icon-circle" [class.leave-casual]="leave.code === 'CL' || leave.code === 'PL'"
-                    [class.leave-sick]="leave.code === 'SL'" [class.leave-compoff]="leave.code === 'CO'"
-                    [style.backgroundColor]="leave.bg_color || ''" [style.color]="leave.bg_color ? '#ffffff' : ''">
-                    <img *ngIf="leave.icon_path" [src]="env + leave.icon_path" class="uploaded-icon-small" alt="icon" />
-                    <ion-icon *ngIf="!leave.icon_path"
-                      [name]="(leave.code === 'CL' || leave.code === 'PL') ? 'umbrella' : (leave.code === 'SL' ? 'bed' : 'calendar')"></ion-icon>
-                  </div>
-                  <p class="leave-type-title">{{ leave.title }}</p>
-                  <p class="leave-days-left">
-                    <span class="days-bold">{{ leave.available | number:'2.0-0' }}/{{ leave.allocated_days |
-                      number:'2.0-0' }}</span> days left
-                  </p>
-                </div>
-              </ng-container>
-            </div>
-            <p class="leave-footer-note">Plan ahead: peak leave usage is expected during upcoming festival weeks.</p>
-          </div>
-        </ion-card>
-      </ion-col>
-    </ion-row>
-
-      <!-- ═══ Row 3: Celebrations (Left 50%) & [Holidays + Announcements] (Right 50% Column) ═══ -->
-    <ion-row class="dashboard-row">
-      <!-- Left Column: Celebrations card (50% Width) -->
-      <ion-col size="12" size-sm="12" size-md="12" size-lg="6" size-xl="6" class="dashboard-col">
-        <ion-card class="overview-block modern-overview-card milestone-card">
-          <div class="card-header-row">
-            <div class="header-text">
-              <h3 class="overview-title">Celebrations</h3>
-              <p class="overview-subtitle">Congratulate team members on their special milestones</p>
-            </div>
-            <div class="header-badge">
-              <span class="badge-pill milestone-badge">🎉 Milestones</span>
-            </div>
-          </div>
-          <div class="divider-line"></div>
-
-          <div class="card-content milestone-card-body">
-
-            <!-- Celebration Segment Tab Switcher -->
-            <div class="celebration-segment" role="tablist" aria-label="Celebrations">
-              <button type="button" role="tab" class="celebration-tab-btn"
-                [class.active]="activeCelebrationTab === 'birthdays'"
-                [attr.aria-selected]="activeCelebrationTab === 'birthdays'"
-                (click)="activeCelebrationTab = 'birthdays'">
-                <span>🎂</span>
-                <span>Birthdays</span>
-              </button>
-              <button type="button" role="tab" class="celebration-tab-btn"
-                [class.active]="activeCelebrationTab === 'anniversaries'"
-                [attr.aria-selected]="activeCelebrationTab === 'anniversaries'"
-                (click)="activeCelebrationTab = 'anniversaries'">
-                <span>🎉</span>
-                <span>Work Anniversaries</span>
-              </button>
-            </div>
-
-            <!-- TAB 1: Birthdays -->
-            <ng-container *ngIf="activeCelebrationTab === 'birthdays'">
-              <!-- Section: Birthdays Today -->
-              <div class="birthdays-today-section">
-                <h3 class="milestone-section-title">Birthdays today</h3>
-
-                <!-- Empty State -->
-                <div *ngIf="todayBirthdays.length === 0" class="empty-today">
-                  <div class="empty-illustration-container">
-                    <svg width="120" height="120" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg"
-                      class="cake-illustration">
-                      <path d="M20,20 C35,28 50,28 60,20 C70,28 85,28 100,20" stroke="#E2E8F0" stroke-width="1.5"
-                        stroke-linecap="round" fill="none" />
-                      <path d="M25,23 L28,29 L22,29 Z" fill="#FEE2E2" />
-                      <path d="M40,24 L43,30 L37,30 Z" fill="#E0F2FE" />
-                      <path d="M58,22 L61,28 L55,28 Z" fill="#FEF3C7" />
-                      <path d="M78,24 L81,30 L75,30 Z" fill="#FCE7F3" />
-                      <path d="M92,23 L95,29 L89,29 Z" fill="#E0F2FE" />
-                      <circle cx="28" cy="65" r="10" fill="#F8FAFC" />
-                      <circle cx="95" cy="55" r="14" fill="#F8FAFC" />
-                      <rect x="58" y="38" width="4" height="14" rx="1" fill="#E2E8F0" />
-                      <path d="M60,38 L60,34" stroke="#94A3B8" stroke-width="1.5" />
-                      <path d="M60,34 C58,34 57.5,31 60,27 C62.5,31 62,34 60,34 Z" fill="#EF4444" />
-                      <rect x="40" y="52" width="40" height="18" rx="2" fill="#FFFFFF" stroke="#94A3B8"
-                        stroke-width="1.5" />
-                      <path
-                        d="M40,58 C44,61 46,61 48,58 C50,55 52,62 55,58 C58,54 60,61 63,58 C66,55 68,61 70,58 C72,55 74,60 76,58 C78,56 79,59 80,58"
-                        stroke="#3B82F6" stroke-width="1.5" stroke-linecap="round" fill="none" />
-                      <rect x="30" y="70" width="60" height="22" rx="3" fill="#FFFFFF" stroke="#94A3B8"
-                        stroke-width="1.5" />
-                      <path
-                        d="M30,78 C35,82 38,82 42,78 C46,74 50,83 55,78 C60,73 64,82 68,78 C72,74 76,82 80,78 C84,74 86,81 90,78"
-                        stroke="#3B82F6" stroke-width="1.5" stroke-linecap="round" fill="none" />
-                      <path d="M20,92 L100,92" stroke="#94A3B8" stroke-width="2" stroke-linecap="round" />
-                      <path d="M35,92 L42,98 L78,98 L85,92" fill="#E2E8F0" stroke="#94A3B8" stroke-width="1.5"
-                        stroke-linejoin="round" />
-                    </svg>
-                  </div>
-                  <p class="empty-text">No birthdays today.</p>
-                </div>
-
-                <!-- List of Today's Birthdays -->
-                <div *ngIf="todayBirthdays.length > 0" class="today-list">
-                  <div class="milestone-item-flat today birthday-theme"
-                    *ngFor="let milestone of todayBirthdays; trackBy: trackById">
-                    <div class="item-main">
-                      <div class="blue-tab-prefix"></div>
-                      <div class="avatar-container">
-                        <img *ngIf="milestone.fullImageUrl" [src]="milestone.fullImageUrl" [alt]="milestone.FirstName"
-                          onerror="this.style.display='none'">
-                        <div *ngIf="!milestone.fullImageUrl" class="fallback-initials-avatar"
-                          [style.backgroundColor]="milestone.avatarColor">
-                          {{ milestone.initials }}
-                        </div>
-                      </div>
-
-                      <div class="milestone-info" (click)="$event.stopPropagation()">
-                        <span class="emp-name">{{ milestone.FirstName }} {{ milestone.LastName }}</span>
-                        <div class="event-meta">
-                          <span class="event-badge">🎂 Birthday • Today</span>
-                        </div>
-                      </div>
-
-                      <div class="celebration-footer" *ngIf="activeWishEmployeeId !== milestone.id">
-                        <div class="notes-link" (click)="viewWishes(milestone)">
-                          <ion-icon name="heart" class="heart-pulse"></ion-icon>
-                          <span>View Wishes</span>
-                        </div>
-                      </div>
-
-                      <div class="milestone-action" *ngIf="activeWishEmployeeId !== milestone.id">
-                        <button class="action-btn-pill" (click)="showWishInput(milestone.id)">
-                          Send Wishes
-                        </button>
-                      </div>
-                    </div>
-
-                    <!-- Inline Wish Input -->
-                    <div class="milestone-wish-input-reveal" *ngIf="activeWishEmployeeId === milestone.id">
-                      <ion-input [(ngModel)]="wishMessages[milestone.id]"
-                        placeholder="Write a warm note..."></ion-input>
-                      <div class="reveal-btns">
-                        <button class="cancel-btn" (click)="hideWishInput()">Cancel</button>
-                        <button class="send-btn" (click)="sendWish(milestone.id)">Send</button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Section: Upcoming Birthdays -->
-              <div class="upcoming-birthdays-section" *ngIf="upcomingBirthdays.length > 0">
-                <h3 class="milestone-section-title">Upcoming Birthdays</h3>
-
-                <div class="upcoming-scroll-container">
-                  <div class="upcoming-item-card" *ngFor="let milestone of upcomingBirthdays; trackBy: trackById">
-                    <div class="upcoming-avatar-wrapper">
-                      <img *ngIf="milestone.fullImageUrl" [src]="milestone.fullImageUrl" [alt]="milestone.FirstName"
-                        class="upcoming-avatar-img" onerror="this.style.display='none'">
-                      <div *ngIf="!milestone.fullImageUrl" class="upcoming-initials-avatar"
-                        [style.backgroundColor]="milestone.avatarColor">
-                        {{ milestone.initials }}
-                      </div>
-                    </div>
-                    <div class="upcoming-info">
-                      <span class="upcoming-emp-name" [title]="milestone.FirstName + ' ' + (milestone.LastName || '')">{{ milestone.FirstName }}</span>
-                      <span class="upcoming-event-date">{{ getEventDateLabel(milestone.eventDate) }}</span>
-                    </div>
-                  </div>
-                </div>
+          <div class="attendance-bar">
+            <ng-container *ngIf="getAttendanceSegments(todayAttendance).length > 0; else emptyAttBar">
+              <div *ngFor="let seg of getAttendanceSegments(todayAttendance)" class="bar-segment"
+                [class.seg-work]="seg.type === 'work'" [class.seg-break]="seg.type === 'break'"
+                [style.width.%]="seg.widthPct">
               </div>
             </ng-container>
-
-            <!-- TAB 2: Work Anniversaries -->
-            <ng-container *ngIf="activeCelebrationTab === 'anniversaries'">
-              <!-- Section: Anniversaries Today -->
-              <div class="birthdays-today-section">
-                <h3 class="milestone-section-title">Work Anniversaries today</h3>
-
-                <!-- Empty State -->
-                <div *ngIf="todayAnniversaries.length === 0" class="empty-today">
-                  <div class="empty-illustration-container">
-                    <svg width="120" height="120" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg"
-                      class="cake-illustration">
-                      <path d="M20,20 C35,28 50,28 60,20 C70,28 85,28 100,20" stroke="#E2E8F0" stroke-width="1.5"
-                        stroke-linecap="round" fill="none" />
-                      <path d="M25,23 L28,29 L22,29 Z" fill="#FEE2E2" />
-                      <path d="M40,24 L43,30 L37,30 Z" fill="#E0F2FE" />
-                      <path d="M58,22 L61,28 L55,28 Z" fill="#FEF3C7" />
-                      <path d="M78,24 L81,30 L75,30 Z" fill="#FCE7F3" />
-                      <path d="M92,23 L95,29 L89,29 Z" fill="#E0F2FE" />
-                      <circle cx="28" cy="65" r="10" fill="#F8FAFC" />
-                      <circle cx="95" cy="55" r="14" fill="#F8FAFC" />
-                      <rect x="58" y="38" width="4" height="14" rx="1" fill="#E2E8F0" />
-                      <path d="M60,38 L60,34" stroke="#94A3B8" stroke-width="1.5" />
-                      <path d="M60,34 C58,34 57.5,31 60,27 C62.5,31 62,34 60,34 Z" fill="#EF4444" />
-                      <rect x="40" y="52" width="40" height="18" rx="2" fill="#FFFFFF" stroke="#94A3B8"
-                        stroke-width="1.5" />
-                      <path
-                        d="M40,58 C44,61 46,61 48,58 C50,55 52,62 55,58 C58,54 60,61 63,58 C66,55 68,61 70,58 C72,55 74,60 76,58 C78,56 79,59 80,58"
-                        stroke="#3B82F6" stroke-width="1.5" stroke-linecap="round" fill="none" />
-                      <rect x="30" y="70" width="60" height="22" rx="3" fill="#FFFFFF" stroke="#94A3B8"
-                        stroke-width="1.5" />
-                      <path
-                        d="M30,78 C35,82 38,82 42,78 C46,74 50,83 55,78 C60,73 64,82 68,78 C72,74 76,82 80,78 C84,74 86,81 90,78"
-                        stroke="#3B82F6" stroke-width="1.5" stroke-linecap="round" fill="none" />
-                      <path d="M20,92 L100,92" stroke="#94A3B8" stroke-width="2" stroke-linecap="round" />
-                      <path d="M35,92 L42,98 L78,98 L85,92" fill="#E2E8F0" stroke="#94A3B8" stroke-width="1.5"
-                        stroke-linejoin="round" />
-                    </svg>
-                  </div>
-                  <p class="empty-text">No work anniversaries today.</p>
-                </div>
-
-                <!-- List of Today's Anniversaries -->
-                <div *ngIf="todayAnniversaries.length > 0" class="today-list">
-                  <div class="milestone-item-flat today anniversary-theme"
-                    *ngFor="let milestone of todayAnniversaries; trackBy: trackById">
-                    <div class="item-main">
-                      <div class="blue-tab-prefix" style="background: #3b5bdb !important;"></div>
-                      <div class="avatar-container">
-                        <img *ngIf="milestone.fullImageUrl" [src]="milestone.fullImageUrl" [alt]="milestone.FirstName"
-                          onerror="this.style.display='none'">
-                        <div *ngIf="!milestone.fullImageUrl" class="fallback-initials-avatar"
-                          [style.backgroundColor]="milestone.avatarColor">
-                          {{ milestone.initials }}
-                        </div>
-                      </div>
-
-                      <div class="milestone-info" (click)="$event.stopPropagation()">
-                        <span class="emp-name">{{ milestone.FirstName }} {{ milestone.LastName }}</span>
-                        <div class="event-meta">
-                          <span class="event-badge">🎉 {{ milestone.years }} {{ milestone.years > 1 ? 'years' : 'year'
-                            }} anniversary • Today</span>
-                        </div>
-                      </div>
-
-                      <div class="celebration-footer" *ngIf="activeWishEmployeeId !== milestone.id">
-                        <div class="notes-link" (click)="viewWishes(milestone)">
-                          <ion-icon name="heart" class="heart-pulse"></ion-icon>
-                          <span>View Wishes</span>
-                        </div>
-                      </div>
-
-                      <div class="milestone-action" *ngIf="activeWishEmployeeId !== milestone.id">
-                        <button class="action-btn-pill" (click)="showWishInput(milestone.id)">
-                          Celebrate
-                        </button>
-                      </div>
-                    </div>
-
-                    <!-- Inline Wish Input -->
-                    <div class="milestone-wish-input-reveal" *ngIf="activeWishEmployeeId === milestone.id">
-                      <ion-input [(ngModel)]="wishMessages[milestone.id]"
-                        placeholder="Write a warm note..."></ion-input>
-                      <div class="reveal-btns">
-                        <button class="cancel-btn" (click)="hideWishInput()">Cancel</button>
-                        <button class="send-btn" (click)="sendWish(milestone.id)">Send</button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Section: Upcoming Anniversaries -->
-              <div class="upcoming-birthdays-section" *ngIf="upcomingAnniversaries.length > 0">
-                <h3 class="milestone-section-title">Upcoming Work Anniversaries</h3>
-
-                <div class="upcoming-scroll-container">
-                  <div class="upcoming-item-card" *ngFor="let milestone of upcomingAnniversaries; trackBy: trackById">
-                    <div class="upcoming-avatar-wrapper">
-                      <img *ngIf="milestone.fullImageUrl" [src]="milestone.fullImageUrl" [alt]="milestone.FirstName"
-                        class="upcoming-avatar-img" onerror="this.style.display='none'">
-                      <div *ngIf="!milestone.fullImageUrl" class="upcoming-initials-avatar"
-                        [style.backgroundColor]="milestone.avatarColor">
-                        {{ milestone.initials }}
-                      </div>
-                    </div>
-                    <div class="upcoming-info">
-                      <span class="upcoming-emp-name" [title]="milestone.FirstName + ' ' + (milestone.LastName || '')">{{ milestone.FirstName }}</span>
-                      <span class="upcoming-event-date">{{ getEventDateLabel(milestone.eventDate) }} ({{ milestone.years }}{{ milestone.years > 1 ? ' yrs' : ' yr' }})</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </ng-container>
+            <ng-template #emptyAttBar>
+              <div class="bar-segment seg-empty" style="width: 100%"></div>
+            </ng-template>
           </div>
-        </ion-card>
-      </ion-col>
+          <div class="bar-meta-row">
+            <span class="legend-chip"><span class="l-dot work-dot"></span> Work</span>
+            <span class="legend-chip" *ngIf="getBreakHours(todayAttendance)">
+              <span class="l-dot break-dot"></span> Break: {{ getBreakHours(todayAttendance) }}
+            </span>
+          </div>
+        </div>
 
-      <!-- Right Column: [Announcements (Top) + Upcoming Holidays (Below)] Stacked in a Column -->
-      <ion-col size="12" size-sm="12" size-md="12" size-lg="6" size-xl="6" class="dashboard-col side-stacked-col">
-        <!-- 1. Announcements card (Top) -->
-        <ion-card class="overview-block modern-overview-card announcements-card-flat">
-          <div class="card-header-row">
-            <div class="header-text">
-              <h3 class="overview-title">Announcements</h3>
-              <p class="overview-subtitle">Your attendance, progress, and status at a glance</p>
+        <!-- Subtle Fingerprint Watermark -->
+        <div class="att-fingerprint-watermark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="90" height="90" fill="none" stroke="currentColor" stroke-width="1.3"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path
+              d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04l.054-.09A13.916 13.916 0 0 0 8 11a4 4 0 1 1 8 0c0 1.017-.07 2.019-.203 3m-2.118 6.844A21.88 21.88 0 0 0 15.171 17m3.839 1.132c.645-2.266.99-4.659.99-7.132A8 8 0 0 0 8 4.07M3 15.364c.64-1.319 1-2.8 1-4.364 0-1.457.39-2.823 1.07-4" />
+          </svg>
+        </div>
+      </div>
+
+      <!-- 2. Workplace Overview -->
+      <div class="dash-card white-card workplace-card">
+        <div class="card-top-header">
+          <div class="card-title-wrap">
+            <div class="card-icon-badge indigo-badge">
+              <ion-icon name="business-outline"></ion-icon>
             </div>
-            <div class="header-badge" *ngIf="announcements.length > 0">
-              <span class="badge-pill light-blue">{{ announcements.length }} new</span>
+            <div>
+              <h3 class="card-title">Workplace Overview</h3>
+              <p class="card-subtitle">Employee availability at a glance</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="workplace-summary-row">
+          <!-- Donut Ring Summary -->
+          <div class="workplace-donut-wrap">
+            <div class="workplace-donut">
+              <div class="donut-center">
+                <span class="donut-count">{{ onLeaveToday.length + wfhToday.length + remoteToday.length }}</span>
+                <span class="donut-label">Employees</span>
+              </div>
             </div>
           </div>
 
-          <div class="divider-line"></div>
+          <!-- Interactive Category Tabs -->
+          <div class="workplace-legend-tabs">
+            <button type="button" class="wp-legend-btn" [class.active]="activeWorkplaceTab === 'leave'"
+              (click)="setWorkplaceTab('leave')">
+              <span class="wp-dot leave-dot"></span>
+              <span class="wp-name">On Leave</span>
+              <span class="wp-count">{{ onLeaveToday.length }}</span>
+            </button>
 
-          <div class="card-content announcements-list-body">
-            <div *ngIf="announcements.length === 0" class="no-announcements">
-              <p>No new announcements at this time.</p>
+            <button type="button" class="wp-legend-btn" [class.active]="activeWorkplaceTab === 'wfh'"
+              (click)="setWorkplaceTab('wfh')">
+              <span class="wp-dot wfh-dot"></span>
+              <span class="wp-name">Work From Home</span>
+              <span class="wp-count">{{ wfhToday.length }}</span>
+            </button>
+
+            <button type="button" class="wp-legend-btn" [class.active]="activeWorkplaceTab === 'remote'"
+              (click)="setWorkplaceTab('remote')">
+              <span class="wp-dot remote-dot"></span>
+              <span class="wp-name">Remote</span>
+              <span class="wp-count">{{ remoteToday.length }}</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Active Tab Employee Strip -->
+        <div class="workplace-tab-content">
+          <ng-container *ngIf="activeWorkplaceTab === 'leave'">
+            <div *ngIf="onLeaveToday.length === 0" class="wp-empty-inline">
+              <ion-icon name="checkmark-circle-outline"></ion-icon>
+              <span>Everyone is working today! No one is on leave.</span>
             </div>
+            <div *ngIf="onLeaveToday.length > 0" class="status-scroll-container">
+              <div class="status-avatar-card" *ngFor="let emp of onLeaveToday">
+                <div class="status-avatar-wrapper">
+                  <img *ngIf="emp.fullImageUrl" [src]="emp.fullImageUrl" [alt]="emp.FirstName" class="status-avatar-img"
+                    onerror="this.style.display='none'">
+                  <div *ngIf="!emp.fullImageUrl" class="status-initials-avatar"
+                    [style.backgroundColor]="emp.avatarColor">{{ emp.initials }}</div>
+                </div>
+                <span class="status-emp-name" [title]="emp.FirstName + ' ' + emp.LastName">{{ emp.FirstName }}</span>
+                <span class="status-emp-sub">{{ emp.leave_type || emp.department_name || 'On Leave' }}</span>
+              </div>
+            </div>
+          </ng-container>
 
-            <div class="announcements-carousel-wrapper" *ngIf="announcements.length > 0">
-              <div class="announcements-carousel-slides">
-                <div class="announcement-item-row active-slide">
-                  <div class="announcement-thumbnail">
-                    <img
-                      [src]="announcements[currentAnnounceIndex].image_url ? env + announcements[currentAnnounceIndex].image_url : 'assets/announcement_thumbnail.png'"
-                      alt="Announcement Thumbnail">
-                  </div>
+          <ng-container *ngIf="activeWorkplaceTab === 'wfh'">
+            <div *ngIf="wfhToday.length === 0" class="wp-empty-inline">
+              <ion-icon name="home-outline"></ion-icon>
+              <span>No one working from home today.</span>
+            </div>
+            <div *ngIf="wfhToday.length > 0" class="status-scroll-container">
+              <div class="status-avatar-card" *ngFor="let emp of wfhToday">
+                <div class="status-avatar-wrapper">
+                  <img *ngIf="emp.fullImageUrl" [src]="emp.fullImageUrl" [alt]="emp.FirstName" class="status-avatar-img"
+                    onerror="this.style.display='none'">
+                  <div *ngIf="!emp.fullImageUrl" class="status-initials-avatar"
+                    [style.backgroundColor]="emp.avatarColor">{{ emp.initials }}</div>
+                </div>
+                <span class="status-emp-name" [title]="emp.FirstName + ' ' + emp.LastName">{{ emp.FirstName }}</span>
+                <span class="status-emp-sub">{{ emp.department_name || emp.designation_name || 'WFH' }}</span>
+              </div>
+            </div>
+          </ng-container>
 
-                  <div class="announcement-main-content">
-                    <h4 class="announcement-title">{{ announcements[currentAnnounceIndex].title }}</h4>
-                    <p class="announcement-description">{{ announcements[currentAnnounceIndex].body }}</p>
-                    <div class="announcement-footer-row">
-                      <span class="time-ago">Active Announcement</span>
-                      <span class="separator-dot">•</span>
-                      <div class="author-info">
-                        <img src="assets/user.png" class="author-avatar" alt="Author">
-                        <span class="author-name">HR Team</span>
-                      </div>
-                    </div>
-                  </div>
+          <ng-container *ngIf="activeWorkplaceTab === 'remote'">
+            <div *ngIf="remoteToday.length === 0" class="wp-empty-inline">
+              <ion-icon name="globe-outline"></ion-icon>
+              <span>No remote working employees today.</span>
+            </div>
+            <div *ngIf="remoteToday.length > 0" class="status-scroll-container">
+              <div class="status-avatar-card" *ngFor="let emp of remoteToday">
+                <div class="status-avatar-wrapper">
+                  <img *ngIf="emp.fullImageUrl" [src]="emp.fullImageUrl" [alt]="emp.FirstName" class="status-avatar-img"
+                    onerror="this.style.display='none'">
+                  <div *ngIf="!emp.fullImageUrl" class="status-initials-avatar"
+                    [style.backgroundColor]="emp.avatarColor">{{ emp.initials }}</div>
+                </div>
+                <span class="status-emp-name" [title]="emp.FirstName + ' ' + emp.LastName">{{ emp.FirstName }}</span>
+                <span class="status-emp-sub">{{ emp.department_name || emp.designation_name || 'Remote' }}</span>
+              </div>
+            </div>
+          </ng-container>
+        </div>
+      </div>
 
-                  <div class="announcement-reactions">
-                    <div class="reaction-item">
-                      <span class="emoji">👍</span>
-                      <span class="count">24</span>
-                    </div>
-                    <div class="reaction-item">
-                      <span class="emoji">💬</span>
-                      <span class="count">6</span>
-                    </div>
-                  </div>
+      <!-- 3. Leave Balance -->
+      <div class="dash-card white-card leave-balance-card">
+        <div class="card-top-header">
+          <div class="card-title-wrap">
+            <div class="card-icon-badge blue-badge">
+              <ion-icon name="calendar-clear-outline"></ion-icon>
+            </div>
+            <div>
+              <h3 class="card-title">Leave Balance</h3>
+              <p class="card-subtitle">View your available leave quota ({{ leaveCycleLabel }})</p>
+            </div>
+          </div>
+          <button type="button" class="outline-pill-btn" *ngIf="!isCEO()" (click)="leaves()">Apply Leave</button>
+        </div>
+
+        <div class="leave-quota-grid" [class.compact-three-cols]="leaveCards.length > 4">
+          <ng-container *ngFor="let leave of leaveCards; let idx = index; trackBy: trackById">
+            <div class="leave-quota-tile" *ngIf="leave.code !== 'LOP'" [ngClass]="'quota-theme-' + (idx % 4)">
+              <div class="quota-icon-box" [style.color]="leave.bg_color || ''">
+                <img *ngIf="leave.icon_path" [src]="env + leave.icon_path" class="uploaded-icon-small" alt="icon"
+                  (error)="leave.icon_path = null" />
+                <ion-icon *ngIf="!leave.icon_path"
+                  [name]="(leave.code === 'CL' || leave.code === 'PL') ? 'umbrella-outline' : (leave.code === 'SL' ? 'heart-outline' : 'calendar-outline')"></ion-icon>
+              </div>
+              <div class="quota-info">
+                <span class="quota-title">{{ leave.title }}</span>
+                <div class="quota-numbers">
+                  <strong>{{ leave.available | number:'2.0-0' }}</strong>
+                  <span>/ {{ leave.allocated_days | number:'2.0-0' }} days</span>
                 </div>
               </div>
             </div>
+          </ng-container>
+        </div>
+      </div>
+    </div>
 
-            <!-- Indicators / Dot Navigation -->
-            <div class="carousel-indicators" *ngIf="announcements.length > 1">
-              <span *ngFor="let announce of announcements; let idx = index" class="dot"
-                [class.active]="idx === currentAnnounceIndex" (click)="setAnnounce(idx)">
+    <!-- ═══ ROW 2: Quick Links | Announcements ═══ -->
+    <div class="dashboard-grid-row row-links-announce">
+
+      <!-- Quick Links -->
+      <div class="dash-card white-card quick-links-card">
+        <div class="card-top-header">
+          <div class="card-title-wrap">
+            <div class="card-icon-badge amber-badge">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+              </svg>
+            </div>
+            <div>
+              <h3 class="card-title">Quick Links</h3>
+              <p class="card-subtitle">Frequently used actions</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="quick-links-strip">
+          <button type="button" class="ql-pill-tile ql-purple" (click)="remoteRequest()">
+            <div class="ql-icon">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9"
+                stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="2" y1="12" x2="22" y2="12"></line>
+                <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z">
+                </path>
+              </svg>
+            </div>
+            <span>Remote</span>
+          </button>
+
+          <button type="button" class="ql-pill-tile ql-violet" (click)="wfhRequest()">
+            <div class="ql-icon">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+                <polyline points="9 22 9 12 15 12 15 22"></polyline>
+              </svg>
+            </div>
+            <span>WFH Request</span>
+          </button>
+
+          <button type="button" class="ql-pill-tile ql-blue" (click)="showWorkInProgressToast('Helpdesk')">
+            <div class="ql-icon">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 18v-6a9 9 0 0 1 18 0v6"></path>
+                <path
+                  d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z">
+                </path>
+              </svg>
+            </div>
+            <span>Helpdesk</span>
+          </button>
+
+          <button type="button" class="ql-pill-tile ql-green" (click)="showWorkInProgressToast('Documents')">
+            <div class="ql-icon">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+              </svg>
+            </div>
+            <span>Documents</span>
+          </button>
+
+          <button type="button" class="ql-pill-tile ql-sky" (click)="showWorkInProgressToast('Policies')">
+            <div class="ql-icon">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path>
+                <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>
+              </svg>
+            </div>
+            <span>Policies</span>
+          </button>
+
+          <button type="button" class="ql-pill-tile ql-purple" (click)="showWorkInProgressToast('Assets')">
+            <div class="ql-icon">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9"
+                stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+                <line x1="2" y1="20" x2="22" y2="20"></line>
+              </svg>
+            </div>
+            <span>Assets</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Work Report Monthly Summary (Center of Attraction) -->
+      <div class="dash-card white-card work-summary-hero-card">
+        <div class="ws-header-banner">
+          <div class="ws-header-left">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"
+              stroke-linecap="round" stroke-linejoin="round" class="ws-bar-icon">
+              <line x1="18" y1="20" x2="18" y2="10"></line>
+              <line x1="12" y1="20" x2="12" y2="4"></line>
+              <line x1="6" y1="20" x2="6" y2="14"></line>
+            </svg>
+            <h3 class="ws-title">Work Summary</h3>
+          </div>
+          <span class="ws-month-pill">{{ workReportSummary.monthLabel }}</span>
+        </div>
+
+        <div class="ws-body">
+          <div class="ws-donut-outer">
+            <div class="ws-donut-ring" [style.background]="workReportDonutGradient">
+              <div class="ws-donut-inner">
+                <span class="ws-hours-val">{{ workReportSummary.totalHours }}h</span>
+                <span class="ws-hours-lbl">Logged</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="ws-stats-row">
+            <div class="ws-stat-pill">
+              <span class="ws-dot dot-green"></span>
+              <span class="ws-stat-txt"><strong>{{ workReportSummary.approved }}</strong> Approved</span>
+            </div>
+            <div class="ws-stat-pill">
+              <span class="ws-dot dot-blue"></span>
+              <span class="ws-stat-txt"><strong>{{ workReportSummary.pending }}</strong> Pending</span>
+            </div>
+            <div class="ws-stat-pill">
+              <span class="ws-dot dot-indigo"></span>
+              <span class="ws-stat-txt"><strong>{{ workReportSummary.daysLogged }}</strong> Days</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Announcements -->
+      <div class="dash-card white-card announcements-card">
+        <div class="card-top-header">
+          <div class="card-title-wrap">
+            <div class="card-icon-badge violet-badge">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 11l18-5v12L3 14v-3z"></path>
+                <path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"></path>
+              </svg>
+            </div>
+            <div>
+              <h3 class="card-title">Announcements</h3>
+              <p class="card-subtitle">Latest company updates &amp; notices</p>
+            </div>
+          </div>
+          <a class="view-all-text-link" *ngIf="announcements.length > 0" (click)="viewAllAnnouncements()">View All</a>
+        </div>
+
+        <div *ngIf="announcements.length === 0" class="empty-announce-box">
+          <div class="empty-ann-orb" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+            </svg>
+          </div>
+          <div class="empty-ann-text">
+            <strong>All caught up!</strong>
+            <span>No new announcements at this time.</span>
+          </div>
+        </div>
+
+        <div class="announce-list" *ngIf="announcements.length > 0">
+          <div class="announce-row" *ngFor="let ann of announcements.slice(0, 3); let idx = index">
+            <div class="announce-row-left">
+              <div class="ann-bell-orb">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                  <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+                </svg>
+              </div>
+              <div class="ann-text-wrap">
+                <span class="ann-title">{{ ann.title }}</span>
+                <span class="ann-body-preview" *ngIf="ann.body">{{ ann.body }}</span>
+              </div>
+              <span class="ann-new-badge" *ngIf="idx === 0">New</span>
+            </div>
+            <span class="ann-date">{{ (ann.created_at || ann.date) ? ((ann.created_at || ann.date) | date:'MMM dd,
+              yyyy') : 'Active' }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ ROW 3: Celebrations | Upcoming Holidays ═══ -->
+    <div class="dashboard-grid-row row-two-cols">
+
+      <!-- Celebrations -->
+      <div class="dash-card white-card celebrations-card">
+        <div class="card-top-header">
+          <div class="card-title-wrap">
+            <div class="card-icon-badge pink-badge">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="20 12 20 22 4 22 4 12"></polyline>
+                <rect x="2" y="7" width="20" height="5" rx="1"></rect>
+                <line x1="12" y1="22" x2="12" y2="7"></line>
+                <path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"></path>
+                <path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"></path>
+              </svg>
+            </div>
+            <div>
+              <h3 class="card-title">Celebrations</h3>
+            </div>
+          </div>
+
+          <button type="button" class="cel-view-wishes-btn"
+            *ngIf="(activeCelebrationTab === 'birthdays' && todayBirthdays.length > 0) || (activeCelebrationTab === 'anniversaries' && todayAnniversaries.length > 0)"
+            (click)="viewWishes(activeCelebrationTab === 'birthdays' ? todayBirthdays[0] : todayAnniversaries[0])">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
+              <path
+                d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+            </svg>
+            <span>View Wishes</span>
+          </button>
+        </div>
+
+        <div class="celebration-pill-tabs">
+          <button type="button" class="cel-pill-btn" [class.active]="activeCelebrationTab === 'birthdays'"
+            (click)="activeCelebrationTab = 'birthdays'">
+            Birthdays ({{ todayBirthdays.length + nearUpcomingBirthdays.length }})
+          </button>
+          <button type="button" class="cel-pill-btn" [class.active]="activeCelebrationTab === 'anniversaries'"
+            (click)="activeCelebrationTab = 'anniversaries'">
+            Work Anniversaries ({{ todayAnniversaries.length + upcomingAnniversaries.length }})
+          </button>
+        </div>
+
+        <!-- TAB 1: Birthdays -->
+        <ng-container *ngIf="activeCelebrationTab === 'birthdays'">
+          <div *ngIf="todayBirthdays.length === 0 && nearUpcomingBirthdays.length === 0" class="cel-empty-box">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20 21v-2a4 4 0 0 0-3-3.87"></path>
+              <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+            <span>No birthdays today or in the next 2 days.</span>
+          </div>
+
+          <!-- Horizontal Avatar Row (Today + Next 2 Days) -->
+          <div class="cel-upcoming-strip" *ngIf="todayBirthdays.length > 0 || nearUpcomingBirthdays.length > 0">
+            <!-- Today's Birthdays -->
+            <div class="cel-avatar-tile is-today" *ngFor="let milestone of todayBirthdays; trackBy: trackById"
+              (click)="showWishInput(milestone.id)" title="Click to send wishes">
+              <div class="cel-avatar-wrap">
+                <div class="cel-avatar-circle lg" [style.backgroundColor]="milestone.avatarColor || '#a855f7'">
+                  <img *ngIf="milestone.fullImageUrl" [src]="milestone.fullImageUrl" [alt]="milestone.FirstName"
+                    onerror="this.style.display='none'">
+                  <span *ngIf="!milestone.fullImageUrl">{{ milestone.initials }}</span>
+                </div>
+                <span class="cel-popper-badge animated-popper" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#db2777" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M5.8 11.3 2 22l10.7-3.79"></path>
+                    <path class="confetti-spark" d="M4 3h.01" stroke="#f59e0b"></path>
+                    <path class="confetti-spark" d="M22 8h.01" stroke="#3b82f6"></path>
+                    <path class="confetti-spark" d="M15 2h.01" stroke="#10b981"></path>
+                    <path class="confetti-spark" d="M22 20h.01" stroke="#8b5cf6"></path>
+                    <path class="confetti-ribbon"
+                      d="m22 2-2.24.75a2.9 2.9 0 0 0-1.96 3.12v0c.1.86-.57 1.63-1.45 1.63h-.38c-.86 0-1.6.6-1.76 1.44L14 10"
+                      stroke="#ec4899"></path>
+                    <path class="confetti-ribbon"
+                      d="m22 13-.82-.33c-.86-.34-1.82.2-1.98 1.11v0c-.11.7-.72 1.22-1.43 1.22H17" stroke="#f59e0b">
+                    </path>
+                    <path class="confetti-ribbon" d="m11 2 .33.82c.34.86-.2 1.82-1.11 1.98v0C9.52 4.9 9 5.52 9 6.23V7"
+                      stroke="#3b82f6"></path>
+                    <path
+                      d="M11 13c1.93 1.93 2.83 4.17 2 5-.83.83-3.07-.07-5-2-1.93-1.93-2.83-4.17-2-5 .83-.83 3.07.07 5 2Z">
+                    </path>
+                  </svg>
+                </span>
+              </div>
+              <span class="cel-tile-name" [title]="milestone.FirstName + ' ' + (milestone.LastName || '')">
+                {{ milestone.FirstName }} {{ milestone.LastName }}
               </span>
+              <span class="cel-tile-date">Today</span>
+              <button type="button" class="cel-tile-wish-link"
+                (click)="$event.stopPropagation(); viewWishes(milestone)">View Wishes</button>
             </div>
 
-            <div class="view-all-link-container" *ngIf="announcements.length > 0">
-              <a class="view-all-link" (click)="viewAllAnnouncements()">View All</a>
-            </div>
-          </div>
-        </ion-card>
-
-        <!-- 2. Upcoming holidays card (Below) -->
-        <ion-card class="overview-block modern-overview-card holidays-card">
-          <div class="card-header-row">
-            <div class="header-text">
-              <h3 class="overview-title">Upcoming holidays</h3>
-              <p class="overview-subtitle">Next few company and regional holidays</p>
-            </div>
-            <div class="header-actions-group">
-              <span class="badge-pill">Location : {{ employeeLocationName || currentEmployee?.location_name || 'All Locations' }}</span>
-              <div class="holiday-nav-btns" *ngIf="upcomingHolidays.length > 1">
-                <button type="button" class="holiday-nav-btn" (click)="prevHoliday()" title="Previous Holiday">
-                  <ion-icon name="chevron-back-outline"></ion-icon>
-                </button>
-                <span class="holiday-counter-badge">{{ currentHolidayIndex + 1 }} / {{ upcomingHolidays.length }}</span>
-                <button type="button" class="holiday-nav-btn" (click)="nextHoliday()" title="Next Holiday">
-                  <ion-icon name="chevron-forward-outline"></ion-icon>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div class="divider-line"></div>
-
-          <!-- Festive Holiday Banner Carousel Slide -->
-          <div class="holiday-carousel-wrapper" *ngIf="upcomingHolidays.length > 0; else noHolidays">
-            <div class="holiday-banner" [class.past-holiday-banner]="isPastHoliday(currentHoliday)">
-              <div class="holiday-status-pill" *ngIf="getHolidayStatusLabel(currentHoliday)">
-                <span>{{ getHolidayStatusLabel(currentHoliday) }}</span>
-              </div>
-              <div class="holiday-banner-content">
-                <div class="holiday-date-block">
-                  <span class="holiday-day">{{ currentHoliday.holiday_date | date:'dd' }}</span>
-                  <span class="holiday-month-year">{{ currentHoliday.holiday_date | date:'MMMM yyyy' }}</span>
-                  <span class="holiday-name"><span class="holiday-bullet">• </span>{{ currentHoliday.holiday_name }}</span>
+            <!-- Next 2 Days Birthdays -->
+            <div class="cel-avatar-tile" *ngFor="let milestone of nearUpcomingBirthdays; trackBy: trackById">
+              <div class="cel-avatar-wrap">
+                <div class="cel-avatar-circle lg" [style.backgroundColor]="milestone.avatarColor || '#3b82f6'">
+                  <img *ngIf="milestone.fullImageUrl" [src]="milestone.fullImageUrl" [alt]="milestone.FirstName"
+                    onerror="this.style.display='none'">
+                  <span *ngIf="!milestone.fullImageUrl">{{ milestone.initials }}</span>
                 </div>
+                <span class="cel-popper-badge animated-popper" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#db2777" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M5.8 11.3 2 22l10.7-3.79"></path>
+                    <path class="confetti-spark" d="M4 3h.01" stroke="#f59e0b"></path>
+                    <path class="confetti-spark" d="M22 8h.01" stroke="#3b82f6"></path>
+                    <path class="confetti-spark" d="M15 2h.01" stroke="#10b981"></path>
+                    <path class="confetti-ribbon"
+                      d="m22 2-2.24.75a2.9 2.9 0 0 0-1.96 3.12v0c.1.86-.57 1.63-1.45 1.63h-.38c-.86 0-1.6.6-1.76 1.44L14 10"
+                      stroke="#ec4899"></path>
+                    <path class="confetti-ribbon"
+                      d="m22 13-.82-.33c-.86-.34-1.82.2-1.98 1.11v0c-.11.7-.72 1.22-1.43 1.22H17" stroke="#f59e0b">
+                    </path>
+                    <path
+                      d="M11 13c1.93 1.93 2.83 4.17 2 5-.83.83-3.07-.07-5-2-1.93-1.93-2.83-4.17-2-5 .83-.83 3.07.07 5 2Z">
+                    </path>
+                  </svg>
+                </span>
               </div>
-              <div class="holiday-banner-overlay"></div>
-            </div>
-
-            <!-- Dot Indicators -->
-            <div class="holiday-carousel-dots" *ngIf="upcomingHolidays.length > 1">
-              <span *ngFor="let h of upcomingHolidays; let idx = index"
-                    class="holiday-dot"
-                    [class.active]="idx === currentHolidayIndex"
-                    [class.past]="isPastHoliday(h)"
-                    (click)="setHolidayIndex(idx)"
-                    [title]="h.holiday_name + ' (' + (h.holiday_date | date:'mediumDate') + ')'">
+              <span class="cel-tile-name" [title]="milestone.FirstName + ' ' + (milestone.LastName || '')">
+                {{ milestone.FirstName }} {{ milestone.LastName }}
               </span>
+              <span class="cel-tile-date">{{ getEventDateLabel(milestone.eventDate) }}</span>
             </div>
           </div>
 
-          <ng-template #noHolidays>
-            <div class="holiday-banner no-holiday-banner">
-              <div class="holiday-banner-content">
-                <div class="holiday-date-block">
-                  <span class="holiday-day">--</span>
-                  <span class="holiday-month-year">No Holidays</span>
-                  <span class="holiday-name">No scheduled holidays for your location</span>
+          <!-- Inline Wish Input when a Today Birthday is clicked -->
+          <div class="cel-inline-wish-box" *ngIf="activeWishEmployeeId !== null">
+            <ion-input [(ngModel)]="wishMessages[activeWishEmployeeId]"
+              placeholder="Write a warm birthday note..."></ion-input>
+            <button type="button" class="cel-cancel-btn" (click)="hideWishInput()">Cancel</button>
+            <button type="button" class="cel-send-btn" (click)="sendWish(activeWishEmployeeId)">Send</button>
+          </div>
+        </ng-container>
+
+        <!-- TAB 2: Work Anniversaries -->
+        <ng-container *ngIf="activeCelebrationTab === 'anniversaries'">
+          <div *ngIf="todayAnniversaries.length === 0 && upcomingAnniversaries.length === 0" class="cel-empty-box">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"
+              stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="8" r="7"></circle>
+              <polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"></polyline>
+            </svg>
+            <span>No work anniversaries today or upcoming soon.</span>
+          </div>
+
+          <div class="cel-upcoming-strip" *ngIf="todayAnniversaries.length > 0 || upcomingAnniversaries.length > 0">
+            <div class="cel-avatar-tile is-today" *ngFor="let milestone of todayAnniversaries; trackBy: trackById"
+              (click)="showWishInput(milestone.id)" title="Click to celebrate">
+              <div class="cel-avatar-wrap">
+                <div class="cel-avatar-circle lg" [style.backgroundColor]="milestone.avatarColor || '#4f46e5'">
+                  <img *ngIf="milestone.fullImageUrl" [src]="milestone.fullImageUrl" [alt]="milestone.FirstName"
+                    onerror="this.style.display='none'">
+                  <span *ngIf="!milestone.fullImageUrl">{{ milestone.initials }}</span>
                 </div>
+                <span class="cel-popper-badge animated-popper" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#db2777" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M5.8 11.3 2 22l10.7-3.79"></path>
+                    <path class="confetti-spark" d="M4 3h.01" stroke="#f59e0b"></path>
+                    <path class="confetti-spark" d="M22 8h.01" stroke="#3b82f6"></path>
+                    <path class="confetti-spark" d="M15 2h.01" stroke="#10b981"></path>
+                    <path class="confetti-spark" d="M22 20h.01" stroke="#8b5cf6"></path>
+                    <path class="confetti-ribbon"
+                      d="m22 2-2.24.75a2.9 2.9 0 0 0-1.96 3.12v0c.1.86-.57 1.63-1.45 1.63h-.38c-.86 0-1.6.6-1.76 1.44L14 10"
+                      stroke="#ec4899"></path>
+                    <path class="confetti-ribbon"
+                      d="m22 13-.82-.33c-.86-.34-1.82.2-1.98 1.11v0c-.11.7-.72 1.22-1.43 1.22H17" stroke="#f59e0b">
+                    </path>
+                    <path class="confetti-ribbon" d="m11 2 .33.82c.34.86-.2 1.82-1.11 1.98v0C9.52 4.9 9 5.52 9 6.23V7"
+                      stroke="#3b82f6"></path>
+                    <path
+                      d="M11 13c1.93 1.93 2.83 4.17 2 5-.83.83-3.07-.07-5-2-1.93-1.93-2.83-4.17-2-5 .83-.83 3.07.07 5 2Z">
+                    </path>
+                  </svg>
+                </span>
               </div>
-              <div class="holiday-banner-overlay"></div>
+              <span class="cel-tile-name">{{ milestone.FirstName }} {{ milestone.LastName }}</span>
+              <span class="cel-tile-date">Today ({{ milestone.years }} {{ milestone.years > 1 ? 'yrs' : 'yr' }})</span>
+              <button type="button" class="cel-tile-wish-link"
+                (click)="$event.stopPropagation(); viewWishes(milestone)">View Wishes</button>
             </div>
-          </ng-template>
-        </ion-card>
-      </ion-col>
-    </ion-row>
+
+            <div class="cel-avatar-tile"
+              *ngFor="let milestone of upcomingAnniversaries.slice(0, 6); trackBy: trackById">
+              <div class="cel-avatar-wrap">
+                <div class="cel-avatar-circle lg" [style.backgroundColor]="milestone.avatarColor || '#3b82f6'">
+                  <img *ngIf="milestone.fullImageUrl" [src]="milestone.fullImageUrl" [alt]="milestone.FirstName"
+                    onerror="this.style.display='none'">
+                  <span *ngIf="!milestone.fullImageUrl">{{ milestone.initials }}</span>
+                </div>
+                <span class="cel-popper-badge animated-popper" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#db2777" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M5.8 11.3 2 22l10.7-3.79"></path>
+                    <path class="confetti-spark" d="M4 3h.01" stroke="#f59e0b"></path>
+                    <path class="confetti-spark" d="M22 8h.01" stroke="#3b82f6"></path>
+                    <path class="confetti-spark" d="M15 2h.01" stroke="#10b981"></path>
+                    <path class="confetti-ribbon"
+                      d="m22 2-2.24.75a2.9 2.9 0 0 0-1.96 3.12v0c.1.86-.57 1.63-1.45 1.63h-.38c-.86 0-1.6.6-1.76 1.44L14 10"
+                      stroke="#ec4899"></path>
+                    <path class="confetti-ribbon"
+                      d="m22 13-.82-.33c-.86-.34-1.82.2-1.98 1.11v0c-.11.7-.72 1.22-1.43 1.22H17" stroke="#f59e0b">
+                    </path>
+                    <path
+                      d="M11 13c1.93 1.93 2.83 4.17 2 5-.83.83-3.07-.07-5-2-1.93-1.93-2.83-4.17-2-5 .83-.83 3.07.07 5 2Z">
+                    </path>
+                  </svg>
+                </span>
+              </div>
+              <span class="cel-tile-name">{{ milestone.FirstName }} {{ milestone.LastName }}</span>
+              <span class="cel-tile-date">{{ getEventDateLabel(milestone.eventDate) }} ({{ milestone.years }}{{
+                milestone.years > 1 ? ' yrs' : ' yr' }})</span>
+            </div>
+          </div>
+
+          <div class="cel-inline-wish-box" *ngIf="activeWishEmployeeId !== null">
+            <ion-input [(ngModel)]="wishMessages[activeWishEmployeeId]"
+              placeholder="Write a warm anniversary note..."></ion-input>
+            <button type="button" class="cel-cancel-btn" (click)="hideWishInput()">Cancel</button>
+            <button type="button" class="cel-send-btn" (click)="sendWish(activeWishEmployeeId)">Send</button>
+          </div>
+        </ng-container>
+      </div>
+
+      <!-- Upcoming Holidays -->
+      <div class="dash-card white-card holidays-card">
+        <div class="card-top-header">
+          <div class="card-title-wrap">
+            <div class="card-icon-badge sky-badge">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                <line x1="16" y1="2" x2="16" y2="6"></line>
+                <line x1="8" y1="2" x2="8" y2="6"></line>
+                <line x1="3" y1="10" x2="21" y2="10"></line>
+              </svg>
+            </div>
+            <div>
+              <h3 class="card-title">Upcoming Holidays</h3>
+              <p class="card-subtitle">Next few company and regional holidays</p>
+            </div>
+          </div>
+
+          <div class="holiday-header-right">
+            <span class="location-pill">{{ employeeLocationName || currentEmployee?.location_name || 'All Locations'
+              }}</span>
+            <div class="holiday-nav-btns" *ngIf="upcomingHolidays.length > 1">
+              <button type="button" class="holiday-nav-btn" (click)="prevHoliday()" title="Previous">
+                <ion-icon name="chevron-back-outline"></ion-icon>
+              </button>
+              <button type="button" class="holiday-nav-btn" (click)="nextHoliday()" title="Next">
+                <ion-icon name="chevron-forward-outline"></ion-icon>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="holidays-content-row" [class.single-holiday]="upcomingHolidays.length === 1"
+          *ngIf="upcomingHolidays.length > 0; else noHolidaysTpl">
+          <!-- Featured Holiday Banner -->
+          <div class="featured-holiday-banner" [class.past-holiday]="isPastHoliday(currentHoliday)">
+            <div class="holiday-date-box">
+              <span class="h-day">{{ currentHoliday.holiday_date | date:'dd' }}</span>
+              <span class="h-month">{{ currentHoliday.holiday_date | date:'MMM, yyyy' }}</span>
+            </div>
+            <div class="holiday-banner-title">
+              <span class="h-status-tag" *ngIf="getHolidayStatusLabel(currentHoliday)">
+                {{ getHolidayStatusLabel(currentHoliday) }}
+              </span>
+              <h4>{{ currentHoliday.holiday_name }}</h4>
+              <span class="h-weekday">{{ currentHoliday.holiday_date | date:'EEEE, MMMM d, yyyy' }}</span>
+            </div>
+            <!-- Festive Snowman & Pine Trees Illustration -->
+            <div class="holiday-festive-svg" aria-hidden="true">
+              <svg viewBox="0 0 130 84" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="22" cy="18" r="2" fill="rgba(255,255,255,0.8)" />
+                <circle cx="48" cy="12" r="1.5" fill="rgba(255,255,255,0.75)" />
+                <circle cx="82" cy="14" r="2" fill="rgba(255,255,255,0.8)" />
+                <circle cx="114" cy="22" r="1.5" fill="rgba(255,255,255,0.75)" />
+                <path d="M0 72 Q35 62 72 68 T130 64 L130 84 L0 84 Z" fill="rgba(255,255,255,0.9)" />
+                <path d="M104 16 L88 54 L120 54 Z" fill="#0d9488" />
+                <path d="M104 28 L84 66 L124 66 Z" fill="#0f766e" />
+                <rect x="102" y="66" width="4" height="7" fill="#78350f" />
+                <circle cx="56" cy="58" r="13" fill="#ffffff" stroke="#cbd5e1" stroke-width="1" />
+                <circle cx="56" cy="40" r="9.5" fill="#ffffff" stroke="#cbd5e1" stroke-width="1" />
+                <rect x="49" y="26" width="14" height="5.5" rx="1.5" fill="#1e293b" />
+                <rect x="46.5" y="30.5" width="19" height="2.5" rx="1" fill="#ef4444" />
+                <circle cx="53" cy="39" r="1.2" fill="#0f172a" />
+                <circle cx="59" cy="39" r="1.2" fill="#0f172a" />
+                <path d="M56 41 L62 42.5 L56 43.8 Z" fill="#f97316" />
+                <path d="M48 48 Q56 51.5 64 48" stroke="#ef4444" stroke-width="3.2" stroke-linecap="round" />
+              </svg>
+            </div>
+          </div>
+
+          <!-- Next 3 Compact Holiday Cards -->
+          <div class="upcoming-holiday-mini-list" *ngIf="upcomingHolidays.length > 1">
+            <button type="button" class="mini-holiday-card"
+              *ngFor="let h of upcomingHolidays.slice(0, 4); let idx = index"
+              [class.active]="idx === currentHolidayIndex" (click)="setHolidayIndex(idx)">
+              <span class="mini-h-day">{{ h.holiday_date | date:'dd' }}</span>
+              <span class="mini-h-month">{{ h.holiday_date | date:'MMM, yyyy' }}</span>
+              <span class="mini-h-name">{{ h.holiday_name }}</span>
+            </button>
+          </div>
+        </div>
+
+        <ng-template #noHolidaysTpl>
+          <div class="cel-empty-box">
+            <ion-icon name="calendar-clear-outline"></ion-icon>
+            <span>No scheduled holidays for your location.</span>
+          </div>
+        </ng-template>
+      </div>
+    </div>
 
     <!-- View Wishes Modal -->
     <ion-modal [isOpen]="isViewingWishes" (didDismiss)="closeWishesModal()" class="wishes-modal premium-colorful-modal">
@@ -852,12 +841,26 @@
           <ion-header class="ion-no-border">
             <ion-toolbar class="colorful-header">
               <div class="header-content">
-                <ion-icon name="sparkles" class="star-icon"></ion-icon>
-                <ion-title>Celebration Wall for {{ viewingMilestoneName }}</ion-title>
+                <div class="header-sparkle-orb" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z"></path>
+                    <path d="M5 18l.8 1.8L7.5 20.5l-1.7.7L5 23l-.8-1.8-1.7-.7 1.7-.7L5 18z"></path>
+                    <path d="M19 16l.8 1.8 1.7.7-1.7.7-.8 1.8-.8-1.8-1.7-.7 1.7-.7.8-1.8z"></path>
+                  </svg>
+                </div>
+                <div class="header-title-stack">
+                  <ion-title>Celebration Wall for {{ viewingMilestoneName }}</ion-title>
+                  <span class="header-subtext">Warm wishes &amp; messages from the team</span>
+                </div>
               </div>
               <ion-buttons slot="end">
-                <ion-button (click)="closeWishesModal()" class="close-circle">
-                  <ion-icon slot="icon-only" name="close-circle"></ion-icon>
+                <ion-button (click)="closeWishesModal()" class="close-circle" aria-label="Close">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                  </svg>
                 </ion-button>
               </ion-buttons>
             </ion-toolbar>
@@ -865,15 +868,16 @@
 
           <ion-content class="modal-content-area">
             <div class="wishes-grid" *ngIf="wishesToView.length > 0; else noWishes">
-              <div class="wish-glass-card" *ngFor="let wish of wishesToView">
+              <div class="wish-glass-card" *ngFor="let wish of wishesToView; let i = index"
+                [style.animation-delay]="(i * 65) + 'ms'">
                 <div class="wish-card-inner">
                   <div class="sender-avatar-small">
-                    {{ (wish.sender_name || 'U').charAt(0) }}
+                    {{ (wish.sender_name || 'U').charAt(0).toUpperCase() }}
                   </div>
                   <div class="wish-body">
                     <div class="wish-header">
                       <span class="sender-name">{{ wish.sender_name }}</span>
-                      <span class="wish-time">{{ wish.created_at | date:'MMM dd' }}</span>
+                      <span class="wish-time">{{ wish.created_at | date:'MMM dd, yyyy' }}</span>
                     </div>
                     <p class="wish-message">{{ wish.message }}</p>
                   </div>
@@ -884,7 +888,12 @@
             <ng-template #noWishes>
               <div class="empty-wishes-state">
                 <div class="empty-icon-box">
-                  <ion-icon name="heart-outline"></ion-icon>
+                  <svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="1.8"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path
+                      d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z">
+                    </path>
+                  </svg>
                 </div>
                 <h2>No celebrations yet!</h2>
                 <p>Be the first to brighten their day with a warm message.</p>
@@ -894,5 +903,6 @@
         </div>
       </ng-template>
     </ion-modal>
-  </ion-grid>
+
+  </div>
 </ion-content>

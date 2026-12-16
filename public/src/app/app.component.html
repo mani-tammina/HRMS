@@ -16,82 +16,118 @@
     </div>
   </div>
 
-  <app-header *ngIf="!isLoginPage && !isServerErrorPage"></app-header>
-
-  <ion-split-pane contentId="main-content" [disabled]="isLoginPage || isServerErrorPage" [class.is-authenticated]="!isLoginPage && !isServerErrorPage">
+  <ion-split-pane contentId="main-content" [disabled]="isLoginPage || isServerErrorPage"
+    [class.is-authenticated]="!isLoginPage && !isServerErrorPage" [class.sidebar-collapsed]="!isSidebarOpen">
     <!-- SIDENAV MENU -->
-    <ion-menu contentId="main-content" type="overlay" class="side-menu-container" *ngIf="showMenu">
-      <ion-content class="sidenav-content">
-        <!-- BRAND HEADER -->
-        <!-- <div class="menu-header">
-          <img src="/assets/TT_blue_logo.svg" alt="Brand Logo" class="brand-logo" />
-        </div> -->
-
-
-
-        <ion-list lines="none" class="side-menu-list">
-          <ng-container *ngFor="let p of appPages">
-            <ng-container *ngIf="shouldShowPage(p)">
-              <!-- Standard Item -->
-              <ion-menu-toggle auto-hide="false" *ngIf="!p.children">
-                <ion-item routerDirection="root" [routerLink]="[p.url]" routerLinkActive="selected"
-                  [routerLinkActiveOptions]="{ exact: !!p.exactMatch }" class="menu-nav-item">
-                  <div class="row-left">
-                    <img [src]="getCustomIconPath(p.icon)" alt="{{ p.title }}" class="custom-menu-icon inactive-icon" />
-                    <img [src]="getCustomIconPath(p.icon)" alt="{{ p.title }}" class="custom-menu-icon active-icon" />
-                    <ion-label>{{ p.title }}</ion-label>
-                  </div>
-                  <div class="menu-badge animate__animated animate__pulse animate__infinite"
-                    *ngIf="p.title === 'Inbox' && unreadInboxCount > 0 && userRole === 'manager'">
-                    {{ unreadInboxCount }}
-                  </div>
-                </ion-item>
-              </ion-menu-toggle>
-
-              <!-- Expandable Parent Item -->
-              <div *ngIf="p.children" class="submenu-wrapper">
-                <ion-item [id]="'menu-trigger-' + p.icon" class="menu-nav-item parent-item"
-                  [class.selected]="isSubmenuActive(p)">
-                  <div class="row-left">
-                    <img [src]="getCustomIconPath(p.icon)" alt="{{ p.title }}" class="custom-menu-icon inactive-icon" />
-                    <img [src]="getCustomIconPath(p.icon)" alt="{{ p.title }}" class="custom-menu-icon active-icon" />
-                    <ion-label>{{ p.title }}</ion-label>
-                  </div>
-                </ion-item>
-
-                <!-- Popover Submenu -->
-                <ion-popover [trigger]="'menu-trigger-' + p.icon" side="end" alignment="start" triggerAction="hover"
-                  class="custom-submenu-popover" [showBackdrop]="false" keyboardClose="false" [dismissOnSelect]="true">
-                  <ng-template>
-                    <ion-list lines="none" class="submenu-popover-list">
-                      <ng-container *ngFor="let sub of p.children">
-                        <ion-menu-toggle auto-hide="false" *ngIf="shouldShowPage(sub)">
-                          <ion-item routerDirection="root" [routerLink]="[sub.url]" routerLinkActive="selected"
-                            class="submenu-popover-item">
-                            <ion-label>{{ sub.title }}</ion-label>
-                          </ion-item>
-                        </ion-menu-toggle>
-                      </ng-container>
-                    </ion-list>
-                  </ng-template>
-                </ion-popover>
-              </div>
-            </ng-container>
-          </ng-container>
-
-          <!-- LOGOUT ACTION -->
-          <ion-item (click)="logout()" class="menu-nav-item logout-item">
-            <div class="row-left">
-              <img src="/assets/icons/menu/logout.svg" alt="Log out" class="custom-menu-icon inactive-icon" />
-              <img src="/assets/icons/menu/logout.svg" alt="Log out" class="custom-menu-icon active-icon" />
-              <ion-label>Log out</ion-label>
+    <ion-menu contentId="main-content" type="overlay" class="side-menu-container" [class.collapsed]="!isSidebarOpen"
+      *ngIf="showMenu">
+      <ion-content class="sidenav-content" [scrollY]="false">
+        <div class="sidebar-shell">
+          <!-- BRAND HEADER INSIDE SIDEBAR -->
+          <div class="sidebar-brand" routerLink="/Home">
+            <div class="brand-logo-wrap">
+              <img [src]="companyLogoUrl" [alt]="companyName" class="sidebar-brand-logo"
+                (error)="onSidebarLogoError($event)" />
             </div>
-          </ion-item>
-        </ion-list>
+          </div>
+
+          <div class="side-menu-list">
+            <ng-container *ngFor="let p of appPages">
+              <ng-container *ngIf="shouldShowPage(p)">
+                <!-- Standard Item -->
+                <ion-menu-toggle auto-hide="false" *ngIf="!p.children">
+                  <a routerDirection="root" [routerLink]="[p.url]" routerLinkActive="selected"
+                    [routerLinkActiveOptions]="{ exact: !!p.exactMatch }" class="nav-pill-item"
+                    [title]="!isSidebarOpen ? p.title : ''">
+                    <div class="row-left">
+                      <img [src]="getCustomIconPath(p.icon)" alt="{{ p.title }}"
+                        class="custom-menu-icon inactive-icon" />
+                      <img [src]="getCustomIconPath(p.icon)" alt="{{ p.title }}" class="custom-menu-icon active-icon" />
+                      <span class="nav-label" *ngIf="isSidebarOpen">{{ p.title }}</span>
+                    </div>
+                    <span class="nav-inbox-badge"
+                      *ngIf="isSidebarOpen && p.title === 'Inbox' && unreadInboxCount > 0 && userRole === 'manager'">
+                      {{ unreadInboxCount }}
+                    </span>
+                  </a>
+                </ion-menu-toggle>
+
+                <!-- Expandable Parent Item -->
+                <div *ngIf="p.children" class="submenu-wrapper">
+                  <button type="button" [id]="'menu-trigger-' + p.icon" class="nav-pill-item parent-item"
+                    [class.selected]="isSubmenuActive(p)" [class.expanded]="p.isExpanded" (click)="toggleSubmenu(p)"
+                    [title]="!isSidebarOpen ? p.title : ''">
+                    <div class="row-left">
+                      <img [src]="getCustomIconPath(p.icon)" alt="{{ p.title }}"
+                        class="custom-menu-icon inactive-icon" />
+                      <img [src]="getCustomIconPath(p.icon)" alt="{{ p.title }}" class="custom-menu-icon active-icon" />
+                      <span class="nav-label" *ngIf="isSidebarOpen">{{ p.title }}</span>
+                    </div>
+                    <svg *ngIf="isSidebarOpen" viewBox="0 0 24 24" width="15" height="15" fill="none"
+                      stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"
+                      class="submenu-chevron" [class.rotated]="p.isExpanded">
+                      <polyline points="9 18 15 12 9 6"></polyline>
+                    </svg>
+                  </button>
+
+                  <!-- Inline Accordion Submenu when Sidebar is Open -->
+                  <div class="sub-items-container" *ngIf="isSidebarOpen && p.isExpanded">
+                    <ng-container *ngFor="let sub of p.children">
+                      <ion-menu-toggle auto-hide="false" *ngIf="shouldShowPage(sub)">
+                        <a routerDirection="root" [routerLink]="[sub.url]" routerLinkActive="selected"
+                          class="nav-pill-item sub-item">
+                          <div class="row-left">
+                            <span class="sub-dot"></span>
+                            <span class="nav-label">{{ sub.title }}</span>
+                          </div>
+                        </a>
+                      </ion-menu-toggle>
+                    </ng-container>
+                  </div>
+
+                  <!-- Popover Submenu when Sidebar is Collapsed -->
+                  <ion-popover *ngIf="!isSidebarOpen" [trigger]="'menu-trigger-' + p.icon" side="end" alignment="start"
+                    triggerAction="hover" class="custom-submenu-popover" [showBackdrop]="false" keyboardClose="false"
+                    [dismissOnSelect]="true">
+                    <ng-template>
+                      <ion-list lines="none" class="submenu-popover-list">
+                        <ng-container *ngFor="let sub of p.children">
+                          <ion-menu-toggle auto-hide="false" *ngIf="shouldShowPage(sub)">
+                            <ion-item routerDirection="root" [routerLink]="[sub.url]" routerLinkActive="selected"
+                              class="submenu-popover-item">
+                              <ion-label>{{ sub.title }}</ion-label>
+                            </ion-item>
+                          </ion-menu-toggle>
+                        </ng-container>
+                      </ion-list>
+                    </ng-template>
+                  </ion-popover>
+                </div>
+              </ng-container>
+            </ng-container>
+          </div>
+
+          <!-- LOGOUT ACTION PINNED AT BOTTOM -->
+          <div class="sidebar-footer">
+            <button type="button" (click)="logout()" class="nav-pill-item logout-item"
+              [title]="!isSidebarOpen ? 'Logout' : ''">
+              <div class="row-left">
+                <img src="/assets/icons/menu/logout.svg" alt="Log out" class="custom-menu-icon inactive-icon" />
+                <img src="/assets/icons/menu/logout.svg" alt="Log out" class="custom-menu-icon active-icon" />
+                <span class="nav-label" *ngIf="isSidebarOpen">Logout</span>
+              </div>
+            </button>
+          </div>
+        </div>
       </ion-content>
     </ion-menu>
 
-    <!-- MAIN APP CONTENT -->
-    <ion-router-outlet id="main-content" [class.is-login-page]="isLoginPage"></ion-router-outlet>
+    <!-- MAIN APP CONTENT (Header + Router Outlet) -->
+    <div class="main-shell" id="main-content">
+      <app-header *ngIf="!isLoginPage && !isServerErrorPage"></app-header>
+      <div class="router-outlet-wrapper">
+        <ion-router-outlet [class.is-login-page]="isLoginPage"></ion-router-outlet>
+      </div>
+    </div>
   </ion-split-pane>
 </ion-app>

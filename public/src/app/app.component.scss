@@ -1,107 +1,220 @@
 @use '../theme/_variables' as vars;
 
+// ── Split Pane & Main Shell Layout ──
+ion-split-pane {
+  --side-width: 236px;
+  --side-min-width: 236px;
+  --side-max-width: 236px;
+  transition: --side-width 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 
-ion-content {
-  --background: red;
+  &.is-authenticated {
+    margin-top: 0;
+    height: 100vh;
+  }
+
+  &.sidebar-collapsed {
+    --side-width: 72px;
+    --side-min-width: 72px;
+    --side-max-width: 72px;
+  }
 }
 
+.main-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #f3f6fb;
+}
+
+.router-outlet-wrapper {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
 
 // ── Sidebar Background ──
 ion-menu ion-content.sidenav-content {
-  --background: #{vars.$color-sidebar};
+  --background: linear-gradient(180deg, #0b1e3f 0%, #071633 65%, #0a2350 100%);
   height: 100%;
+  position: relative;
 }
 
+.sidebar-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(180deg, #0b1e3f 0%, #071633 65%, #0a2350 100%);
+
+  // Subtle decorative bottom wave glow like the reference image
+  &::after {
+    content: '';
+    position: absolute;
+    bottom: -40px;
+    left: -30px;
+    width: 260px;
+    height: 180px;
+    background: radial-gradient(ellipse at center, rgba(37, 99, 235, 0.28) 0%, rgba(15, 43, 74, 0) 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+}
 
 /* ── Sidebar Container ── */
 .side-menu-container {
-  max-width: 88px !important;
-  --side-width: 88px !important;
-  border-right: 1px solid rgba(255, 255, 255, 0.06);
-  box-shadow: vars.$shadow-sidebar;
+  --width: 236px;
+  --min-width: 236px;
+  --max-width: 236px;
+  width: 236px;
+  max-width: 236px;
+  min-width: 236px;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 4px 0 24px rgba(7, 22, 51, 0.18);
+  transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+    min-width 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+    max-width 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+
+  &.collapsed {
+    --width: 72px;
+    --min-width: 72px;
+    --max-width: 72px;
+    width: 72px;
+    max-width: 72px;
+    min-width: 72px;
+  }
+}
+
+/* ── Sidebar Brand Header ── */
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  height: 64px;
+  padding: 0 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 1;
+
+  .brand-logo-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    width: 100%;
+    overflow: hidden;
+  }
+
+  .sidebar-brand-logo {
+    height: 70px;
+    max-width: 250px;
+    width: auto;
+    margin: auto;
+    object-fit: contain;
+    filter: brightness(0) invert(1);
+    transition: all 0.25s ease;
+  }
+}
+
+.side-menu-container.collapsed .sidebar-brand {
+  justify-content: center;
+  padding: 0 8px;
+
+  .brand-logo-wrap {
+    justify-content: center;
+  }
+
+  .sidebar-brand-logo {
+    height: 32px;
+    max-width: 48px;
+  }
 }
 
 /* ── Menu List ── */
 .side-menu-list {
   background: transparent;
-  padding: 8px 6px;
+  padding: 14px 12px;
   display: flex;
   flex-direction: column;
-  // height: calc(100% - 100px);
-  height: calc(100% - 10px);
-  margin-top: 0px !important;
-  overflow-y: scroll;
+  gap: 5px;
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
   scrollbar-width: none;
+  position: relative;
+  z-index: 1;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  ion-menu-toggle {
+    display: block;
+    width: 100%;
+  }
 }
 
-
-/* ── Navigation Item ── */
-.menu-nav-item {
-  --background: transparent;
-  // --border-radius: #{vars.$radius-lg};
-  --color: #{vars.$color-sidebar-item};
-  --padding-start: 0;
-  --padding-end: 0;
-  --inner-padding-end: 0;
-  min-height: 0px;
-  margin: 0px 0px;
-  border-radius: vars.$radius-lg;
-  transition: vars.$transition-smooth;
-  position: relative;
+/* ── Navigation Pill Item (Pure Flexbox, No Shadow DOM bleed) ── */
+.nav-pill-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 42px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 11px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.78);
+  text-decoration: none;
+  font-family: inherit;
   cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  box-sizing: border-box;
 
   &:hover {
-    --background: #2b608d;
-    --color: #{vars.$color-sidebar-text};
+    background: rgba(255, 255, 255, 0.09);
+    color: #ffffff;
   }
 
   &.selected {
-    --background: #2b608d;
-    --color: #{vars.$color-sidebar-text};
-    box-shadow: vars.$shadow-primary;
-
-    &::before {
-      content: '';
-      position: absolute;
-      left: -6px;
-      top: 50%;
-      transform: translateY(-50%);
-      width: 3px;
-      height: 28px;
-      background: vars.$color-white;
-      border-radius: 0 3px 3px 0;
-    }
+    background: linear-gradient(90deg, #2563eb 0%, #3b82f6 100%);
+    color: #ffffff;
+    box-shadow: 0 6px 18px rgba(37, 99, 235, 0.42);
   }
 
   .row-left {
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
     align-items: center;
-    justify-content: center;
-    width: 100%;
-    gap: 6px;
-    padding: 12px 0;
+    justify-content: flex-start;
+    gap: 12px;
+    min-width: 0;
+    flex: 1;
 
-    ion-label {
-      font-size: vars.$fs-nav-label;
-      font-weight: vars.$fw-semibold;
-      margin: 0;
-      text-transform: uppercase;
-      letter-spacing: vars.$ls-wide;
+    .nav-label {
+      font-size: 13.5px;
+      font-weight: 500;
+      letter-spacing: 0.01em;
       color: inherit;
-      transition: vars.$transition-base;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .custom-menu-icon {
-      width: 22px;
-      height: 22px;
+      width: 18px;
+      height: 18px;
       object-fit: contain;
       flex-shrink: 0;
-      transition: vars.$transition-base;
+      transition: all 0.2s ease;
     }
   }
 
-  /* Icon visibility */
   .active-icon {
     display: none;
     filter: brightness(0) invert(1);
@@ -110,13 +223,11 @@ ion-menu ion-content.sidenav-content {
   .inactive-icon {
     display: block;
     filter: brightness(0) invert(1);
-    opacity: 0.55;
-    transition: vars.$transition-base;
+    opacity: 0.8;
   }
 
   &:hover .inactive-icon {
-    opacity: 0.85;
-    transform: scale(1.05);
+    opacity: 1;
   }
 
   &.selected {
@@ -126,106 +237,129 @@ ion-menu ion-content.sidenav-content {
 
     .active-icon {
       display: block;
-      filter: brightness(0) invert(1);
-      transform: scale(1.08);
     }
 
-    .row-left ion-label {
-      opacity: 1;
-      font-weight: vars.$fw-bold;
+    .row-left .nav-label {
+      font-weight: 600;
+      color: #ffffff;
     }
   }
 }
 
-/* ── Logout Item ── */
-.logout-item {
-  margin-top: auto;
-  --color: rgba(255, 255, 255, 0.45);
-
-  &:hover {
-    --background: rgba(220, 38, 38, 0.15);
-    --color: #ef4444;
-
-    .inactive-icon {
-      filter: brightness(0) invert(1) sepia(1) saturate(5) hue-rotate(300deg) !important;
-      opacity: 1;
-    }
-
-    ion-label {
-      color: #ef4444 !important;
-    }
+.side-menu-container.collapsed {
+  .side-menu-list {
+    padding: 14px 10px;
   }
 
-  .inactive-icon,
-  .active-icon {
-    filter: brightness(0) invert(1);
-    opacity: 0.5;
-  }
+  .nav-pill-item {
+    padding: 0;
+    justify-content: center;
 
-  ion-label {
-    color: rgba(255, 255, 255, 0.5) !important;
-    font-weight: vars.$fw-semibold !important;
-    font-size: vars.$fs-nav-label !important;
+    .row-left {
+      justify-content: center;
+      gap: 0;
+    }
   }
 }
 
 /* ── Submenu Wrapper ── */
 .submenu-wrapper {
-  margin-bottom: 4px;
+  display: flex;
+  flex-direction: column;
 
   .parent-item {
-    position: relative;
+    .submenu-chevron {
+      color: rgba(255, 255, 255, 0.6);
+      flex-shrink: 0;
+      transition: transform 0.2s ease, color 0.2s ease;
 
-    .submenu-toggle-icon {
-      position: absolute;
-      right: 4px;
-      top: 50%;
-      transform: translateY(-50%);
-      font-size: 11px;
-      color: rgba(255, 255, 255, 0.3);
-      transition: all 0.25s ease;
+      &.rotated {
+        transform: rotate(90deg);
+        color: #ffffff;
+      }
     }
 
-    &.expanded .submenu-toggle-icon {
-      color: vars.$color-white;
-      transform: translateY(-50%) rotate(90deg);
+    &.selected .submenu-chevron {
+      color: #ffffff;
     }
   }
 
   .sub-items-container {
     background: rgba(255, 255, 255, 0.04);
-    border-radius: vars.$radius-lg;
-    margin-top: 4px;
-    padding: 4px;
-    animation: slideDown 0.25s ease-out;
+    border-radius: 10px;
+    margin: 5px 0 4px 10px;
+    padding: 4px 6px;
+    border-left: 1.5px solid rgba(59, 130, 246, 0.45);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    animation: slideDown 0.2s ease-out;
 
     .sub-item {
-      min-height: 50px;
-      --border-radius: #{vars.$radius-md};
-      margin-bottom: 2px;
+      height: 36px;
+      padding: 0 10px;
+      border-radius: 8px;
 
       .row-left {
-        gap: 4px;
-        padding: 8px 0;
+        gap: 10px;
 
-        ion-label {
-          font-size: 8px;
-          opacity: 0.6;
+        .sub-dot {
+          width: 5px;
+          height: 5px;
+          border-radius: 50%;
+          background: rgba(255, 255, 255, 0.45);
+          flex-shrink: 0;
+          transition: all 0.2s ease;
         }
 
-        .custom-menu-icon.sub-icon {
-          width: 16px;
-          height: 16px;
+        .nav-label {
+          font-size: 12.5px;
+          font-weight: 500;
+          color: rgba(255, 255, 255, 0.74);
         }
+      }
+
+      &:hover .sub-dot {
+        background: #ffffff;
       }
 
       &.selected {
-        --background: #{vars.$color-sidebar-active};
+        background: rgba(59, 130, 246, 0.26);
+        box-shadow: none;
 
-        &::before {
-          height: 22px;
+        .sub-dot {
+          background: #60a5fa;
+          transform: scale(1.3);
+        }
+
+        .nav-label {
+          color: #ffffff;
+          font-weight: 600;
         }
       }
+    }
+  }
+}
+
+/* ── Sidebar Footer & Logout ── */
+.sidebar-footer {
+  padding: 10px 12px 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+  position: relative;
+  z-index: 1;
+}
+
+.logout-item {
+  color: rgba(255, 255, 255, 0.76);
+
+  &:hover {
+    background: rgba(239, 68, 68, 0.16);
+    color: #fca5a5;
+
+    .inactive-icon {
+      filter: brightness(0) invert(1) sepia(1) saturate(5) hue-rotate(300deg) !important;
+      opacity: 1;
     }
   }
 }
@@ -233,7 +367,7 @@ ion-menu ion-content.sidenav-content {
 @keyframes slideDown {
   from {
     opacity: 0;
-    transform: translateY(-8px);
+    transform: translateY(-6px);
   }
 
   to {
@@ -244,66 +378,20 @@ ion-menu ion-content.sidenav-content {
 
 /* ── Main Content ── */
 ion-router-outlet {
-  background-color: #{vars.$color-bg-page};
+  background-color: #f3f6fb;
   height: 100%;
-}
-
-ion-split-pane.is-authenticated {
-  margin-top: 80px;
-  // height: calc(100vh - 10px);
 }
 
 /* ── Mobile ── */
 @media (max-width: 767px) {
-  .side-menu-container {
-    max-width: 280px !important;
-    --side-width: 280px !important;
-  }
 
-  .side-menu-list {
-    margin-top: 32px !important;
-    padding-top: 16px !important;
-  }
-
-  .menu-nav-item {
-    min-height: 52px;
-    padding: 0 16px;
-    margin: 3px 10px;
-
-    .row-left {
-      flex-direction: row;
-      justify-content: flex-start;
-      gap: 14px;
-      padding-left: 8px;
-
-      ion-label {
-        font-size: 13px;
-        text-align: left;
-        text-transform: none;
-        letter-spacing: normal;
-      }
-
-      .custom-menu-icon {
-        width: 20px;
-        height: 20px;
-      }
-    }
-
-    &.selected::before {
-      left: -10px;
-    }
-  }
-
-  .logout-item {
-    ion-label {
-      font-size: 13px !important;
-      text-transform: none !important;
-      letter-spacing: normal !important;
-    }
-  }
-
-  .submenu-wrapper .parent-item .submenu-toggle-icon {
-    right: 20px;
+  .side-menu-container,
+  .side-menu-container.collapsed {
+    --width: 260px !important;
+    --max-width: 260px !important;
+    --min-width: 260px !important;
+    width: 260px !important;
+    max-width: 260px !important;
   }
 }
 

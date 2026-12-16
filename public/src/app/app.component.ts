@@ -8,6 +8,8 @@ import { CustomIconService } from './core/services/custom-icon.service';
 import { MenuController, Platform } from '@ionic/angular';
 import { InboxService } from './modules/inbox/services/inbox.service';
 import { ProjectService } from './core/services/project.service';
+import { SidebarService } from './core/services/sidebar.service';
+import { BrandingService } from './core/services/branding.service';
 import './core/icons';
 
 @Component({
@@ -21,6 +23,9 @@ export class AppComponent implements OnInit, OnDestroy {
   showIntro = false;
   fadeOutIntro = false;
   showMenu = false;
+  isSidebarOpen = true;
+  companyLogoUrl: string = 'assets/tt_blue_logo.png';
+  companyName: string = 'Tech Tammina';
   isLoginPage = true;
   isServerErrorPage = false;
   userRole: string | null = null;
@@ -76,8 +81,34 @@ export class AppComponent implements OnInit, OnDestroy {
     private menuController: MenuController,
     private platform: Platform,
     private inboxService: InboxService,
-    private projectService: ProjectService
+    private projectService: ProjectService,
+    private sidebarService: SidebarService,
+    private brandingService: BrandingService
   ) {
+    this.sidebarService.isOpen$
+      .pipe(takeUntil(this.destroy$))
+      .subscribe((open) => {
+        this.isSidebarOpen = open;
+        this.cdr.detectChanges();
+      });
+
+    this.brandingService.logoUrl$
+      .pipe(takeUntil(this.destroy$))
+      .subscribe((url) => {
+        if (url) {
+          this.companyLogoUrl = url;
+          this.cdr.detectChanges();
+        }
+      });
+
+    this.brandingService.companyName$
+      .pipe(takeUntil(this.destroy$))
+      .subscribe((name) => {
+        if (name) {
+          this.companyName = name;
+          this.cdr.detectChanges();
+        }
+      });
     this.projectService.workTrackDepartments$
       .pipe(takeUntil(this.destroy$))
       .subscribe((ids) => {
@@ -249,8 +280,17 @@ export class AppComponent implements OnInit, OnDestroy {
 
   toggleSubmenu(page: any) {
     if (page.children) {
-      page.isExpanded = !page.isExpanded;
+      if (!this.isSidebarOpen) {
+        this.sidebarService.setOpen(true);
+        page.isExpanded = true;
+      } else {
+        page.isExpanded = !page.isExpanded;
+      }
     }
+  }
+
+  onSidebarLogoError(event: any) {
+    event.target.src = 'assets/tt_blue_logo.png';
   }
 
   logout() {

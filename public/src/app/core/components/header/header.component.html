@@ -1,19 +1,23 @@
 <ion-header class="custom-app-header">
   <ion-toolbar class="header-toolbar">
 
-    <!-- Left side: Menu Button (if inside split-pane context) & Logo -->
+    <!-- Left side: Sidebar Toggle Button -->
     <div slot="start" class="header-left">
-      <ion-menu-button *ngIf="isAuthenticated" color="light"></ion-menu-button>
-      <img width="165px" height="75px" [src]="companyLogoUrl" [alt]="companyName" class="brand-logo" *ngIf="!isAdmin"
-        fetchpriority="high" loading="eager" (error)="onLogoError($event)" />
-      <img [src]="companyLogoUrl" [alt]="companyName" class="brand-logo" *ngIf="isAdmin" fetchpriority="high"
-        loading="eager" (error)="onLogoError($event)" />
+      <button type="button" class="sidebar-toggle-btn" *ngIf="isAuthenticated" (click)="toggleSidebar()"
+        [attr.aria-label]="isSidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'"
+        [title]="isSidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round">
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
     </div>
 
-    <!-- Center: Search Bar -->
+    <!-- Center: Pill Search Bar -->
     <div class="search-container" *ngIf="isAuthenticated">
-      <img src="assets/search.png" alt="rewards" class="searchbar" />
-      <ion-searchbar id="header-searchbar" placeholder="Search employee by name" [(ngModel)]="searchQuery"
+      <ion-searchbar id="header-searchbar" placeholder="Search employee, team, or module..." [(ngModel)]="searchQuery"
         (ionFocus)="onSearchFocus()" (ionInput)="onSearch()" (ionClear)="closePopover()" (keydown)="onKeyDown($event)"
         showCancelButton="never" class="custom-searchbar">
       </ion-searchbar>
@@ -88,16 +92,11 @@
                   <ion-icon name="search-outline"></ion-icon>
                 </div>
                 <p class="no-results-title">No results for "{{ searchQuery }}"</p>
-                <!-- <p class="no-results-subtitle">Try a different keyword or check spelling</p> -->
               </div>
             </div>
 
             <!-- Footer matching the design -->
             <div class="popover-footer">
-              <!-- <ion-button fill="clear" size="small" color="medium" (click)="closePopover()" class="popover-close-btn">
-                <ion-icon name="close-outline" slot="start"></ion-icon>
-                Close
-              </ion-button> -->
               <div class="nav-shortcuts">
                 <span class="nav-text">Navigate</span>
                 <span class="key-badge">↑</span>
@@ -111,23 +110,48 @@
       </ion-popover>
     </div>
 
-    <!-- Right side: Notifications & Profile -->
+    <!-- Right side: Notifications, Quick Icons & Profile -->
     <div slot="end" class="header-right">
       <div *ngIf="isAuthenticated" class="user-greeting">
-        <span class="user-name" *ngIf="isAdmin">Tammina Admin</span>
-        <!-- <span class="user-name" *ngIf="!isAdmin">{{ currentEmployee?.FirstName }}</span> -->
+        <span class="user-name" *ngIf="isAdmin">Admin</span>
       </div>
 
-      <ion-buttons *ngIf="isAuthenticated && !isAdmin">
-        <ion-button color="light" class="nav-icon-btn">
-          <img src="../../assets/notifications-hrms.png" width="100%" height="100%" />
-          <!-- <ion-icon name="notifications-outline" class="nav-icon"></ion-icon> -->
-        </ion-button>
+      <div class="header-actions-group" *ngIf="isAuthenticated">
+        <button type="button" class="header-icon-btn notification-btn" *ngIf="!isAdmin" routerLink="/inbox" title="Notifications">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+          </svg>
+          <span class="notif-dot"></span>
+        </button>
 
-        <ion-button id="profile-popover-trigger" class="profile-btn" fill="clear">
-          <img [src]="profileImageUrl" alt="Profile" class="profile-pic" />
-        </ion-button>
-      </ion-buttons>
+        <button type="button" class="header-icon-btn" *ngIf="!isAdmin" routerLink="/Home" title="Apps">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9"
+            stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+          </svg>
+        </button>
+
+        <button type="button" class="header-icon-btn" title="Help">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9"
+            stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+          </svg>
+        </button>
+
+        <button type="button" id="profile-popover-trigger" class="profile-btn" title="Account">
+          <img *ngIf="!isAdmin && currentEmployee?.profile_image" [src]="profileImageUrl" alt="Profile" class="profile-pic" />
+          <span *ngIf="isAdmin || !currentEmployee?.profile_image" class="profile-initial">
+            {{ (currentEmployee?.FirstName || companyName || 'T').charAt(0).toUpperCase() }}
+          </span>
+        </button>
+      </div>
 
       <!-- Profile Popover -->
       <ion-popover #profilePopover trigger="profile-popover-trigger" class="profile-dropdown" side="bottom"

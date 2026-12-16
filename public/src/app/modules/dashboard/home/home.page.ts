@@ -13,6 +13,7 @@ import { LeaverequestService } from '../../../core/services/leaverequest.service
 import { LeavePlanService } from '../../../core/services/leave-plans.service';
 import { DashboardService } from '../../../core/services/dashboard.service';
 import { HolidayService } from '../../../core/services/holiday.service';
+import { TimesheetService } from '../../../core/services/timesheet.service';
 
 @Component({
   selector: 'app-home',
@@ -77,6 +78,18 @@ export class HomePage implements OnInit, OnDestroy {
   upcomingAnniversaries: any[] = [];
   activeCelebrationTab: 'birthdays' | 'anniversaries' = 'birthdays';
 
+  get nearUpcomingBirthdays(): any[] {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return (this.upcomingBirthdays || []).filter(m => {
+      if (!m?.eventDate) return false;
+      const d = new Date(m.eventDate);
+      d.setHours(0, 0, 0, 0);
+      const diffDays = Math.round((d.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+      return diffDays >= 1 && diffDays <= 2;
+    });
+  }
+
   /* ================= ANNOUNCEMENTS ================= */
   announcements: any[] = [];
 
@@ -91,6 +104,16 @@ export class HomePage implements OnInit, OnDestroy {
   currentHolidayIndex: number = 0;
   employeeLocationName: string = '';
   isHolidaysLoading: boolean = false;
+
+  /* ================= WORK REPORT MONTHLY SUMMARY ================= */
+  workReportSummary = {
+    totalHours: 0,
+    daysLogged: 0,
+    approved: 0,
+    pending: 0,
+    rejected: 0,
+    monthLabel: ''
+  };
 
   get currentHoliday(): any {
     return this.upcomingHolidays[this.currentHolidayIndex] || null;
@@ -116,6 +139,7 @@ export class HomePage implements OnInit, OnDestroy {
     private adminService: AdminService,
     private dashboardService: DashboardService,
     private holidayService: HolidayService,
+    private timesheetService: TimesheetService,
     private cdr: ChangeDetectorRef
   ) { }
 
@@ -132,6 +156,7 @@ export class HomePage implements OnInit, OnDestroy {
     this.refreshAttendanceState();
     this.loadTeamStatusToday();
     this.loadUpcomingHolidays();
+    this.loadWorkReportMonthlySummary();
 
     const year = new Date().getFullYear();
     const month = new Date().getMonth() + 1;
@@ -299,6 +324,7 @@ export class HomePage implements OnInit, OnDestroy {
     this.loadCurrentMonthLeaves();
     this.loadTeamStatusToday();
     this.loadUpcomingHolidays();
+    this.loadWorkReportMonthlySummary();
     this.refreshAttendanceState();
   }
 
@@ -665,7 +691,83 @@ export class HomePage implements OnInit, OnDestroy {
   remoteRequest() { this.router.navigate(['/Me'], { queryParams: { action: 'remote' } }); }
   leaves() { this.router.navigate(['/leaves']); }
   myteam() { this.router.navigate(['/MyTeam']); }
+  payslips() { this.router.navigate(['/MyPay']); }
+  profile() { this.router.navigate(['/profile']); }
+  workTrack() { this.router.navigate(['/workTrack']); }
   viewAllAnnouncements() { this.router.navigate(['/administration/org-setup']); }
+
+  loadWorkReportMonthlySummary() {
+    const now = new Date();
+    const month = now.getMonth() + 1;
+    const year = now.getFullYear();
+    this.workReportSummary.monthLabel = now.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+
+    this.timesheetService.getAssignmentStatus().pipe(takeUntil(this.destroy$)).subscribe({
+      next: (status) => {
+        const req$ = status?.timesheet_type === 'project'
+          ? this.timesheetService.getMyProjectTimesheets({ month, year })
+          : this.timesheetService.getMyRegularTimesheets({ month, year });
+
+        req$.pipe(takeUntil(this.destroy$)).subscribe({
+          next: (res: any) => {
+            const list = Array.isArray(res) ? res : (res?.data || []);
+            this.computeWorkReportSummary(list);
+          },
+          error: () => {
+            // Keep default 0s on error
+          }
+        });
+      },
+      error: () => {
+        this.timesheetService.getMyRegularTimesheets({ month, year }).pipe(takeUntil(this.destroy$)).subscribe({
+          next: (res: any) => {
+            const list = Array.isArray(res) ? res : (res?.data || []);
+            this.computeWorkReportSummary(list);
+          },
+          error: () => {}
+        });
+      }
+    });
+  }
+
+  private computeWorkReportSummary(list: any[]) {
+    let totalHours = 0;
+    let approved = 0;
+    let pending = 0;
+    let rejected = 0;
+    const daysSet = new Set<string>();
+
+    for (const item of list) {
+      if (item?.date) {
+        daysSet.add(String(item.date).slice(0, 10));
+      }
+      totalHours += Number(item?.total_hours || 0);
+      const s = String(item?.status || '').toLowerCase();
+      if (s === 'approved' || s === 'verified') approved++;
+      else if (s === 'rejected') rejected++;
+      else pending++;
+    }
+
+    this.workReportSummary = {
+      ...this.workReportSummary,
+      totalHours: Math.round(totalHours * 10) / 10,
+      daysLogged: daysSet.size,
+      approved,
+      pending,
+      rejected
+    };
+    this.cdr.detectChanges();
+  }
+
+  get workReportDonutGradient(): string {
+    const total = this.workReportSummary.approved + this.workReportSummary.pending + this.workReportSummary.rejected;
+    if (total === 0) {
+      return 'conic-gradient(#22c55e 0deg 360deg)';
+    }
+    const appDeg = (this.workReportSummary.approved / total) * 360;
+    const penDeg = appDeg + (this.workReportSummary.pending / total) * 360;
+    return `conic-gradient(#22c55e 0deg ${appDeg}deg, #3b82f6 ${appDeg}deg ${penDeg}deg, #f59e0b ${penDeg}deg 360deg)`;
+  }
 
   async showWorkInProgressToast(featureName?: string) {
     const msg = featureName ? `${featureName} - Work in progress` : 'Work in progress';
