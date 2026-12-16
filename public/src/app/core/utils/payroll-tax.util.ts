@@ -118,7 +118,12 @@ export function applyAnnualCtcProfTaxToPreview(employees: any[]): any[] {
     ) || 0;
 
     const calDays = Number(emp.calendar_days) || 0;
-    const paidDays = emp.paid_days !== undefined ? Number(emp.paid_days) : calDays;
+    const paidDays =
+      emp.paid_days !== undefined && emp.paid_days !== null
+        ? Number(emp.paid_days)
+        : emp.lop_days !== undefined && emp.lop_days !== null && calDays > 0
+          ? Math.max(0, calDays - Number(emp.lop_days))
+          : calDays;
     const prorationFactor = calDays > 0 && paidDays < calDays ? Math.max(0, paidDays) / calDays : 1;
 
     let nextEsiEr = prevEsiEr;
@@ -130,20 +135,32 @@ export function applyAnnualCtcProfTaxToPreview(employees: any[]): any[] {
       emp.esi_employee !== undefined;
 
     if (hasEsiField && (prevEsiEr > 0 || prevEsiEe > 0 || monthlyCtc <= 21000)) {
-      const pfErComp = comps.find((c: any) => isEmployerPfCodeOrName(c.code, c.name));
-      const monthlyPfEr = Number(
-        emp.pf_employer !== undefined && emp.pf_employer !== null && emp.pf_employer !== 0
-          ? emp.pf_employer
-          : pfErComp
-            ? pfErComp.amount
-            : (emp.pf_employee || 0)
-      ) || 0;
+      if (prorationFactor <= 0) {
+        nextEsiEr = 0;
+        nextEsiEe = 0;
+      } else {
+        const pfErComp = comps.find((c: any) => isEmployerPfCodeOrName(c.code, c.name));
+        const monthlyPfEr = Number(
+          emp.pf_employer !== undefined && emp.pf_employer !== null && emp.pf_employer !== 0
+            ? emp.pf_employer
+            : pfErComp
+              ? pfErComp.amount
+              : (emp.pf_employee || 0)
+        ) || 0;
 
-      const fullMonthlyPfEr = prorationFactor > 0 && prorationFactor < 1
-        ? Math.round(monthlyPfEr / prorationFactor)
-        : monthlyPfEr;
-      nextEsiEr = getMonthlyEsiEmployer(monthlyCtc, fullMonthlyPfEr);
-      nextEsiEe = getMonthlyEsiEmployee(monthlyCtc, fullMonthlyPfEr, nextEsiEr);
+        const fullMonthlyPfEr = prorationFactor < 1
+          ? Math.round(monthlyPfEr / prorationFactor)
+          : monthlyPfEr;
+        const fullMonthlyEsiEr = getMonthlyEsiEmployer(monthlyCtc, fullMonthlyPfEr);
+        const fullMonthlyEsiEe = getMonthlyEsiEmployee(monthlyCtc, fullMonthlyPfEr, fullMonthlyEsiEr);
+
+        nextEsiEr = prorationFactor < 1
+          ? Math.ceil(fullMonthlyEsiEr * prorationFactor)
+          : fullMonthlyEsiEr;
+        nextEsiEe = prorationFactor < 1
+          ? Math.ceil(fullMonthlyEsiEe * prorationFactor)
+          : fullMonthlyEsiEe;
+      }
 
       if (esiErIndex >= 0) {
         comps[esiErIndex] = { ...comps[esiErIndex], amount: nextEsiEr };
