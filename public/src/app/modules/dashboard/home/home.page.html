@@ -53,7 +53,8 @@
           <div class="banner-meta-chips">
             <span class="banner-date-chip">{{ todayDate }}</span>
             <span class="banner-loc-chip" *ngIf="currentEmployee?.location_name">
-              • {{ currentEmployee.location_name }}
+              <ion-icon name="location-outline"></ion-icon>
+              {{ currentEmployee.location_name }}
             </span>
           </div>
         </div>
@@ -303,7 +304,8 @@
 
         <div class="leave-quota-grid" [class.compact-three-cols]="leaveCards.length > 4">
           <ng-container *ngFor="let leave of leaveCards; let idx = index; trackBy: trackById">
-            <div class="leave-quota-tile" *ngIf="leave.code !== 'LOP'" [ngClass]="'quota-theme-' + (idx % 4)">
+            <div class="leave-quota-tile" *ngIf="leave.code !== 'LOP'" [ngClass]="'quota-theme-' + (idx % 4)"
+              [title]="leave.title + ': ' + leave.available + ' / ' + leave.allocated_days + ' days'">
               <div class="quota-icon-box" [style.color]="leave.bg_color || ''">
                 <img *ngIf="leave.icon_path" [src]="env + leave.icon_path" class="uploaded-icon-small" alt="icon"
                   (error)="leave.icon_path = null" />
@@ -314,7 +316,7 @@
                 <span class="quota-title">{{ leave.title }}</span>
                 <div class="quota-numbers">
                   <strong>{{ leave.available | number:'2.0-0' }}</strong>
-                  <span>/ {{ leave.allocated_days | number:'2.0-0' }} days</span>
+                  <span>/ {{ leave.allocated_days | number:'2.0-0' }}<span class="days-unit"> days</span></span>
                 </div>
               </div>
             </div>
@@ -581,7 +583,7 @@
           </button>
           <button type="button" class="cel-pill-btn" [class.active]="activeCelebrationTab === 'anniversaries'"
             (click)="activeCelebrationTab = 'anniversaries'">
-            Work Anniversaries ({{ todayAnniversaries.length + upcomingAnniversaries.length }})
+            Work Anniversaries ({{ todayAnniversaries.length + tomorrowAnniversaries.length }})
           </button>
         </div>
 
@@ -682,16 +684,16 @@
 
         <!-- TAB 2: Work Anniversaries -->
         <ng-container *ngIf="activeCelebrationTab === 'anniversaries'">
-          <div *ngIf="todayAnniversaries.length === 0 && upcomingAnniversaries.length === 0" class="cel-empty-box">
+          <div *ngIf="todayAnniversaries.length === 0 && tomorrowAnniversaries.length === 0" class="cel-empty-box">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"
               stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="8" r="7"></circle>
               <polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"></polyline>
             </svg>
-            <span>No work anniversaries today or upcoming soon.</span>
+            <span>No work anniversaries today or tomorrow.</span>
           </div>
 
-          <div class="cel-upcoming-strip" *ngIf="todayAnniversaries.length > 0 || upcomingAnniversaries.length > 0">
+          <div class="cel-upcoming-strip" *ngIf="todayAnniversaries.length > 0 || tomorrowAnniversaries.length > 0">
             <div class="cel-avatar-tile is-today" *ngFor="let milestone of todayAnniversaries; trackBy: trackById"
               (click)="showWishInput(milestone.id)" title="Click to celebrate">
               <div class="cel-avatar-wrap">
@@ -729,7 +731,7 @@
             </div>
 
             <div class="cel-avatar-tile"
-              *ngFor="let milestone of upcomingAnniversaries.slice(0, 6); trackBy: trackById">
+              *ngFor="let milestone of tomorrowAnniversaries; trackBy: trackById">
               <div class="cel-avatar-wrap">
                 <div class="cel-avatar-circle lg" [style.backgroundColor]="milestone.avatarColor || '#3b82f6'">
                   <img *ngIf="milestone.fullImageUrl" [src]="milestone.fullImageUrl" [alt]="milestone.FirstName"

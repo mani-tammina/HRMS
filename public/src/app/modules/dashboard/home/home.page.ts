@@ -90,6 +90,18 @@ export class HomePage implements OnInit, OnDestroy {
     });
   }
 
+  get tomorrowAnniversaries(): any[] {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return (this.upcomingAnniversaries || []).filter(m => {
+      if (!m?.eventDate) return false;
+      const d = new Date(m.eventDate);
+      d.setHours(0, 0, 0, 0);
+      const diffDays = Math.round((d.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+      return diffDays === 1;
+    });
+  }
+
   /* ================= ANNOUNCEMENTS ================= */
   announcements: any[] = [];
 
