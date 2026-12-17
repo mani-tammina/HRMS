@@ -1317,36 +1317,11 @@
   gap: 0 !important;
   transition: transform 0.25s ease, box-shadow 0.25s ease;
 
-  &::after {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: -75%;
-    width: 45%;
-    height: 100%;
-    background: linear-gradient(105deg, transparent 20%, rgba(255, 255, 255, 0.52) 50%, transparent 80%);
-    transform: skewX(-20deg);
-    animation: wsCardGlossySweep 4.5s ease-in-out infinite;
-    pointer-events: none;
-    z-index: 3;
-  }
-
   &:hover {
     transform: translateY(-2px);
     box-shadow:
       0 18px 40px rgba(37, 99, 235, 0.2),
       inset 0 1px 0 rgba(255, 255, 255, 1) !important;
-  }
-}
-
-@keyframes wsCardGlossySweep {
-  0% {
-    left: -75%;
-  }
-
-  45%,
-  100% {
-    left: 135%;
   }
 }
 
@@ -1394,80 +1369,388 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 14px;
-  padding: 16px 18px;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 18px 14px;
 }
 
-.ws-donut-outer {
+.bar-chart-wrapper-3d {
   position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 10px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(34, 197, 94, 0.16) 0%, rgba(59, 130, 246, 0.06) 52%, transparent 74%);
-  animation: wsAuraPulse 3.2s ease-in-out infinite;
-
-  // Rotating subtle dashed orbit ring
-  &::before {
-    content: '';
-    position: absolute;
-    inset: 1px;
-    border-radius: 50%;
-    border: 1.5px dashed rgba(37, 99, 235, 0.28);
-    animation: wsOrbitSpin 18s linear infinite;
-    pointer-events: none;
-  }
-}
-
-.ws-donut-ring {
-  position: relative;
-  width: 136px;
-  height: 136px;
-  border-radius: 50%;
-  padding: 19px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow:
-    0 10px 26px rgba(22, 163, 74, 0.22),
-    0 0 0 4px rgba(255, 255, 255, 0.65);
-  animation: wsRingReveal 0.8s cubic-bezier(0.22, 1, 0.36, 1), wsRingFloat 4s ease-in-out infinite;
-  transition: transform 0.28s ease, box-shadow 0.28s ease;
-
-  &:hover {
-    transform: scale(1.05);
-    box-shadow:
-      0 14px 32px rgba(22, 163, 74, 0.28),
-      0 0 0 5px rgba(255, 255, 255, 0.85);
-  }
-}
-
-.ws-donut-inner {
   width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  box-shadow: inset 0 2px 8px rgba(15, 23, 42, 0.06);
+  padding: 16px 8px 6px;
+  perspective: 900px;
+  transform-style: preserve-3d;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(241, 245, 249, 0.55) 0%, rgba(226, 232, 240, 0.35) 100%);
+  box-shadow: inset 0 2px 10px rgba(15, 23, 42, 0.04);
 
-  .ws-hours-val {
-    font-size: 24px;
-    font-weight: 800;
-    color: #0f172a;
-    line-height: 1.05;
-    letter-spacing: -0.02em;
+  .stage-floor-3d {
+    position: absolute;
+    left: 6px;
+    right: 6px;
+    bottom: 24px;
+    height: 22px;
+    background: linear-gradient(180deg, #e2e8f0 0%, #cbd5e1 100%);
+    transform: perspective(500px) rotateX(48deg);
+    transform-origin: bottom center;
+    border-radius: 6px;
+    box-shadow:
+      0 6px 0 #94a3b8,
+      0 12px 20px rgba(15, 23, 42, 0.14);
+    pointer-events: none;
+    z-index: 0;
   }
 
-  .ws-hours-lbl {
-    font-size: 11.5px;
-    font-weight: 600;
-    color: #64748b;
-    margin-top: 2px;
+  .bars-container-3d {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 8px;
+    height: 126px;
+    padding-bottom: 26px;
+    position: relative;
+    z-index: 1;
+
+    .bar-col-3d {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      height: 100%;
+      justify-content: flex-end;
+      cursor: pointer;
+      position: relative;
+
+      .val-badge-3d {
+        margin-bottom: 14px;
+        font-size: 10px;
+        font-weight: 700;
+        color: #1f74bb;
+        background: #e0f2fe;
+        padding: 2px 8px;
+        border-radius: 10px;
+        border: 1px solid #bae6fd;
+        box-shadow: 0 2px 5px rgba(31, 116, 187, 0.15);
+        transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+        z-index: 10;
+        white-space: nowrap;
+
+        &.active {
+          transform: translateY(-4px) scale(1.1);
+          background: #1f74bb;
+          color: #ffffff;
+          border-color: #1f74bb;
+          box-shadow: 0 4px 10px rgba(31, 116, 187, 0.35);
+        }
+
+        &.status-approved {
+          color: #15803d;
+          background: #dcfce7;
+          border-color: #86efac;
+
+          &.active {
+            background: #16a34a;
+            color: #ffffff;
+            border-color: #16a34a;
+          }
+        }
+
+        &.status-pending {
+          color: #b45309;
+          background: #fef3c7;
+          border-color: #fde047;
+
+          &.active {
+            background: #eab308;
+            color: #ffffff;
+            border-color: #eab308;
+          }
+        }
+
+        &.status-rejected {
+          color: #b91c1c;
+          background: #fee2e2;
+          border-color: #fca5a5;
+
+          &.active {
+            background: #ef4444;
+            color: #ffffff;
+            border-color: #ef4444;
+          }
+        }
+      }
+
+      .cube-3d-track {
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-end;
+        height: 102px;
+        position: relative;
+      }
+
+      .cube-3d-pillar {
+        position: relative;
+        width: 19px;
+        transition: height 0.45s cubic-bezier(0.34, 1.56, 0.64, 1), transform 0.25s ease;
+        transform-style: preserve-3d;
+
+        .cube-face {
+          position: absolute;
+          box-sizing: border-box;
+        }
+
+        .cube-front {
+          width: 100%;
+          height: 100%;
+          left: 0;
+          bottom: 0;
+          background: linear-gradient(180deg, #cbd5e1 0%, #94a3b8 100%);
+          border-radius: 0;
+          transition: background 0.3s ease;
+        }
+
+        .cube-side {
+          width: 9px;
+          height: 100%;
+          top: 0;
+          right: -9px;
+          background: #64748b;
+          transform: skewY(-45deg);
+          transform-origin: top left;
+          transition: background 0.3s ease;
+        }
+
+        .cube-top {
+          width: 100%;
+          height: 9px;
+          top: -9px;
+          left: 0;
+          background: #e2e8f0;
+          transform: skewX(-45deg);
+          transform-origin: bottom left;
+          transition: background 0.3s ease;
+        }
+
+        &.has-logs {
+          .cube-front {
+            overflow: hidden;
+            background: linear-gradient(180deg, #0ea5e9 0%, #1d4ed8 100%);
+
+            // Liquid wave crest flowing inside the bar
+            &::before {
+              content: '';
+              position: absolute;
+              left: -65%;
+              top: -12px;
+              width: 230%;
+              height: 26px;
+              background: rgba(186, 230, 253, 0.42);
+              border-radius: 42%;
+              animation: liquidWaveSpin 3.2s linear infinite;
+              pointer-events: none;
+            }
+
+            // Rising liquid shimmer stream
+            &::after {
+              content: '';
+              position: absolute;
+              inset: 0;
+              background: linear-gradient(180deg,
+                  rgba(255, 255, 255, 0) 0%,
+                  rgba(125, 211, 252, 0.38) 50%,
+                  rgba(255, 255, 255, 0) 100%);
+              animation: liquidRiseFlow 2.4s ease-in-out infinite;
+              pointer-events: none;
+            }
+          }
+
+          .cube-side {
+            background: linear-gradient(180deg, #175191 0%, #0f2b4a 100%);
+          }
+
+          .cube-top {
+            background: #7dd3fc;
+          }
+        }
+
+        &.has-logs.status-approved {
+          .cube-front {
+            background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+
+            &::before {
+              background: rgba(187, 247, 208, 0.45);
+            }
+
+            &::after {
+              background: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, rgba(134, 239, 172, 0.4) 50%, rgba(255, 255, 255, 0) 100%);
+            }
+          }
+
+          .cube-side {
+            background: linear-gradient(180deg, #15803d 0%, #14532d 100%);
+          }
+
+          .cube-top {
+            background: #86efac;
+          }
+        }
+
+        &.has-logs.status-pending {
+          .cube-front {
+            background: linear-gradient(180deg, #facc15 0%, #d97706 100%);
+
+            &::before {
+              background: rgba(254, 240, 138, 0.48);
+            }
+
+            &::after {
+              background: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, rgba(253, 224, 71, 0.4) 50%, rgba(255, 255, 255, 0) 100%);
+            }
+          }
+
+          .cube-side {
+            background: linear-gradient(180deg, #b45309 0%, #78350f 100%);
+          }
+
+          .cube-top {
+            background: #fde047;
+          }
+        }
+
+        &.has-logs.status-rejected {
+          .cube-front {
+            background: linear-gradient(180deg, #f87171 0%, #dc2626 100%);
+
+            &::before {
+              background: rgba(254, 202, 202, 0.45);
+            }
+
+            &::after {
+              background: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, rgba(252, 165, 165, 0.4) 50%, rgba(255, 255, 255, 0) 100%);
+            }
+          }
+
+          .cube-side {
+            background: linear-gradient(180deg, #b91c1c 0%, #7f1d1d 100%);
+          }
+
+          .cube-top {
+            background: #fca5a5;
+          }
+        }
+
+        &:hover,
+        &.active {
+          transform: translateY(-5px) scale(1.07);
+        }
+      }
+
+      .floor-shadow-3d {
+        width: 28px;
+        height: 6px;
+        background: rgba(148, 163, 184, 0.3);
+        border-radius: 50%;
+        margin-top: 4px;
+        transition: all 0.3s ease;
+
+        &.has-logs {
+          background: rgba(31, 116, 187, 0.25);
+          box-shadow: 0 3px 8px rgba(31, 116, 187, 0.3);
+        }
+
+        &.has-logs.status-approved {
+          background: rgba(34, 197, 94, 0.28);
+          box-shadow: 0 3px 8px rgba(34, 197, 94, 0.32);
+        }
+
+        &.has-logs.status-pending {
+          background: rgba(234, 179, 8, 0.28);
+          box-shadow: 0 3px 8px rgba(234, 179, 8, 0.32);
+        }
+
+        &.has-logs.status-rejected {
+          background: rgba(239, 68, 68, 0.28);
+          box-shadow: 0 3px 8px rgba(239, 68, 68, 0.32);
+        }
+      }
+
+      .month-label-3d {
+        position: absolute;
+        bottom: -34px;
+        font-size: 11px;
+        font-weight: 600;
+        color: #64748b;
+        white-space: nowrap;
+        transition: color 0.2s ease;
+
+        &.active {
+          color: #1f74bb;
+          font-weight: 700;
+        }
+      }
+
+      .bar-tooltip-popover {
+        position: absolute;
+        top: -6px;
+        left: 50%;
+        transform: translate(-50%, -100%);
+        background: #334155;
+        color: #ffffff;
+        padding: 5px 10px;
+        border-radius: 6px;
+        font-size: 11.5px;
+        font-weight: 600;
+        white-space: nowrap;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+        z-index: 50;
+        pointer-events: none;
+
+        .tt-arrow {
+          position: absolute;
+          bottom: -4px;
+          left: 50%;
+          transform: translateX(-50%);
+          width: 0;
+          height: 0;
+          border-left: 4px solid transparent;
+          border-right: 4px solid transparent;
+          border-top: 4px solid #334155;
+        }
+      }
+    }
+  }
+}
+
+@keyframes liquidWaveSpin {
+  0% {
+    transform: translateX(0) rotate(0deg);
+  }
+
+  50% {
+    transform: translateX(-8%) rotate(180deg);
+  }
+
+  100% {
+    transform: translateX(0) rotate(360deg);
+  }
+}
+
+@keyframes liquidRiseFlow {
+  0% {
+    transform: translateY(100%);
+    opacity: 0.2;
+  }
+
+  50% {
+    opacity: 0.85;
+  }
+
+  100% {
+    transform: translateY(-100%);
+    opacity: 0.2;
   }
 }
 

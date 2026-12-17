@@ -430,12 +430,40 @@
           <span class="ws-month-pill">{{ workReportSummary.monthLabel }}</span>
         </div>
 
-        <div class="ws-body">
-          <div class="ws-donut-outer">
-            <div class="ws-donut-ring" [style.background]="workReportDonutGradient">
-              <div class="ws-donut-inner">
-                <span class="ws-hours-val">{{ workReportSummary.totalHours }}h</span>
-                <span class="ws-hours-lbl">Logged</span>
+        <div class="ws-body" (mouseleave)="hoveredWorkBar = null">
+          <!-- 3D Dimensional Stage & 8 Working Days Bar Chart -->
+          <div class="bar-chart-wrapper-3d" (mouseleave)="hoveredWorkBar = null">
+            <div class="stage-floor-3d" aria-hidden="true"></div>
+            <div class="bars-container-3d">
+              <div class="bar-col-3d" *ngFor="let day of lastFiveDaysLogs" (mouseenter)="hoveredWorkBar = day.dateKey"
+                (mouseleave)="hoveredWorkBar = null">
+
+                <!-- Hover Tooltip -->
+                <div class="bar-tooltip-popover" *ngIf="hoveredWorkBar === day.dateKey">
+                  <span class="tt-text">{{ day.fullDate }}: {{ day.hours }}h{{ day.status !== 'none' ? ' • ' +
+                    day.statusLabel : '' }}</span>
+                  <div class="tt-arrow"></div>
+                </div>
+
+                <!-- 3D Pillar Cuboid with Value Pill Above -->
+                <div class="cube-3d-track">
+                  <div class="val-badge-3d" *ngIf="day.hours > 0" [ngClass]="'status-' + day.status"
+                    [class.active]="hoveredWorkBar === day.dateKey">
+                    {{ day.hours }}h
+                  </div>
+                  <div class="cube-3d-pillar" [style.height.px]="day.barHeight" [class.has-logs]="day.hours > 0"
+                    [ngClass]="'status-' + day.status" [class.active]="hoveredWorkBar === day.dateKey">
+                    <div class="cube-face cube-front"></div>
+                    <div class="cube-face cube-side"></div>
+                    <div class="cube-face cube-top"></div>
+                  </div>
+                </div>
+
+                <!-- Base Floor Shadow -->
+                <div class="floor-shadow-3d" [class.has-logs]="day.hours > 0" [ngClass]="'status-' + day.status"></div>
+
+                <!-- Day Label -->
+                <span class="month-label-3d" [class.active]="hoveredWorkBar === day.dateKey">{{ day.label }}</span>
               </div>
             </div>
           </div>
@@ -443,11 +471,11 @@
           <div class="ws-stats-row">
             <div class="ws-stat-pill">
               <span class="ws-dot dot-green"></span>
-              <span class="ws-stat-txt"><strong>{{ workReportSummary.approved }}</strong> Approved</span>
+              <span class="ws-stat-txt"><strong>{{ workReportSummary.totalHours }}h</strong> Total</span>
             </div>
             <div class="ws-stat-pill">
               <span class="ws-dot dot-blue"></span>
-              <span class="ws-stat-txt"><strong>{{ workReportSummary.pending }}</strong> Pending</span>
+              <span class="ws-stat-txt"><strong>{{ workReportSummary.approved }}</strong> Approved</span>
             </div>
             <div class="ws-stat-pill">
               <span class="ws-dot dot-indigo"></span>

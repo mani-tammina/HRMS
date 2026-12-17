@@ -114,6 +114,16 @@ export class HomePage implements OnInit, OnDestroy {
     rejected: 0,
     monthLabel: ''
   };
+  lastFiveDaysLogs: {
+    dateKey: string;
+    label: string;
+    fullDate: string;
+    hours: number;
+    barHeight: number;
+    status: 'approved' | 'pending' | 'rejected' | 'none';
+    statusLabel: string;
+  }[] = [];
+  hoveredWorkBar: string | null = null;
 
   get currentHoliday(): any {
     return this.upcomingHolidays[this.currentHolidayIndex] || null;
@@ -724,7 +734,7 @@ export class HomePage implements OnInit, OnDestroy {
             const list = Array.isArray(res) ? res : (res?.data || []);
             this.computeWorkReportSummary(list);
           },
-          error: () => {}
+          error: () => { }
         });
       }
     });
@@ -736,199 +746,259 @@ export class HomePage implements OnInit, OnDestroy {
     let pending = 0;
     let rejected = 0;
     const daysSet = new Set<string>();
+    const hoursByDate: Record<string, number> = {};
+    const statusesByDate: Record<string, string[]> = {};
 
     for (const item of list) {
-      if (item?.date) {
-        daysSet.add(String(item.date).slice(0, 10));
-      }
-      totalHours += Number(item?.total_hours || 0);
+      const hrs = Number(item?.total_hours || 0);
       const s = String(item?.status || '').toLowerCase();
+      if (item?.date) {
+        const key = String(item.date).slice(0, 10);
+        daysSet.add(key);
+        hoursByDate[key] = (hoursByDate[key] || 0) + hrs;
+        if (!statusesByDate[key]) statusesByDate[key] = [];
+        statusesByDate[key].push(s);
+      }
+      totalHours += hrs;
       if (s === 'approved' || s === 'verified') approved++;
       else if (s === 'rejected') rejected++;
       else pending++;
     }
 
-    this.workReportSummary = {
-      ...this.workReportSummary,
-      totalHours: Math.round(totalHours * 10) / 10,
-      daysLogged: daysSet.size,
-      approved,
-      pending,
-      rejected
-    };
-    this.cdr.detectChanges();
-  }
+    // Build last 8 working days (excluding Saturday & Sunday) with Work Track status colors
+    const today = new Date();
+    const rawDays: {
+      dateKey: string;
+      label: string;
+      fullDate: string;
+      hours: number;
+      status: 'approved' | 'pending' | 'rejected' | 'none';
+      statusLabel: string;
+    }[] = [];
+
+      const cursor = new Date(today);
+      while (rawDays.length < 8) {
+        const dow = cursor.getDay();
+        if (dow !== 0 && dow !== 6) {
+          const yyyy = cursor.getFullYear();
+          const mm = String(cursor.getMonth() + 1).padStart(2, '0');
+          const dd = String(cursor.getDate()).padStart(2, '0');
+          const dateKey = `${yyyy}-${mm}-${dd}`;
+          const label = cursor.toLocaleDateString('en-US', { day: '2-digit', month: 'short' });
+          const fullDate = cursor.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+          const hours = Math.round((hoursByDate[dateKey] || 0) * 10) / 10;
+
+              const dayStatuses = statusesByDate[dateKey] || [];
+              let status: 'approved' | 'pending' | 'rejected' | 'none' = 'none';
+              let statusLabel = '';
+              if (dayStatuses.length > 0) {
+                if (dayStatuses.some(st => st === 'rejected')) {
+                  status = 'rejected';
+                  statusLabel = 'Rejected';
+                } else if (dayStatuses.some(st => st === 'submitted' || st === 'pending')) {
+                  status = 'pending';
+                  statusLabel = 'Pending';
+                } else if (dayStatuses.some(st => st === 'approved' || st === 'verified')) {
+                  status = 'approved';
+                  statusLabel = 'Approved';
+                } else if (hours > 0) {
+                  status = 'pending';
+                  statusLabel = 'Submitted';
+                }
+              }
+
+              rawDays.unshift({ dateKey, label, fullDate, hours, status, statusLabel });
+            }
+            cursor.setDate(cursor.getDate() - 1);
+          }
+
+          const maxHours = Math.max(8, ...rawDays.map(d => d.hours));
+          this.lastFiveDaysLogs = rawDays.map(d => ({
+            ...d,
+            barHeight: d.hours > 0 ? Math.max(12, Math.round((d.hours / maxHours) * 78)) : 4
+          }));
+
+          this.workReportSummary = {
+            ...this.workReportSummary,
+            totalHours: Math.round(totalHours * 10) / 10,
+            daysLogged: daysSet.size,
+            approved,
+            pending,
+            rejected
+          };
+          this.cdr.detectChanges();
+        }
 
   get workReportDonutGradient(): string {
-    const total = this.workReportSummary.approved + this.workReportSummary.pending + this.workReportSummary.rejected;
-    if (total === 0) {
-      return 'conic-gradient(#22c55e 0deg 360deg)';
-    }
-    const appDeg = (this.workReportSummary.approved / total) * 360;
-    const penDeg = appDeg + (this.workReportSummary.pending / total) * 360;
-    return `conic-gradient(#22c55e 0deg ${appDeg}deg, #3b82f6 ${appDeg}deg ${penDeg}deg, #f59e0b ${penDeg}deg 360deg)`;
-  }
+          const total = this.workReportSummary.approved + this.workReportSummary.pending + this.workReportSummary.rejected;
+          if (total === 0) {
+            return 'conic-gradient(#22c55e 0deg 360deg)';
+          }
+          const appDeg = (this.workReportSummary.approved / total) * 360;
+          const penDeg = appDeg + (this.workReportSummary.pending / total) * 360;
+          return `conic-gradient(#22c55e 0deg ${appDeg}deg, #3b82f6 ${appDeg}deg ${penDeg}deg, #f59e0b ${penDeg}deg 360deg)`;
+        }
 
-  async showWorkInProgressToast(featureName?: string) {
-    const msg = featureName ? `${featureName} - Work in progress` : 'Work in progress';
-    const toast = await this.toastController.create({
-      message: msg,
-      duration: 1500,
-      position: 'top',
-      color: 'warning',
-      icon: 'alert-circle',
-      cssClass: 'wip-custom-toast'
-    });
-    await toast.present();
-  }
+  async showWorkInProgressToast(featureName ?: string) {
+          const msg = featureName ? `${featureName} - Work in progress` : 'Work in progress';
+          const toast = await this.toastController.create({
+            message: msg,
+            duration: 1500,
+            position: 'top',
+            color: 'warning',
+            icon: 'alert-circle',
+            cssClass: 'wip-custom-toast'
+          });
+          await toast.present();
+        }
 
-  getMonthCycleLabel(startMonthNumber: number = 1): string {
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    const startIdx = (Number(startMonthNumber) - 1 + 12) % 12;
-    const endIdx = (startIdx + 11) % 12;
-    return `${months[startIdx]} - ${months[endIdx]}`;
-  }
+        getMonthCycleLabel(startMonthNumber: number = 1): string {
+          const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+          const startIdx = (Number(startMonthNumber) - 1 + 12) % 12;
+          const endIdx = (startIdx + 11) % 12;
+          return `${months[startIdx]} - ${months[endIdx]}`;
+        }
 
-  loadLeaveBalance() {
-    // Fetch leave plans to get configured start month of active leave plan
-    this.leavePlanService.getLeavePlans().pipe(takeUntil(this.destroy$)).subscribe({
-      next: (plans: any[]) => {
-        if (plans && plans.length > 0) {
-          const activePlan = plans.find((p: any) => p.is_active || p.is_active === 1) || plans[0];
-          if (activePlan && activePlan.leave_year_start_month) {
-            this.leaveCycleLabel = this.getMonthCycleLabel(activePlan.leave_year_start_month);
+        loadLeaveBalance() {
+          // Fetch leave plans to get configured start month of active leave plan
+          this.leavePlanService.getLeavePlans().pipe(takeUntil(this.destroy$)).subscribe({
+            next: (plans: any[]) => {
+              if (plans && plans.length > 0) {
+                const activePlan = plans.find((p: any) => p.is_active || p.is_active === 1) || plans[0];
+                if (activePlan && activePlan.leave_year_start_month) {
+                  this.leaveCycleLabel = this.getMonthCycleLabel(activePlan.leave_year_start_month);
+                }
+              }
+            },
+            error: () => { }
+          });
+
+          this.employeeLeaves.getLeaveBalance(this.currentYear).pipe(takeUntil(this.destroy$)).subscribe({
+            next: (res: any) => {
+              const startMonth = res.leave_year_start_month || res.start_month || res.leave_plan?.leave_year_start_month || res.plan?.leave_year_start_month;
+              if (startMonth) {
+                this.leaveCycleLabel = this.getMonthCycleLabel(startMonth);
+              }
+              const balances = res.balances || [];
+              this.leaveCodeIdMap = {};
+              balances.forEach((item: any) => { this.leaveCodeIdMap[item.type_code] = item.leave_type_id || item.id; });
+              this.leaveCards = balances.map((item: any) => {
+                const allocated = Number(item.allocated_days) || 0;
+                const used = Number(item.used_days) || 0;
+                const code = (item.type_code || '').toUpperCase();
+                const isLOP = code === 'LOP';
+                return {
+                  title: item.type_name,
+                  code: code,
+                  allocated_days: isLOP ? 0 : allocated,
+                  used: isLOP ? this.combinedLopDays : used,
+                  available: isLOP ? 0 : (Number(item.available_days) - (Number(item.pending_days) || 0)),
+                  usedPercent: isLOP ? 0 : (allocated > 0 ? Math.round((used / allocated) * 100) : 0),
+                  icon: this.getLeaveIcon(item.type_code),
+                  isLOP: isLOP,
+                  bg_color: item.bg_color,
+                  icon_path: item.icon_path
+                };
+              });
+            },
+            error: err => console.error(err)
+          });
+        }
+
+        loadCurrentMonthLOP() {
+          const today = new Date();
+          const year = today.getFullYear();
+          const month = today.getMonth() + 1;
+          const startDate = `${year}-${String(month).padStart(2, '0')}-01`;
+          const lastDay = new Date(year, month, 0).getDate();
+          const endDate = `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+
+          this.attendanceApi.getMonthlyReport({ startDate, endDate, month, year }).subscribe({
+            next: (res: any) => {
+              this.attendanceLopDays = Number(res?.summary?.lop_days ?? res?.lop_days ?? 0);
+              this.recalculateLopCard();
+            },
+            error: (err) => console.error('Error fetching LOP data:', err),
+          });
+        }
+
+        loadCurrentMonthLeaves() {
+          const today = new Date();
+          const cm = today.getMonth();
+          const cy = today.getFullYear();
+
+          this.leaveRequestService.getMyLeaves(this.currentYear).subscribe({
+            next: (res: any[]) => {
+              this.namedLopDays = res
+                .filter(l => {
+                  if (l.status.toUpperCase() !== 'APPROVED') return false;
+                  const isLop = l.type_name?.toLowerCase().includes('loss of pay') || (l.type_code || '').toUpperCase() === 'LOP';
+                  if (!isLop) return false;
+                  const d = new Date(l.start_date || l.from_date);
+                  return d.getMonth() === cm && d.getFullYear() === cy;
+                })
+                .reduce((sum, l) => sum + Number(l.total_days || l.days || 0), 0);
+              this.recalculateLopCard();
+            },
+            error: (err) => console.error('Error fetching leaves for LOP:', err),
+          });
+        }
+
+        recalculateLopCard() {
+          this.leaveCards = this.leaveCards.map(card => {
+            if (card.isLOP) {
+              return {
+                ...card,
+                used: this.combinedLopDays,
+                available: 0,
+                usedPercent: 0
+              };
+            }
+            return card;
+          });
+          this.cdr.detectChanges();
+        }
+
+        getLeaveIcon(code: string): string {
+          const map: any = { CL: 'CL.svg', SL: 'SL.svg', ML: 'ML.svg', CO: 'CO.svg', PL: 'CL.svg', UL: 'UL.svg' };
+          return `assets/leave-icons/${map[code] || 'CL.svg'}`;
+        }
+
+        isCEO(): boolean {
+          return this.currentEmployee?.designation_name?.toLowerCase() === 'ceo';
+        }
+
+        trackById(index: number, item: any) {
+          return item.uid || item.id || item.employee_id || index;
+        }
+
+        loadAnnouncements() {
+          this.adminService.getAnnouncements().pipe(takeUntil(this.destroy$)).subscribe({
+            next: (data: any[]) => {
+              this.announcements = data;
+              this.startAnnounceCarousel();
+              this.cdr.detectChanges();
+            },
+            error: () => { }
+          });
+        }
+
+        startAnnounceCarousel() {
+          if (this.announceTimer) clearInterval(this.announceTimer);
+          if (this.announcements.length > 1) {
+            this.announceTimer = setInterval(() => { this.nextAnnounce(); }, 5000);
           }
         }
-      },
-      error: () => { }
-    });
 
-    this.employeeLeaves.getLeaveBalance(this.currentYear).pipe(takeUntil(this.destroy$)).subscribe({
-      next: (res: any) => {
-        const startMonth = res.leave_year_start_month || res.start_month || res.leave_plan?.leave_year_start_month || res.plan?.leave_year_start_month;
-        if (startMonth) {
-          this.leaveCycleLabel = this.getMonthCycleLabel(startMonth);
+        nextAnnounce() {
+          this.currentAnnounceIndex = (this.currentAnnounceIndex + 1) % this.announcements.length;
+          this.cdr.detectChanges();
         }
-        const balances = res.balances || [];
-        this.leaveCodeIdMap = {};
-        balances.forEach((item: any) => { this.leaveCodeIdMap[item.type_code] = item.leave_type_id || item.id; });
-        this.leaveCards = balances.map((item: any) => {
-          const allocated = Number(item.allocated_days) || 0;
-          const used = Number(item.used_days) || 0;
-          const code = (item.type_code || '').toUpperCase();
-          const isLOP = code === 'LOP';
-          return {
-            title: item.type_name,
-            code: code,
-            allocated_days: isLOP ? 0 : allocated,
-            used: isLOP ? this.combinedLopDays : used,
-            available: isLOP ? 0 : (Number(item.available_days) - (Number(item.pending_days) || 0)),
-            usedPercent: isLOP ? 0 : (allocated > 0 ? Math.round((used / allocated) * 100) : 0),
-            icon: this.getLeaveIcon(item.type_code),
-            isLOP: isLOP,
-            bg_color: item.bg_color,
-            icon_path: item.icon_path
-          };
-        });
-      },
-      error: err => console.error(err)
-    });
-  }
 
-  loadCurrentMonthLOP() {
-    const today = new Date();
-    const year = today.getFullYear();
-    const month = today.getMonth() + 1;
-    const startDate = `${year}-${String(month).padStart(2, '0')}-01`;
-    const lastDay = new Date(year, month, 0).getDate();
-    const endDate = `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
-
-    this.attendanceApi.getMonthlyReport({ startDate, endDate, month, year }).subscribe({
-      next: (res: any) => {
-        this.attendanceLopDays = Number(res?.summary?.lop_days ?? res?.lop_days ?? 0);
-        this.recalculateLopCard();
-      },
-      error: (err) => console.error('Error fetching LOP data:', err),
-    });
-  }
-
-  loadCurrentMonthLeaves() {
-    const today = new Date();
-    const cm = today.getMonth();
-    const cy = today.getFullYear();
-
-    this.leaveRequestService.getMyLeaves(this.currentYear).subscribe({
-      next: (res: any[]) => {
-        this.namedLopDays = res
-          .filter(l => {
-            if (l.status.toUpperCase() !== 'APPROVED') return false;
-            const isLop = l.type_name?.toLowerCase().includes('loss of pay') || (l.type_code || '').toUpperCase() === 'LOP';
-            if (!isLop) return false;
-            const d = new Date(l.start_date || l.from_date);
-            return d.getMonth() === cm && d.getFullYear() === cy;
-          })
-          .reduce((sum, l) => sum + Number(l.total_days || l.days || 0), 0);
-        this.recalculateLopCard();
-      },
-      error: (err) => console.error('Error fetching leaves for LOP:', err),
-    });
-  }
-
-  recalculateLopCard() {
-    this.leaveCards = this.leaveCards.map(card => {
-      if (card.isLOP) {
-        return {
-          ...card,
-          used: this.combinedLopDays,
-          available: 0,
-          usedPercent: 0
-        };
-      }
-      return card;
-    });
-    this.cdr.detectChanges();
-  }
-
-  getLeaveIcon(code: string): string {
-    const map: any = { CL: 'CL.svg', SL: 'SL.svg', ML: 'ML.svg', CO: 'CO.svg', PL: 'CL.svg', UL: 'UL.svg' };
-    return `assets/leave-icons/${map[code] || 'CL.svg'}`;
-  }
-
-  isCEO(): boolean {
-    return this.currentEmployee?.designation_name?.toLowerCase() === 'ceo';
-  }
-
-  trackById(index: number, item: any) {
-    return item.uid || item.id || item.employee_id || index;
-  }
-
-  loadAnnouncements() {
-    this.adminService.getAnnouncements().pipe(takeUntil(this.destroy$)).subscribe({
-      next: (data: any[]) => {
-        this.announcements = data;
-        this.startAnnounceCarousel();
-        this.cdr.detectChanges();
-      },
-      error: () => { }
-    });
-  }
-
-  startAnnounceCarousel() {
-    if (this.announceTimer) clearInterval(this.announceTimer);
-    if (this.announcements.length > 1) {
-      this.announceTimer = setInterval(() => { this.nextAnnounce(); }, 5000);
-    }
-  }
-
-  nextAnnounce() {
-    this.currentAnnounceIndex = (this.currentAnnounceIndex + 1) % this.announcements.length;
-    this.cdr.detectChanges();
-  }
-
-  prevAnnounce() {
-    this.currentAnnounceIndex = (this.currentAnnounceIndex - 1 + this.announcements.length) % this.announcements.length;
-    this.cdr.detectChanges();
-  }
+        prevAnnounce() {
+          this.currentAnnounceIndex = (this.currentAnnounceIndex - 1 + this.announcements.length) % this.announcements.length;
+          this.cdr.detectChanges();
+        }
 
   private currentPunches: any[] = [];
 
