@@ -71,6 +71,10 @@ export class AppComponent implements OnInit, OnDestroy {
 
   unreadInboxCount = 0;
 
+  toggleSidebar(): void {
+    this.sidebarService.toggle();
+  }
+
   constructor(
     private router: Router,
     private routeGuardService: RouteGuardService,

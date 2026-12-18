@@ -18,6 +18,22 @@
 
   <ion-split-pane contentId="main-content" [disabled]="isLoginPage || isServerErrorPage"
     [class.is-authenticated]="!isLoginPage && !isServerErrorPage" [class.sidebar-collapsed]="!isSidebarOpen">
+    <!-- CURVED SIDEBAR EDGE TOGGLE BUTTON -->
+    <button type="button" class="sidebar-curve-toggle" *ngIf="showMenu" (click)="toggleSidebar()"
+      [class.collapsed]="!isSidebarOpen"
+      [attr.aria-label]="isSidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'"
+      [title]="isSidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'">
+      <svg class="curve-ear-svg" viewBox="0 0 24 64" width="24" height="64" aria-hidden="true">
+        <path d="M0,0 C0,14 22,18 22,32 C22,46 0,50 0,64 Z" fill="#0a1c3c" />
+        <path d="M0.5,0 C0.5,14 22,18 22,32 C22,46 0.5,50 0.5,64" fill="none" stroke="rgba(255,255,255,0.16)"
+          stroke-width="1" />
+      </svg>
+      <svg class="curve-chevron-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor"
+        stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="15 18 9 12 15 6"></polyline>
+      </svg>
+    </button>
+
     <!-- SIDENAV MENU -->
     <ion-menu contentId="main-content" type="overlay" class="side-menu-container" [class.collapsed]="!isSidebarOpen"
       *ngIf="showMenu">
@@ -26,8 +42,10 @@
           <!-- BRAND HEADER INSIDE SIDEBAR -->
           <div class="sidebar-brand" routerLink="/Home">
             <div class="brand-logo-wrap">
-              <img [src]="companyLogoUrl" [alt]="companyName" class="sidebar-brand-logo"
+              <img *ngIf="isSidebarOpen" [src]="companyLogoUrl" [alt]="companyName" class="sidebar-brand-logo"
                 (error)="onSidebarLogoError($event)" />
+              <img *ngIf="!isSidebarOpen" src="assets/sidebar-collapsed-logo.png" [alt]="companyName"
+                class="sidebar-collapsed-logo" />
             </div>
           </div>
 

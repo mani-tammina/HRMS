@@ -1,165 +1,235 @@
-<ion-header class="ion-no-border">
-  <!-- <ion-toolbar class="gradient-header">
-    <div class="section-actions">
-      <ion-searchbar (ionInput)="filterTeam($event)" [(ngModel)]="searchTerm" placeholder="Search employee..."
-        animated="true" class="custom-searchbar"></ion-searchbar>
-    </div>
-  </ion-toolbar> -->
-</ion-header>
-
-<ion-content>
+<ion-content class="my-team-content" (click)="closeMemberMenu()">
   <!-- Pull to Refresh -->
   <ion-refresher slot="fixed" (ionRefresh)="handleRefresh($event)">
     <ion-refresher-content></ion-refresher-content>
   </ion-refresher>
 
-  <div class="reports-container">
-    <!-- ═══════════ MANAGER APPROVAL BAR (HIDDEN) ═══════════ -->
-    <div class="manager-approval-bar" *ngIf="false">
-      <!-- Hidden manager approval bar -->
-    </div>
+  <div class="my-team-container">
 
+    <!-- ═══════════ 1. TOP MY TEAM HERO BANNER ═══════════ -->
+    <section class="team-hero-banner" [class.animate-enter]="animateSequence">
+      <div class="hero-waves" aria-hidden="true">
+        <svg viewBox="0 0 1200 130" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="teamWave1" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#bfdbfe" stop-opacity="0.35" />
+              <stop offset="100%" stop-color="#c4b5fd" stop-opacity="0.45" />
+            </linearGradient>
+            <linearGradient id="teamWave2" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#a5b4fc" stop-opacity="0.25" />
+              <stop offset="100%" stop-color="#93c5fd" stop-opacity="0.45" />
+            </linearGradient>
+          </defs>
+          <path d="M0,95 C220,55 410,120 650,82 C870,46 1030,100 1200,58 L1200,130 L0,130 Z"
+            fill="url(#teamWave1)" />
+          <path d="M180,130 C390,72 560,34 790,78 C960,110 1090,38 1200,28 L1200,130 Z"
+            fill="url(#teamWave2)" />
+        </svg>
+      </div>
 
-
-    <!-- ═══════════ ATTENDANCE REPORTS HEADER ═══════════ -->
-    <div class="reports-header-card">
-      <svg class="header-bg-curves" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true">
-        <path class="curve-left" d="M0,78 C55,78 95,98 115,120 L0,120 Z"></path>
-        <path class="curve-right-soft" d="M890,120 C935,55 1035,10 1155,0 L1200,0 L1200,120 Z"></path>
-        <path class="curve-right-mid" d="M955,120 C1000,60 1085,22 1200,12 L1200,120 Z"></path>
-        <path class="curve-right-blue" d="M1020,120 C1062,68 1125,38 1200,34 L1200,120 Z"></path>
-        <path class="curve-right-deep" d="M1090,120 C1122,88 1160,72 1200,70 L1200,120 Z"></path>
-        <!-- Decorative dots -->
-        <circle class="curve-dot dot-primary" cx="845" cy="24" r="3.5"></circle>
-        <circle class="curve-dot dot-light" cx="868" cy="40" r="2.5"></circle>
-        <circle class="curve-dot dot-primary" cx="888" cy="18" r="2"></circle>
-        <circle class="curve-dot dot-light" cx="920" cy="36" r="4"></circle>
-        <circle class="curve-dot dot-primary" cx="942" cy="22" r="2.5"></circle>
-        <circle class="curve-dot dot-dark" cx="910" cy="60" r="2.5"></circle>
-        <circle class="curve-dot dot-primary" cx="145" cy="96" r="3"></circle>
-        <circle class="curve-dot dot-light" cx="164" cy="82" r="2"></circle>
-      </svg>
-      <div class="header-main">
-        <div class="header-title-block">
-          <div class="header-icon-badge">
-            <ion-icon name="people"></ion-icon>
-          </div>
-          <span class="header-divider" aria-hidden="true"></span>
-          <div class="header-title-text">
-            <h2>Attendance Reports</h2>
-            <p class="current-date-label">
-              Showing results for: <strong>{{ selectedDate | date:'fullDate' }}</strong>
-            </p>
-          </div>
+      <div class="hero-left">
+        <div class="hero-icon-badge">
+          <ion-icon name="people"></ion-icon>
         </div>
-
-        <!-- Global Search for HR (centered) -->
-        <div class="global-search-wrapper control-search" *ngIf="isHR">
-          <ion-searchbar placeholder="Search employee globally..." [(ngModel)]="globalSearchQuery"
-            (ionInput)="onGlobalSearch()" (ionClear)="resetGlobalSearch()"
-            class="premium-global-search"></ion-searchbar>
+        <div class="hero-title-group">
+          <h1>My Team</h1>
+          <p>View and manage your team members</p>
         </div>
+      </div>
 
-        <div class="header-controls">
-          <div class="date-selector">
-            <div class="team-search control-search" *ngIf="false">
-              <ion-searchbar (ionInput)="filterTeam($event)" [(ngModel)]="searchTerm" placeholder="Filter team..."
-                class="compact-team-search"></ion-searchbar>
-              <ion-icon name="chevron-down-outline" class="control-chevron"></ion-icon>
-            </div>
-            <ion-button fill="clear" color="primary" class="reset-btn" (click)="resetToToday()"
-              *ngIf="!isTodaySelected()">
-              <ion-icon name="today-outline" slot="start"></ion-icon>
-              Back to Today
-            </ion-button>
-            <div class="date-picker-wrapper">
-              <ion-icon name="calendar" class="picker-filter-icon"></ion-icon>
-              <ion-datetime-button datetime="datetime"></ion-datetime-button>
-              <ion-icon name="chevron-down-outline" class="picker-chevron"></ion-icon>
-              <ion-modal [keepContentsMounted]="true">
-                <ng-template>
-                  <ion-datetime id="datetime" presentation="date" [(ngModel)]="selectedDate" [max]="maxDate"
-                    (ionChange)="onDateChange($event)"></ion-datetime>
-                </ng-template>
-              </ion-modal>
-            </div>
+      <div class="hero-illustration" aria-hidden="true">
+        <img src="assets/my-team-illustration.png" alt="Team illustration" />
+      </div>
+    </section>
+
+    <!-- ═══════════ 2. TEAM OVERVIEW CARD ═══════════ -->
+    <section class="team-overview-card">
+      <div class="overview-header">
+        <h2 class="section-heading">
+          <span class="heading-icon">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 3v18h18" />
+              <path d="M7 15l4-4 4 3 5-6" />
+            </svg>
+          </span>
+          <span>Team Overview</span>
+        </h2>
+
+        <div class="overview-controls" (click)="$event.stopPropagation()">
+          <button type="button" class="reset-today-btn" *ngIf="!isTodaySelected()" (click)="resetToToday()">
+            <ion-icon name="today-outline"></ion-icon>
+            <span>Back to Today</span>
+          </button>
+
+          <div class="date-pill-picker">
+            <ion-icon name="calendar-outline" class="cal-ic"></ion-icon>
+            <ion-datetime-button datetime="datetime"></ion-datetime-button>
+            <ion-icon name="chevron-down-outline" class="chev-ic"></ion-icon>
+            <ion-modal [keepContentsMounted]="true">
+              <ng-template>
+                <ion-datetime id="datetime" presentation="date" [(ngModel)]="selectedDate" [max]="maxDate"
+                  (ionChange)="onDateChange($event)"></ion-datetime>
+              </ng-template>
+            </ion-modal>
           </div>
         </div>
       </div>
-    </div>
 
-    <!-- ═══════════ PREMIUM SUMMARY CARDS ═══════════ -->
-    <div class="summary-scroll-wrapper">
-      <div class="premium-summary-grid">
+      <div class="overview-stats-grid">
         <!-- Total Team -->
-        <div class="premium-card total" (click)="setFilter('all')" [class.active]="currentFilter === 'all'">
-          <div class="card-content">
-            <div class="card-icon"><ion-icon name="people"></ion-icon></div>
-            <div class="card-info">
-              <span class="label">Total Team</span>
-              <span class="value">{{ counts.total || 0 }}</span>
-            </div>
+        <button type="button" class="stat-tile stat-total" (click)="setFilter('all')"
+          [class.animate-enter]="animateSequence"
+          [class.active]="currentFilter === 'all'">
+          <svg class="stat-wave-bg" viewBox="0 0 240 80" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M95,80 C125,42 158,18 240,0 L240,80 Z" fill="rgba(167, 139, 250, 0.16)" />
+            <path d="M135,80 C165,52 195,30 240,22 L240,80 Z" fill="rgba(139, 92, 246, 0.12)" />
+          </svg>
+          <div class="stat-icon-box">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2" />
+              <circle cx="10" cy="7" r="3.5" />
+              <path d="M22 21v-2a3.5 3.5 0 0 0-2.8-3.4" />
+              <path d="M16.5 3.7a3.5 3.5 0 0 1 0 6.6" />
+            </svg>
           </div>
-          <div class="card-illustration"><ion-icon name="people-circle-outline"></ion-icon></div>
-        </div>
+          <div class="stat-text">
+            <span class="stat-label">Total Team</span>
+            <span class="stat-value">{{ counts.total || 0 }}</span>
+          </div>
+          <div class="stat-bg-accent" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="38" height="38" fill="currentColor">
+              <path
+                d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z" />
+            </svg>
+          </div>
+        </button>
 
         <!-- Present -->
-        <div class="premium-card present" (click)="setFilter('present')" [class.active]="currentFilter === 'present'">
-          <div class="card-content">
-            <div class="card-icon"><ion-icon name="person-add"></ion-icon></div>
-            <div class="card-info">
-              <span class="label">Present</span>
-              <span class="value">{{ counts.present || 0 }}</span>
-            </div>
+        <button type="button" class="stat-tile stat-present" (click)="setFilter('present')"
+          [class.animate-enter]="animateSequence"
+          [class.active]="currentFilter === 'present'">
+          <svg class="stat-wave-bg" viewBox="0 0 240 80" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M95,80 C125,42 158,18 240,0 L240,80 Z" fill="rgba(74, 222, 128, 0.16)" />
+            <path d="M135,80 C165,52 195,30 240,22 L240,80 Z" fill="rgba(34, 197, 94, 0.12)" />
+          </svg>
+          <div class="stat-icon-box">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9.5" />
+              <path d="M8.5 12.2l2.4 2.4 4.8-5" />
+            </svg>
           </div>
-          <div class="card-illustration"><ion-icon name="checkmark-done-circle-outline"></ion-icon></div>
-        </div>
+          <div class="stat-text">
+            <span class="stat-label">Present</span>
+            <span class="stat-value">{{ counts.present || 0 }}</span>
+          </div>
+          <div class="stat-bg-accent" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="38" height="38" fill="currentColor">
+              <path
+                d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1.41 14.41L6.7 12.52l1.41-1.41 2.48 2.47 5.29-5.29 1.41 1.41-6.7 6.71z" />
+            </svg>
+          </div>
+        </button>
 
         <!-- Absent -->
-        <div class="premium-card absent" (click)="setFilter('absent')" [class.active]="currentFilter === 'absent'">
-          <div class="card-content">
-            <div class="card-icon"><ion-icon name="calendar-clear"></ion-icon></div>
-            <div class="card-info">
-              <span class="label">Absent</span>
-              <span class="value">{{ counts.absent || 0 }}</span>
-            </div>
+        <button type="button" class="stat-tile stat-absent" (click)="setFilter('absent')"
+          [class.animate-enter]="animateSequence"
+          [class.active]="currentFilter === 'absent'">
+          <svg class="stat-wave-bg" viewBox="0 0 240 80" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M95,80 C125,42 158,18 240,0 L240,80 Z" fill="rgba(251, 146, 60, 0.15)" />
+            <path d="M135,80 C165,52 195,30 240,22 L240,80 Z" fill="rgba(245, 158, 11, 0.12)" />
+          </svg>
+          <div class="stat-icon-box">
+            <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.9"
+              stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3.5" y="5" width="17" height="15.5" rx="3" />
+              <path d="M8 3v3.5M16 3v3.5M3.5 9.5h17" />
+              <circle cx="8.5" cy="13.5" r="0.8" fill="currentColor" stroke="none" />
+              <circle cx="12" cy="13.5" r="0.8" fill="currentColor" stroke="none" />
+              <circle cx="15.5" cy="13.5" r="0.8" fill="currentColor" stroke="none" />
+              <circle cx="8.5" cy="16.8" r="0.8" fill="currentColor" stroke="none" />
+              <circle cx="12" cy="16.8" r="0.8" fill="currentColor" stroke="none" />
+            </svg>
           </div>
-          <div class="card-illustration"><ion-icon name="calendar-outline"></ion-icon></div>
-        </div>
+          <div class="stat-text">
+            <span class="stat-label">Absent</span>
+            <span class="stat-value">{{ counts.absent || 0 }}</span>
+          </div>
+          <div class="stat-bg-accent" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="36" height="36" fill="currentColor">
+              <path
+                d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10zm0-12H5V6h14v2z" />
+            </svg>
+          </div>
+        </button>
 
         <!-- On Leave -->
-        <div class="premium-card leave" (click)="setFilter('on_leave')" [class.active]="currentFilter === 'on_leave'">
-          <div class="card-content">
-            <div class="card-icon"><ion-icon name="airplane"></ion-icon></div>
-            <div class="card-info">
-              <span class="label">On Leave</span>
-              <span class="value">{{ counts.onLeave || 0 }}</span>
-            </div>
+        <button type="button" class="stat-tile stat-leave" (click)="setFilter('on_leave')"
+          [class.animate-enter]="animateSequence"
+          [class.active]="currentFilter === 'on_leave'">
+          <svg class="stat-wave-bg" viewBox="0 0 240 80" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M95,80 C125,42 158,18 240,0 L240,80 Z" fill="rgba(96, 165, 250, 0.16)" />
+            <path d="M135,80 C165,52 195,30 240,22 L240,80 Z" fill="rgba(59, 130, 246, 0.12)" />
+          </svg>
+          <div class="stat-icon-box">
+            <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.9"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path
+                d="M17.8 19.2L16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" />
+            </svg>
           </div>
-          <div class="card-illustration"><ion-icon name="airplane-outline"></ion-icon></div>
-        </div>
+          <div class="stat-text">
+            <span class="stat-label">On Leave</span>
+            <span class="stat-value">{{ counts.onLeave || 0 }}</span>
+          </div>
+          <div class="stat-bg-accent" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="38" height="38" fill="currentColor">
+              <path
+                d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z" />
+            </svg>
+          </div>
+        </button>
 
-        <!-- Not Punched (Not Checked-In) -->
-        <div class="premium-card not-punched" (click)="setFilter('not_punched')"
+        <!-- Not Punched -->
+        <button type="button" class="stat-tile stat-not-punched" (click)="setFilter('not_punched')"
+          [class.animate-enter]="animateSequence"
           [class.active]="currentFilter === 'not_punched'">
-          <div class="card-content">
-            <div class="card-icon"><ion-icon name="hand-right"></ion-icon></div>
-            <div class="card-info">
-              <span class="label">Not Punched</span>
-              <span class="value">{{ counts.notPunched || 0 }}</span>
-            </div>
+          <svg class="stat-wave-bg" viewBox="0 0 240 80" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M95,80 C125,42 158,18 240,0 L240,80 Z" fill="rgba(244, 114, 182, 0.16)" />
+            <path d="M135,80 C165,52 195,30 240,22 L240,80 Z" fill="rgba(236, 72, 153, 0.12)" />
+          </svg>
+          <div class="stat-icon-box">
+            <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.85"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0" />
+              <path d="M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v2" />
+              <path d="M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v8" />
+              <path
+                d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" />
+            </svg>
           </div>
-          <div class="card-illustration"><ion-icon name="hand-right-outline"></ion-icon></div>
-        </div>
+          <div class="stat-text">
+            <span class="stat-label">Not Punched</span>
+            <span class="stat-value">{{ counts.notPunched || 0 }}</span>
+          </div>
+          <div class="stat-bg-accent" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="36" height="36" fill="currentColor">
+              <path
+                d="M19.5 6.5c-.83 0-1.5.67-1.5 1.5v4h-1V4.5c0-.83-.67-1.5-1.5-1.5S14 3.67 14 4.5V11h-1V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V11H9V5.5C9 4.67 8.33 4 7.5 4S6 4.67 6 5.5v8.8l-1.9-1.9c-.59-.59-1.54-.59-2.12 0-.59.59-.59 1.54 0 2.12l4.46 4.46C7.6 20.14 9.15 21 10.8 21H15c3.31 0 6-2.69 6-6V8c0-.83-.67-1.5-1.5-1.5z" />
+            </svg>
+          </div>
+        </button>
       </div>
-    </div>
+    </section>
 
     <!-- ═══════════ DRILL-DOWN BREADCRUMB BAR ═══════════ -->
     <div class="team-breadcrumb-bar" *ngIf="teamStack.length > 0">
-      <ion-button size="small" fill="outline" color="primary" class="back-team-btn" (click)="navigateBackTeam()">
-        <ion-icon name="arrow-back-outline" slot="start"></ion-icon>
-        Back
-      </ion-button>
+      <button type="button" class="back-team-btn" (click)="navigateBackTeam()">
+        <ion-icon name="arrow-back-outline"></ion-icon>
+        <span>Back</span>
+      </button>
 
       <div class="breadcrumb-trail">
         <button type="button" class="breadcrumb-link" (click)="navigateToBreadcrumb(-1)">
@@ -177,109 +247,225 @@
       </div>
     </div>
 
-    <!-- ═══════════ TEAM LIST GRID ═══════════ -->
-    <div class="team-section">
+    <!-- ═══════════ 3. TEAM MEMBERS SECTION ═══════════ -->
+    <section class="team-members-card">
+      <div class="members-header">
+        <h2 class="section-heading">
+          <span class="heading-icon">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2" />
+              <circle cx="10" cy="7" r="3.5" />
+              <path d="M22 21v-2a3.5 3.5 0 0 0-2.8-3.4" />
+              <path d="M16.5 3.7a3.5 3.5 0 0 1 0 6.6" />
+            </svg>
+          </span>
+          <span>Team Members ({{ filteredTeam.length }})</span>
+        </h2>
 
+        <div class="members-toolbar" (click)="$event.stopPropagation()">
+          <div class="member-search-pill">
+            <ion-icon name="search-outline"></ion-icon>
+            <input type="text" [(ngModel)]="searchTerm" (ngModelChange)="applyFilters()"
+              placeholder="Search team member..." />
+            <button type="button" class="clear-search-btn" *ngIf="searchTerm"
+              (click)="searchTerm = ''; applyFilters()">
+              <ion-icon name="close-circle"></ion-icon>
+            </button>
+          </div>
 
-      <div class="premium-team-grid" *ngIf="!isLoading; else loadingState">
-        <div class="employee-card-wrapper" [class.clickable]="isManager" *ngFor="let member of filteredTeam"
+          <div class="view-toggle-group">
+            <button type="button" class="view-toggle-btn" [class.active]="viewMode === 'grid'"
+              (click)="setViewMode('grid')" title="Grid View">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                <rect x="14" y="14" width="7" height="7" rx="1.5" />
+              </svg>
+            </button>
+            <button type="button" class="view-toggle-btn" [class.active]="viewMode === 'list'"
+              (click)="setViewMode('list')" title="List View">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <line x1="8" y1="6" x2="21" y2="6" />
+                <line x1="8" y1="12" x2="21" y2="12" />
+                <line x1="8" y1="18" x2="21" y2="18" />
+                <circle cx="4" cy="6" r="1" fill="currentColor" />
+                <circle cx="4" cy="12" r="1" fill="currentColor" />
+                <circle cx="4" cy="18" r="1" fill="currentColor" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- GRID VIEW -->
+      <div class="members-grid" *ngIf="!isLoading && viewMode === 'grid' && filteredTeam.length > 0">
+        <div class="member-card" *ngFor="let member of filteredTeam; let i = index"
+          [style.animation-delay]="getCardAnimationDelay(i)"
+          [class.animate-enter]="animateMembers"
+          [class.clickable]="isManager"
+          [class.current-user-card]="isCurrentUser(member)"
+          [class.menu-open]="openMenuMemberId === member.id"
           (click)="viewEmployeeAttendance(member)">
-          <div class="premium-emp-card" [class.current-user-card]="isCurrentUser(member)">
 
-            <!-- Left colour strip based on attendance status -->
-            <div class="card-accent" [style.background]="getAccentColor(member.id)"></div>
+          <div class="member-accent-bar" [style.background]="getAccentColor(member.id)"></div>
 
-            <div class="card-body">
-
-              <!-- TOP: Avatar + Name + Status -->
-              <div class="card-header-row">
-                <div class="avatar-wrap" [style.border-color]="getAccentColor(member.id)">
-                  <ion-avatar class="emp-avatar">
-                    <img [src]="getProfileImage(member)" onerror="this.src='assets/Profile_Picture.png'" />
-                  </ion-avatar>
-                </div>
-
-                <div class="emp-info">
-                  <div class="name-row">
-                    <span class="emp-name">{{ member.FirstName }} {{ member.LastName }}</span>
-                    <span class="you-badge" *ngIf="isCurrentUser(member)">You</span>
+          <div class="member-card-inner">
+            <!-- Top Row: Avatar + Name/ID + Status -->
+            <div class="member-top-row">
+              <div class="member-avatar-wrap">
+                <img *ngIf="hasCustomProfileImage(member); else initialAvatar"
+                  [src]="getProfileImage(member)"
+                  (error)="onAvatarError(member)"
+                  alt="{{ member.FirstName }}" />
+                <ng-template #initialAvatar>
+                  <div class="member-initial-circle" [style.background]="getInitialBgColor(member.id)">
+                    {{ getFirstInitial(member) }}
                   </div>
-                  <span class="emp-number">{{ member.EmployeeNumber || '—' }}</span>
-                  <span class="emp-dept" *ngIf="member.ProcessName">{{ member.ProcessName }}</span>
-                </div>
-
-                <div class="status-badge" [ngClass]="getDisplayStatusClass(member.id)">
-                  <span class="dot"></span>
-                  <span class="text">{{ getDisplayStatusText(member.id) }}</span>
-                </div>
+                </ng-template>
               </div>
 
-              <!-- DIVIDER -->
-              <div class="card-divider"></div>
+              <div class="member-identity">
+                <div class="member-name-row">
+                  <span class="member-name" title="{{ member.FirstName }} {{ member.LastName }}">
+                    {{ member.FirstName }} {{ member.LastName }}
+                  </span>
+                </div>
+                <span class="you-pill" *ngIf="isCurrentUser(member)">YOU</span>
+                <span class="member-id">{{ member.EmployeeNumber || '—' }}</span>
+              </div>
 
-              <!-- BOTTOM: Meta info -->
-              <div class="card-meta">
-                <div class="meta-item">
+              <span class="member-status-pill" [ngClass]="getDisplayStatusClass(member.id)">
+                <span class="status-dot"></span>
+                <span>{{ getDisplayStatusText(member.id) }}</span>
+              </span>
+            </div>
+
+            <!-- Bottom Row: Location + Email + More Menu -->
+            <div class="member-bottom-row">
+              <div class="member-meta-list">
+                <div class="meta-line">
                   <ion-icon [name]="getWorkModeIcon(member)"></ion-icon>
                   <span>{{ getWorkModeText(member) }}</span>
                 </div>
-                <div class="meta-item">
+                <div class="meta-line">
                   <ion-icon name="mail-outline"></ion-icon>
-                  <span class="meta-mail">{{ member.WorkEmail }}</span>
+                  <span class="meta-email" title="{{ member.WorkEmail }}">{{ member.WorkEmail || '—' }}</span>
                 </div>
               </div>
 
-              <!-- CARD ACTIONS (WORK REPORT & REPORTING TEAM DRILL-DOWN) -->
-              <div class="card-actions" *ngIf="hasReportingTeam(member) || canViewWorkReport(member)">
-                <button type="button" *ngIf="canViewWorkReport(member)" class="card-pill-btn work-report-btn"
-                  title="View Work Report Calendar" (click)="viewWorkReport($event, member)">
-                  <ion-icon name="clipboard-outline"></ion-icon>
-                  <span>Work Report</span>
+              <div class="member-menu-wrap"
+                *ngIf="hasReportingTeam(member) || canViewWorkReport(member) || isManager"
+                (click)="$event.stopPropagation()">
+                <button type="button" class="member-more-btn" (click)="toggleMemberMenu($event, member.id)"
+                  aria-label="Member actions">
+                  <ion-icon name="ellipsis-vertical"></ion-icon>
                 </button>
-                <button type="button" *ngIf="hasReportingTeam(member)" class="card-pill-btn reporting-team-btn"
-                  title="View Reporting Team" (click)="viewReportingTeam($event, member)">
-                  <ion-icon name="people-outline"></ion-icon>
-                  <span>Team</span>
-                  <span class="team-count-badge">{{ member.reports_count }}</span>
-                  <ion-icon name="chevron-forward-outline" class="arrow-ic"></ion-icon>
-                </button>
-              </div>
 
+                <div class="member-action-menu" *ngIf="openMenuMemberId === member.id">
+                  <button type="button" *ngIf="isManager"
+                    (click)="closeMemberMenu(); viewEmployeeAttendance(member)">
+                    <ion-icon name="calendar-outline"></ion-icon>
+                    <span>Attendance</span>
+                  </button>
+                  <button type="button" *ngIf="canViewWorkReport(member)"
+                    (click)="closeMemberMenu(); viewWorkReport($event, member)">
+                    <ion-icon name="clipboard-outline"></ion-icon>
+                    <span>Work Report</span>
+                  </button>
+                  <button type="button" *ngIf="hasReportingTeam(member)"
+                    (click)="closeMemberMenu(); viewReportingTeam($event, member)">
+                    <ion-icon name="people-outline"></ion-icon>
+                    <span>Team ({{ member.reports_count }})</span>
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
       </div>
 
-      <div class="empty-state" *ngIf="filteredTeam.length === 0 && !isLoading">
-        <ion-icon name="search-outline"></ion-icon>
-        <h3>No matches found</h3>
-        <p>Try refining your search keyword</p>
-      </div>
-    </div>
-  </div>
+      <!-- LIST VIEW -->
+      <div class="members-list-view" *ngIf="!isLoading && viewMode === 'list' && filteredTeam.length > 0">
+        <div class="member-list-row" *ngFor="let member of filteredTeam; let i = index"
+          [style.animation-delay]="getListAnimationDelay(i)"
+          [class.animate-enter]="animateMembers"
+          [class.clickable]="isManager"
+          [class.current-user-row]="isCurrentUser(member)"
+          (click)="viewEmployeeAttendance(member)">
+          <div class="list-accent" [style.background]="getAccentColor(member.id)"></div>
 
-  <ng-template #loadingState>
-    <div class="loading-container">
-      <ion-spinner name="crescent"></ion-spinner>
-      <p>Updating attendance list...</p>
-    </div>
-  </ng-template>
-  <!--
-  <ion-popover trigger="team-reports-trigger" triggerAction="click" [dismissOnSelect]="true" class="reports-popover">
-    <ng-template>
-      <ion-content>
-        <ion-list lines="none" class="popover-list">
-          <ion-item button (click)="navigateToTeamReports()">
-            <ion-icon name="calendar-clear-outline" slot="start"></ion-icon>
-            <ion-label>Team Attendance Reports</ion-label>
-          </ion-item>
-          <ion-item button (click)="navigateToTeamWorkReports()">
-            <ion-icon name="briefcase-outline" slot="start"></ion-icon>
-            <ion-label>Team Work Report</ion-label>
-          </ion-item>
-        </ion-list>
-      </ion-content>
-    </ng-template>
-  </ion-popover>
-  -->
+          <div class="list-avatar-col">
+            <img *ngIf="hasCustomProfileImage(member); else listInitialAvatar"
+              [src]="getProfileImage(member)"
+              (error)="onAvatarError(member)"
+              alt="{{ member.FirstName }}" />
+            <ng-template #listInitialAvatar>
+              <div class="member-initial-circle" [style.background]="getInitialBgColor(member.id)">
+                {{ getFirstInitial(member) }}
+              </div>
+            </ng-template>
+          </div>
+
+          <div class="list-name-col">
+            <div class="list-name-top">
+              <span class="member-name">{{ member.FirstName }} {{ member.LastName }}</span>
+              <span class="you-pill" *ngIf="isCurrentUser(member)">YOU</span>
+            </div>
+            <span class="member-id">{{ member.EmployeeNumber || '—' }}</span>
+          </div>
+
+          <div class="list-meta-col">
+            <span class="meta-line">
+              <ion-icon [name]="getWorkModeIcon(member)"></ion-icon>
+              {{ getWorkModeText(member) }}
+            </span>
+            <span class="meta-line">
+              <ion-icon name="mail-outline"></ion-icon>
+              {{ member.WorkEmail || '—' }}
+            </span>
+          </div>
+
+          <div class="list-status-col">
+            <span class="member-status-pill" [ngClass]="getDisplayStatusClass(member.id)">
+              <span class="status-dot"></span>
+              <span>{{ getDisplayStatusText(member.id) }}</span>
+            </span>
+          </div>
+
+          <div class="list-actions-col" (click)="$event.stopPropagation()">
+            <button type="button" class="list-action-chip" *ngIf="canViewWorkReport(member)"
+              (click)="viewWorkReport($event, member)">
+              <ion-icon name="clipboard-outline"></ion-icon>
+              <span>Work Report</span>
+            </button>
+            <button type="button" class="list-action-chip team-chip" *ngIf="hasReportingTeam(member)"
+              (click)="viewReportingTeam($event, member)">
+              <ion-icon name="people-outline"></ion-icon>
+              <span>Team ({{ member.reports_count }})</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- EMPTY STATE -->
+      <div class="empty-state" *ngIf="!isLoading && filteredTeam.length === 0">
+        <div class="empty-icon-circle">
+          <ion-icon name="search-outline"></ion-icon>
+        </div>
+        <h3>No team members found</h3>
+        <p>Try adjusting your search or status filter</p>
+      </div>
+
+      <!-- LOADING STATE -->
+      <div class="loading-container" *ngIf="isLoading">
+        <ion-spinner name="crescent"></ion-spinner>
+        <p>Updating team attendance...</p>
+      </div>
+    </section>
+
+  </div>
 </ion-content>

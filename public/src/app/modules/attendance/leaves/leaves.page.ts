@@ -63,6 +63,7 @@ export class LeavesPage implements OnInit, OnDestroy {
   availableYears: number[] = [];
   planStartMonth: number = 4;
   hoveredSegment: any = null;
+  animateEnter = true;
 
   getLeaveTypeColor(nameOrCode: string): string {
     const text = (nameOrCode || '').toLowerCase();
@@ -273,6 +274,63 @@ export class LeavesPage implements OnInit, OnDestroy {
 
   trackByMonthLabel(index: number, item: any): string {
     return item.label;
+  }
+
+  getPeakMonthlyDays(): number {
+    const stats = this.monthlyLeaveStats?.stats || [];
+    return stats.reduce((max, m) => Math.max(max, Number(m.days) || 0), 0);
+  }
+
+  ionViewWillEnter() {
+    this.animateEnter = false;
+    setTimeout(() => {
+      this.animateEnter = true;
+    }, 25);
+  }
+
+  getConsumedPercent(used: number, total: number): string {
+    if (!total || total <= 0) return '0.0%';
+    return `${((used / total) * 100).toFixed(1)}%`;
+  }
+
+  getMonthlyBarHeightPercent(days: number, maxDays: number): number {
+    if (!days || days <= 0) return 0;
+    const cap = Math.max(maxDays || 10, 10);
+    return Math.min(100, Math.max(12, Math.round((days / cap) * 100)));
+  }
+
+  getBalanceRingDasharray(): string {
+    const c = 2 * Math.PI * 27;
+    return `${c.toFixed(2)} ${c.toFixed(2)}`;
+  }
+
+  getBalanceRingDashoffset(leave: any): number {
+    const c = 2 * Math.PI * 27;
+    const pct = leave?.isLOP
+      ? (this.combinedLopDays > 0 ? 100 : 0)
+      : Math.max(0, Math.min(100, Number(leave?.usedPercent) || 0));
+    return c * (1 - pct / 100);
+  }
+
+  getBalanceLiquidSheenArray(leave: any): string {
+    const c = 2 * Math.PI * 28;
+    const pct = leave?.isLOP
+      ? (this.combinedLopDays > 0 ? 100 : 0)
+      : Math.max(0, Math.min(100, Number(leave?.usedPercent) || 0));
+    if (pct <= 0) return `0 ${c.toFixed(2)}`;
+    const arcLen = Math.max(14, (c * pct / 100) * 0.35);
+    return `${arcLen.toFixed(2)} ${c.toFixed(2)}`;
+  }
+
+  getWaterFillTopPercent(leave: any): number {
+    if (leave?.isLOP) {
+      return this.combinedLopDays > 0 ? 42 : 82;
+    }
+    const allocated = Number(leave?.allocated_days) || 0;
+    const available = Number(leave?.available) || 0;
+    const ratio = allocated > 0 ? Math.max(0, Math.min(1, available / allocated)) : 0;
+    const fillPct = Math.round(ratio * 58 + 20); // 20% to 78% fill
+    return 100 - fillPct;
   }
 
   ngOnInit() {

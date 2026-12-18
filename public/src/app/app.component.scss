@@ -64,6 +64,70 @@ ion-menu ion-content.sidenav-content {
   }
 }
 
+/* ── Curved Sidebar Edge Toggle Button ── */
+.sidebar-curve-toggle {
+  position: fixed;
+  top: 46px;
+  left: 235px;
+  z-index: 250;
+  width: 24px;
+  height: 64px;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: left 0.25s cubic-bezier(0.4, 0, 0.2, 1), filter 0.2s ease;
+
+  &:focus,
+  &:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
+
+  &.collapsed {
+    left: 71px;
+
+    .curve-chevron-svg {
+      transform: rotate(180deg);
+    }
+  }
+
+  .curve-ear-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    filter: drop-shadow(3px 2px 6px rgba(7, 22, 51, 0.22));
+    transition: filter 0.2s ease;
+  }
+
+  .curve-chevron-svg {
+    position: relative;
+    z-index: 1;
+    color: #e2e8f0;
+    margin-left: -3px;
+    transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1), color 0.2s ease;
+  }
+
+  &:hover {
+    .curve-ear-svg path:first-child {
+      fill: #132d5e;
+    }
+
+    .curve-chevron-svg {
+      color: #ffffff;
+    }
+  }
+
+  @media (max-width: 991px) {
+    display: none;
+  }
+}
+
 /* ── Sidebar Container ── */
 .side-menu-container {
   --width: 236px;
@@ -118,6 +182,14 @@ ion-menu ion-content.sidenav-content {
     filter: brightness(0) invert(1);
     transition: all 0.25s ease;
   }
+
+  .sidebar-collapsed-logo {
+    height: 34px;
+    width: 34px;
+    object-fit: contain;
+    display: block;
+    transition: transform 0.25s ease;
+  }
 }
 
 .side-menu-container.collapsed .sidebar-brand {
@@ -137,10 +209,10 @@ ion-menu ion-content.sidenav-content {
 /* ── Menu List ── */
 .side-menu-list {
   background: transparent;
-  padding: 14px 12px;
+  padding: 14px 0 14px 12px;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
   flex: 1;
   overflow-y: auto;
   overflow-x: hidden;
@@ -158,33 +230,66 @@ ion-menu ion-content.sidenav-content {
   }
 }
 
-/* ── Navigation Pill Item (Pure Flexbox, No Shadow DOM bleed) ── */
+/* ── Navigation Pill Item (Stylish Curved Tab) ── */
 .nav-pill-item {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  height: 42px;
-  padding: 0 14px;
+  height: 44px;
+  padding: 0 16px;
   border: none;
-  border-radius: 11px;
+  outline: none;
+  border-radius: 22px 0 0 22px;
   background: transparent;
   color: rgba(255, 255, 255, 0.78);
   text-decoration: none;
   font-family: inherit;
   cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: background 0.22s cubic-bezier(0.4, 0, 0.2, 1), color 0.2s ease;
   box-sizing: border-box;
 
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    width: 18px;
+    height: 18px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+  }
+
+  &::before {
+    top: -18px;
+    background: radial-gradient(circle at 0 0, transparent 18px, #3b82f6 18.5px);
+  }
+
+  &::after {
+    bottom: -18px;
+    background: radial-gradient(circle at 0 100%, transparent 18px, #3b82f6 18.5px);
+  }
+
+  &:focus,
+  &:focus-visible {
+    outline: none;
+  }
+
   &:hover {
-    background: rgba(255, 255, 255, 0.09);
     color: #ffffff;
   }
 
+  &:focus-visible,
   &.selected {
     background: linear-gradient(90deg, #2563eb 0%, #3b82f6 100%);
     color: #ffffff;
-    box-shadow: 0 6px 18px rgba(37, 99, 235, 0.42);
+
+    &::before,
+    &::after {
+      opacity: 1;
+    }
   }
 
   .row-left {
@@ -248,12 +353,14 @@ ion-menu ion-content.sidenav-content {
 
 .side-menu-container.collapsed {
   .side-menu-list {
-    padding: 14px 10px;
+    padding: 14px 0 14px 10px;
   }
 
   .nav-pill-item {
-    padding: 0;
+    padding: 0 10px 0 0;
     justify-content: center;
+    margin-right: -1px;
+    width: calc(100% + 1px);
 
     .row-left {
       justify-content: center;

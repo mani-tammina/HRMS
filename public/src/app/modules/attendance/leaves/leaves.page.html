@@ -1,380 +1,408 @@
-<ion-content fullscreen class="leaves-block">
+<ion-content fullscreen class="leaves-page-content">
+  <div class="leaves-container">
 
-
-  <div class="content-wrapper">
-    <!-- Premium Page Header -->
-    <header class="page-header">
-      <div class="header-left">
-        <h3>Leaves</h3>
+    <!-- ═══════════ 1. TOP LEAVES HERO BANNER ═══════════ -->
+    <section class="leaves-hero-banner" [class.animate-enter]="animateEnter">
+      <div class="hero-waves" aria-hidden="true">
+        <svg viewBox="0 0 1200 130" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="leavesWave1" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#bfdbfe" stop-opacity="0.35" />
+              <stop offset="100%" stop-color="#c4b5fd" stop-opacity="0.45" />
+            </linearGradient>
+            <linearGradient id="leavesWave2" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#a5b4fc" stop-opacity="0.25" />
+              <stop offset="100%" stop-color="#93c5fd" stop-opacity="0.45" />
+            </linearGradient>
+          </defs>
+          <path d="M0,95 C220,55 410,120 650,82 C870,46 1030,100 1200,58 L1200,130 L0,130 Z" fill="url(#leavesWave1)" />
+          <path d="M180,130 C390,72 560,34 790,78 C960,110 1090,38 1200,28 L1200,130 Z" fill="url(#leavesWave2)" />
+        </svg>
       </div>
 
-      <div class="header-actions">
-        <!-- Team Reports Button (Manager Only) -->
-
-
-        <!-- Initialize Leaves Button -->
-        <ion-button (click)="initializeLeaves()" fill="outline" class="init-btn" [disabled]="initializingLeaves"
-          *ngIf="needsInitialization">
-          <ion-spinner name="crescent" slot="start" *ngIf="initializingLeaves"></ion-spinner>
-          <ion-icon name="sparkles-outline" slot="start" *ngIf="!initializingLeaves"></ion-icon>
-          Initialize Balance
-        </ion-button>
-
-        <!-- Apply Comp Off Button -->
-        <ion-button (click)="openCompOffModal()" fill="outline" class="compoff-btn">
-          <ion-icon name="time-outline" slot="start"></ion-icon>
-          Apply Comp Off
-        </ion-button>
-
-        <ion-button (click)="openLeaveModal()" class="request-btn">
-          <ion-icon name="add-circle" slot="start"></ion-icon>
-          New Request
-        </ion-button>
+      <div class="hero-left">
+        <div class="hero-icon-badge">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="17" rx="3" />
+            <path d="M8 2v4M16 2v4M3 10h18" />
+            <circle cx="8" cy="14" r="1" fill="currentColor" stroke="none" />
+            <circle cx="12" cy="14" r="1" fill="currentColor" stroke="none" />
+            <circle cx="16" cy="14" r="1" fill="currentColor" stroke="none" />
+            <circle cx="8" cy="18" r="1" fill="currentColor" stroke="none" />
+            <circle cx="12" cy="18" r="1" fill="currentColor" stroke="none" />
+          </svg>
+        </div>
+        <div class="hero-title-group">
+          <h1>Leaves</h1>
+          <p>Manage your leave balances, requests and approvals.</p>
+        </div>
       </div>
-    </header>
 
-    <!-- Main Dashboard Container -->
-    <div class="glass-dashboard">
-      <section class="balances-section">
-        <div class="section-header">
-          <div class="header-title-group">
-            <div class="icon-box"><ion-icon name="bar-chart"></ion-icon></div>
-            <h2>Leave Balances</h2>
+      <div class="hero-illustration" aria-hidden="true">
+        <img src="assets/leaves-hero-illustration.png" alt="Leaves illustration" />
+      </div>
+    </section>
+
+    <!-- ═══════════ 2. LEAVE BALANCES SECTION ═══════════ -->
+    <section class="leave-balances-section">
+      <div class="balances-toolbar">
+        <div class="balances-heading-left">
+          <h2 class="section-heading">
+            <span class="heading-icon">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2L2 7l10 5 10-5-10-5z" />
+                <path d="M2 12l10 5 10-5" />
+                <path d="M2 17l10 5 10-5" />
+              </svg>
+            </span>
+            <span>Leave Balances</span>
+          </h2>
+
+          <div class="year-cycle-pill" id="year-select-trigger">
+            <span>{{ getCycleLabelForYear(currentYear, planStartMonth) }}</span>
+            <ion-icon name="chevron-down-outline"></ion-icon>
           </div>
-
-          <!-- Yearly Leave Cycle Selector Dropdown (Image Style) -->
-          <div class="year-selector-wrapper">
-            <div class="custom-year-dropdown" id="year-select-trigger">
-              <span class="year-label">{{ getCycleLabelForYear(currentYear, planStartMonth) }}</span>
-            </div>
-
-            <ion-popover trigger="year-select-trigger" class="year-select-popover" [dismissOnSelect]="true">
-              <ng-template>
-                <div class="year-options-list">
-                  <button class="year-option-item" *ngFor="let y of availableYears" [class.selected]="y === currentYear"
-                    (click)="onYearChange(y)">
-                    <span>{{ getCycleLabelForYear(y, planStartMonth) }}</span>
-                  </button>
-                </div>
-              </ng-template>
-            </ion-popover>
-          </div>
+          <ion-popover trigger="year-select-trigger" class="year-select-popover" [dismissOnSelect]="true">
+            <ng-template>
+              <div class="year-options-list">
+                <button type="button" class="year-option-item" *ngFor="let y of availableYears"
+                  [class.selected]="y === currentYear" (click)="onYearChange(y)">
+                  <span>{{ getCycleLabelForYear(y, planStartMonth) }}</span>
+                </button>
+              </div>
+            </ng-template>
+          </ion-popover>
         </div>
 
-        <div class="balances-grid">
-          <div class="leave-card" *ngFor="let leave of leaveCards; let i = index"
-            [ngClass]="getLeaveTypeClass(leave.title)">
-            <h3 class="card-title">{{ leave.title }}</h3>
+        <div class="balances-actions">
+          <button type="button" class="action-pill-outline init-pill" (click)="initializeLeaves()"
+            [disabled]="initializingLeaves" *ngIf="needsInitialization">
+            <ion-spinner name="crescent" *ngIf="initializingLeaves"></ion-spinner>
+            <ion-icon name="sparkles-outline" *ngIf="!initializingLeaves"></ion-icon>
+            <span>Initialize Balance</span>
+          </button>
 
-            <div class="icon-container">
-              <div class="icon-background" [style.backgroundColor]="leave.bg_color || ''"
-                [style.borderColor]="leave.bg_color || ''" [class.has-custom-bg]="!!leave.bg_color">
-                <img *ngIf="leave.icon_path" [src]="env + leave.icon_path" class="uploaded-icon" alt="icon" />
-                <ion-icon *ngIf="!leave.icon_path" [name]="leave.title?.toLowerCase().includes('sick') ? 'bed-outline' :
-                         (leave.title?.toLowerCase().includes('vacation') || leave.title?.toLowerCase().includes('earned') ? 'airplane-outline' :
-                         (leave.title?.toLowerCase().includes('casual') ? 'umbrella-outline' : 'calendar-outline'))">
+          <button type="button" class="action-pill-outline" (click)="openCompOffModal()">
+            <ion-icon name="time-outline"></ion-icon>
+            <span>Apply Comp Off</span>
+          </button>
+
+          <button type="button" class="action-pill-primary" (click)="openLeaveModal()">
+            <ion-icon name="add-circle"></ion-icon>
+            <span>New Request</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="balances-cards-grid">
+        <div class="balance-card" *ngFor="let leave of leaveCards; let i = index"
+          [ngClass]="getLeaveTypeClass(leave.title)">
+          <div class="balance-top">
+            <div class="balance-ring-wrap">
+              <svg class="balance-ring-svg" viewBox="0 0 68 68">
+                <circle class="ring-track" cx="34" cy="34" r="27" fill="none" stroke-width="7.5" />
+                <circle class="ring-progress" cx="34" cy="34" r="27" fill="none" stroke-width="7.5"
+                  stroke-linecap="round" [attr.stroke]="getLeaveTypeColor(leave.title || leave.code)"
+                  [attr.stroke-dasharray]="getBalanceRingDasharray()"
+                  [attr.stroke-dashoffset]="getBalanceRingDashoffset(leave)" />
+              </svg>
+              <div class="balance-icon-circle" [style.backgroundColor]="leave.bg_color ? leave.bg_color + '22' : ''">
+                <img *ngIf="leave.icon_path" [src]="env + leave.icon_path" alt="icon" />
+                <ion-icon *ngIf="!leave.icon_path"
+                  [name]="leave.title?.toLowerCase().includes('sick') ? 'bed-outline' :
+                          (leave.title?.toLowerCase().includes('marriage') ? 'heart-outline' :
+                          (leave.title?.toLowerCase().includes('comp') ? 'calendar-clear-outline' :
+                          (leave.title?.toLowerCase().includes('unpaid') || leave.isLOP ? 'wallet-outline' :
+                          (leave.title?.toLowerCase().includes('casual') ? 'umbrella-outline' : 'calendar-outline'))))">
                 </ion-icon>
               </div>
             </div>
 
-            <div class="days-display">
-              <span class="available">{{ leave.isLOP ? combinedLopDays : leave.available }}</span>
-              <span class="separator" *ngIf="!leave.isLOP"> / </span>
-              <span class="total" *ngIf="!leave.isLOP">{{ leave.allocated_days }}</span>
-              <img *ngIf="leave.isLOP" src="assets/unpaidleaves.png" class="unpaid-infinity-icon" alt="∞" />
-            </div>
-
-            <p class="label">{{ leave.isLOP ? 'days taken' : 'days available' }}</p>
-
-            <div class="consumed-badge">
-              <span class="consumed-label">Consumed: </span>
-              <span class="consumed-value">{{ leave.isLOP ? combinedLopDays : leave.used }} {{ (leave.isLOP ?
-                combinedLopDays : leave.used) === 1 ? 'day' : 'days' }}</span>
-            </div>
-
-            <!-- Structured Table Breakdown (Image 2) -->
-            <div class="leave-details-table">
-              <div class="table-row top-row">
-                <div class="table-cell left-cell">
-                  <span class="cell-label">AVAILABLE</span>
-                  <span class="cell-value avail-text">{{ leave.isLOP ? '0 days' : leave.available + (leave.available ===
-                    1 ? ' day' : ' days') }}</span>
-                </div>
-                <div class="table-cell right-cell">
-                  <span class="cell-label">CONSUMED</span>
-                  <span class="cell-value">{{ (leave.isLOP ? combinedLopDays : leave.used) + ((leave.isLOP ?
-                    combinedLopDays : leave.used) === 1 ? ' day' : ' days') }}</span>
-                </div>
-              </div>
-              <div class="table-row bottom-row">
-                <div class="table-cell" [class.left-cell]="leave.isCasual" [class.full-cell]="!leave.isCasual">
-                  <span class="cell-label">ANNUAL QUOTA</span>
-                  <span class="cell-value">{{ leave.isLOP ? 'Unlimited' : leave.allocated_days + (leave.allocated_days
-                    === 1 ? ' day' : ' days') }}</span>
-                </div>
-                <div class="table-cell right-cell" *ngIf="leave.isCasual">
-                  <span class="cell-label">ACCRUED SO FAR</span>
-                  <span class="cell-value">{{ leave.accrued_so_far }} {{ leave.accrued_so_far === 1 ? 'day' : 'days'
-                    }}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-      <!-- Analytics Charts Section: Consumed Leave Types & Monthly Stats Side-by-Side -->
-      <section class="analytics-charts-section">
-        <div class="analytics-grid">
-          <!-- Card 1: Consumed Leave Types (Exact Match for Reference Screenshot) -->
-          <div class="analytics-card consumed-types-card">
-            <div class="card-header-row">
-              <div class="card-title-group">
-                <h3 class="card-title">Consumed Leave Types</h3>
-              </div>
-              <button class="info-icon-btn" title="Breakdown of consumed leaves by type">
-                <ion-icon name="information-circle-outline"></ion-icon>
-              </button>
-            </div>
-
-            <div class="chart-container-body centered-donut-body" (mouseleave)="hoveredSegment = null">
-              <div class="donut-chart-wrapper" (mouseleave)="hoveredSegment = null">
-                <svg class="donut-svg" viewBox="0 0 100 100" (mouseleave)="hoveredSegment = null">
-                  <!-- Outer Base Circle -->
-                  <circle class="donut-bg-ring" cx="50" cy="50" r="40" fill="transparent" stroke="#f1f5f9"
-                    stroke-width="12" />
-
-                  <!-- Dynamic Colored Segments -->
-                  <g class="donut-segments-group" transform="rotate(-90 50 50)" *ngIf="consumedLeaveTypesData.hasData">
-                    <circle *ngFor="let seg of consumedLeaveTypesData.segments" cx="50" cy="50" r="40"
-                      fill="transparent" [attr.stroke]="seg.color" stroke-width="12"
-                      [attr.stroke-dasharray]="seg.strokeDasharray" [attr.stroke-dashoffset]="seg.strokeDashoffset"
-                      class="donut-segment" [class.active]="hoveredSegment === seg" (mouseenter)="hoveredSegment = seg"
-                      (mouseleave)="hoveredSegment = null" />
-                  </g>
-                </svg>
-
-                <!-- Center Text inside Donut Ring (Leave / Types) -->
-                <div class="donut-center-label">
-                  <ng-container *ngIf="hoveredSegment; else defaultCenterText">
-                    <span class="center-hover-val" [style.color]="hoveredSegment.color">{{ hoveredSegment.used
-                      }}d</span>
-                    <span class="center-hover-title">{{ hoveredSegment.title }}</span>
-                  </ng-container>
-                  <ng-template #defaultCenterText>
-                    <span class="center-line1">Leave</span>
-                    <span class="center-line2">Types</span>
-                  </ng-template>
-                </div>
-
-                <!-- Floating Tooltip Popover -->
-                <div class="chart-tooltip-popover" *ngIf="hoveredSegment">
-                  <span class="tt-text">{{ hoveredSegment.title }} ({{ hoveredSegment.shortcut }}): {{
-                    hoveredSegment.used }}d</span>
-                  <div class="tt-arrow"></div>
-                </div>
-              </div>
-
-              <!-- Shortcut Notations Legend Chips -->
-              <div class="shortcut-notations-bar" *ngIf="consumedLeaveTypesData.hasData">
-                <div class="shortcut-chip" *ngFor="let item of consumedLeaveTypesData.consumedList"
-                  [class.active-highlight]="hoveredSegment?.code === item.code" (mouseenter)="hoveredSegment = item"
-                  (mouseleave)="hoveredSegment = null" [style.borderColor]="item.color + '40'">
-                  <span class="chip-dot" [style.background]="item.color"></span>
-                  <span class="chip-code" [style.color]="item.color">{{ item.shortcut }}</span>
-                  <span class="chip-count" [style.color]="item.color">: {{ item.used }}d</span>
-                </div>
-              </div>
-
-              <!-- Empty State if no leaves consumed -->
-              <div class="empty-chart-msg" *ngIf="!consumedLeaveTypesData.hasData">
-                <ion-icon name="sparkles-outline"></ion-icon>
-                <span>No leaves consumed yet</span>
+            <div class="balance-title-col">
+              <span class="balance-title" [title]="leave.title">{{ leave.title }}</span>
+              <div class="balance-ratio">
+                <strong>{{ leave.isLOP ? combinedLopDays : leave.available }}</strong>
+                <span>/ {{ leave.isLOP ? 0 : leave.allocated_days }}</span>
               </div>
             </div>
           </div>
 
-          <!-- Card 2: 3D Monthly Stats Card -->
-          <div class="analytics-card monthly-stats-card">
-            <div class="card-header-row">
-              <div class="card-title-group">
-                <h3 class="card-title">Monthly Stats</h3>
-              </div>
-              <button class="info-icon-btn" title="Monthly breakdown of leaves taken in current leave year">
-                <ion-icon name="information-circle-outline"></ion-icon>
-              </button>
-            </div>
-
-            <div class="chart-container-body" (mouseleave)="hoveredMonthlyBar = null">
-              <div class="bar-chart-wrapper-3d" (mouseleave)="hoveredMonthlyBar = null">
-                <!-- 3D Perspective Background Grid -->
-                <div class="chart-grid-line-3d line-top"></div>
-                <div class="chart-grid-line-3d line-mid"></div>
-
-                <!-- 3D Monthly Bars Container -->
-                <div class="bars-container-3d">
-                  <div class="bar-col-3d" *ngFor="let m of monthlyLeaveStats.stats"
-                    (mouseenter)="hoveredMonthlyBar = m.label" (mouseleave)="hoveredMonthlyBar = null">
-
-                    <!-- Floating Tooltip on Hover (Matches Image: Duration of Leave: Xd) -->
-                    <div class="bar-tooltip-popover" *ngIf="hoveredMonthlyBar === m.label">
-                      <span class="tt-text">Duration of Leave: {{ m.days }}d</span>
-                      <div class="tt-arrow"></div>
-                    </div>
-
-                    <!-- Top Value Badge for 3D Bar -->
-                    <div class="val-badge-3d" *ngIf="m.days > 0" [class.active]="hoveredMonthlyBar === m.label">
-                      {{ m.days }}d
-                    </div>
-
-                    <!-- 3D Pillar Cuboid -->
-                    <div class="cube-3d-track">
-                      <div class="cube-3d-pillar" [style.height.px]="m.barHeight" [class.has-leaves]="m.days > 0"
-                        [class.active]="hoveredMonthlyBar === m.label">
-                        <div class="cube-face cube-front"></div>
-                        <div class="cube-face cube-side"></div>
-                        <div class="cube-face cube-top"></div>
-                      </div>
-                    </div>
-
-                    <!-- Base Floor Shadow -->
-                    <div class="floor-shadow-3d" [class.has-leaves]="m.days > 0"></div>
-
-                    <!-- Month Label -->
-                    <span class="month-label-3d" [class.active]="hoveredMonthlyBar === m.label">{{ m.label }}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-
-      <!-- Balance Section (Full Width) -->
-
-      <div class="dashboard-grid">
-        <!-- Pending Section (75% width) -->
-        <section class="pending-section">
-          <div class="pending-card">
-            <div class="pending-header">
-              <div class="title-group">
-                <div class="icon"><ion-icon name="time-outline"></ion-icon></div>
-                <h2>Pending Approvals</h2>
-              </div>
-              <div class="pill" *ngIf="pendingLeaves.length > 0">{{ pendingLeaves.length }} Requests</div>
-            </div>
-
-            <div class="history-table" *ngIf="pendingLeaves.length > 0; else noPending">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Period</th>
-                    <th>Type</th>
-                    <th>Days</th>
-                    <th>Reason</th>
-                    <th>Submitted On</th>
-                    <th>Applied to</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr *ngFor="let leave of pendingLeaves" (click)="openPopup(leave)">
-                    <td>
-                      <div class="period">
-                        <div>{{ leave.from_date | date:'MMM d' }} - {{ leave.to_date | date:'MMM d' }}</div>
-                      </div>
-                    </td>
-                    <td class="type-cell">
-                      <div [ngClass]="'leave-badge ' + getLeaveTypeClass(leave.leave_type)">
-                        <span class="badge-label">{{ leave.leave_type }}</span>
-                      </div>
-                    </td>
-                    <td class="days">
-                      {{ leave.days }}
-                      <div *ngIf="leave.is_half_day" class="half-day-tag">{{ leave.half_day_session }}</div>
-                    </td>
-                    <td class="reason">{{ leave.reason || '-' }}</td>
-                    <td class="submitted-on">{{ leave.applied_on | date:'dd-MM-yyyy' }}</td>
-                    <td class="applied-to">HR Legalists</td>
-                    <td><span class="status-pill PENDING">Pending</span></td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-
-            <ng-template #noPending>
-              <div class="empty-state">
-                <h3>All Caught Up!</h3>
-                <p>You have no pending leave requests at the moment.</p>
-              </div>
-            </ng-template>
-          </div>
-        </section>
-
-        <!-- Right Column: History (25% width) -->
-        <div class="history-column">
-          <div class="history-card">
-            <div class="history-header">
-              <h2>Recent History</h2>
-              <span class="count">{{ historyLeaves.length }} Records</span>
-            </div>
-
-            <div class="history-table" *ngIf="historyLeaves.length > 0; else noHistory">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Period</th>
-                    <th>Type</th>
-                    <th>Days</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr *ngFor="let leave of historyLeaves" (click)="openPopup(leave)">
-                    <td>
-                      <div class="period">
-                        <div>{{ leave.from_date | date:'MMM d' }} - {{ leave.to_date | date:'MMM d' }}</div>
-                        <small>Processed</small>
-                      </div>
-                    </td>
-                    <td class="type">{{ leave.leave_type }}</td>
-                    <td class="days">
-                      {{ leave.days }}
-                      <div *ngIf="leave.is_half_day" class="half-day-tag">{{ leave.half_day_session }}</div>
-                    </td>
-                    <td>
-                      <span class="status-pill" [ngClass]="leave.status">
-                        {{ leave.status }}
-                      </span>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-
-            <ng-template #noHistory>
-              <div class="no-data">
-                <ion-icon name="archive-outline"></ion-icon>
-                <h3>No History Found</h3>
-                <p>Your processed leave history will appear here.</p>
-              </div>
-            </ng-template>
+          <div class="balance-footer-meta">
+            <span>Consumed: <strong>{{ leave.isLOP ? combinedLopDays : leave.used }} {{ (leave.isLOP ? combinedLopDays :
+                leave.used) === 1 ? 'day' : 'days' }}</strong></span>
+            <span>Remaining: <strong>{{ leave.isLOP ? 0 : leave.available }} {{ (!leave.isLOP && leave.available === 1)
+                ? 'day' : 'days' }}</strong></span>
           </div>
         </div>
       </div>
+    </section>
 
-    </div>
+    <!-- ═══════════ 3. ANALYTICS ROW: CONSUMED TYPES + MONTHLY STATUS ═══════════ -->
+    <section class="analytics-row">
+      <!-- Consumed Leave Types -->
+      <div class="dashboard-card consumed-card" [class.animate-enter]="animateEnter">
+        <div class="card-header">
+          <h3 class="section-heading">
+            <span class="heading-icon">
+              <ion-icon name="pie-chart-outline"></ion-icon>
+            </span>
+            <span>Consumed Leave Types</span>
+          </h3>
+        </div>
+
+        <div class="consumed-body" *ngIf="consumedLeaveTypesData.hasData; else emptyConsumed"
+          (mouseleave)="hoveredSegment = null">
+          <div class="donut-box">
+            <svg class="donut-svg" viewBox="0 0 100 100">
+              <defs>
+                <mask *ngFor="let seg of consumedLeaveTypesData.segments; let i = index" [attr.id]="'segMask-' + i">
+                  <g transform="rotate(-90 50 50)">
+                    <circle cx="50" cy="50" r="40" fill="transparent" stroke="#ffffff" stroke-width="15"
+                      [attr.stroke-dasharray]="seg.strokeDasharray" [attr.stroke-dashoffset]="seg.strokeDashoffset" />
+                  </g>
+                </mask>
+              </defs>
+
+              <circle cx="50" cy="50" r="40" fill="transparent" stroke="#f1f5f9" stroke-width="15" />
+              <g transform="rotate(-90 50 50)">
+                <circle *ngFor="let seg of consumedLeaveTypesData.segments" cx="50" cy="50" r="40" fill="transparent"
+                  [attr.stroke]="seg.color" stroke-width="15" [attr.stroke-dasharray]="seg.strokeDasharray"
+                  [attr.stroke-dashoffset]="seg.strokeDashoffset" class="donut-seg"
+                  [class.active]="hoveredSegment === seg" (mouseenter)="hoveredSegment = seg" />
+              </g>
+
+              <!-- Pure single-color liquid & bubble animation isolated per segment -->
+              <ng-container *ngFor="let seg of consumedLeaveTypesData.segments; let i = index">
+                <g [attr.mask]="'url(#segMask-' + i + ')'" style="pointer-events: none;">
+                  <circle class="donut-liquid-wave-1" cx="50" cy="50" r="40" fill="transparent" stroke-width="15"
+                    stroke-linecap="round" stroke-dasharray="42 210"
+                    [attr.stroke]="seg.color" />
+                  <circle class="donut-liquid-wave-2" cx="50" cy="50" r="40" fill="transparent" stroke-width="10"
+                    stroke-linecap="round" stroke-dasharray="22 230"
+                    [attr.stroke]="seg.color" />
+                  <!-- Distributed rising bubbles around the ring -->
+                  <circle class="donut-bubble db1" cx="68" cy="18" r="2.2" [attr.fill]="seg.color" />
+                  <circle class="donut-bubble db2" cx="87" cy="40" r="2.6" [attr.fill]="seg.color" />
+                  <circle class="donut-bubble db3" cx="85" cy="68" r="1.9" [attr.fill]="seg.color" />
+                  <circle class="donut-bubble db4" cx="64" cy="88" r="2.4" [attr.fill]="seg.color" />
+                  <circle class="donut-bubble db5" cx="34" cy="86" r="2.1" [attr.fill]="seg.color" />
+                  <circle class="donut-bubble db6" cx="14" cy="66" r="2.7" [attr.fill]="seg.color" />
+                  <circle class="donut-bubble db7" cx="13" cy="38" r="1.8" [attr.fill]="seg.color" />
+                  <circle class="donut-bubble db8" cx="32" cy="17" r="2.3" [attr.fill]="seg.color" />
+                </g>
+              </ng-container>
+
+              <!-- Soft glass rim -->
+              <circle class="donut-glass-rim" cx="50" cy="50" r="47.2" fill="transparent" stroke-width="0.9" />
+              <circle class="donut-glass-rim" cx="50" cy="50" r="32.8" fill="transparent" stroke-width="0.8" />
+            </svg>
+            <div class="donut-center">
+              <ng-container *ngIf="hoveredSegment; else totalDaysCenter">
+                <strong [style.color]="hoveredSegment.color">{{ hoveredSegment.used }}</strong>
+                <span>{{ hoveredSegment.shortcut }}</span>
+              </ng-container>
+              <ng-template #totalDaysCenter>
+                <strong>{{ consumedLeaveTypesData.totalUsed }}</strong>
+                <span>Days</span>
+              </ng-template>
+            </div>
+          </div>
+
+          <div class="consumed-legend">
+            <div class="legend-row" *ngFor="let item of consumedLeaveTypesData.consumedList"
+              [class.active]="hoveredSegment?.code === item.code" (mouseenter)="hoveredSegment = item">
+              <span class="legend-dot" [style.background]="item.color"></span>
+              <span class="legend-name">{{ item.title }}</span>
+              <span class="legend-pct">{{ getConsumedPercent(item.used, consumedLeaveTypesData.totalUsed) }}</span>
+            </div>
+          </div>
+        </div>
+
+        <ng-template #emptyConsumed>
+          <div class="empty-inline-state">
+            <ion-icon name="sparkles-outline"></ion-icon>
+            <span>No leaves consumed in this cycle</span>
+          </div>
+        </ng-template>
+      </div>
+
+      <!-- Monthly Leave Status -->
+      <div class="dashboard-card monthly-card" [class.animate-enter]="animateEnter">
+        <div class="card-header monthly-card-header">
+          <div class="monthly-title-wrap">
+            <h3 class="section-heading">
+              <span class="heading-icon monthly-icon">
+                <ion-icon name="bar-chart-outline"></ion-icon>
+              </span>
+              <span>Monthly Leave Status</span>
+            </h3>
+            <span class="monthly-subtitle">Leave days across the {{ getCycleLabelForYear(currentYear, planStartMonth) }}
+              cycle</span>
+          </div>
+
+          <div class="monthly-summary-pills">
+            <span class="summary-pill peak-pill" *ngIf="getPeakMonthlyDays() > 0">
+              <span class="pill-dot"></span>
+              Peak: <strong>{{ getPeakMonthlyDays() }}d</strong>
+            </span>
+            <span class="summary-pill total-pill">
+              Total: <strong>{{ monthlyLeaveStats.totalCycleDays || 0 }}d</strong>
+            </span>
+          </div>
+        </div>
+
+        <div class="monthly-3d-body" (mouseleave)="hoveredMonthlyBar = null">
+          <div class="bar-chart-wrapper-3d" (mouseleave)="hoveredMonthlyBar = null">
+            <div class="stage-floor-3d" aria-hidden="true"></div>
+
+            <div class="bars-container-3d">
+              <div class="bar-col-3d"
+                *ngFor="let m of monthlyLeaveStats.stats; let i = index; trackBy: trackByMonthLabel"
+                (mouseenter)="hoveredMonthlyBar = m.label" (mouseleave)="hoveredMonthlyBar = null">
+
+                <div class="bar-tooltip-popover" *ngIf="hoveredMonthlyBar === m.label">
+                  <span class="tt-text">{{ m.label }} {{ m.year }} • {{ m.days }} {{ m.days === 1 ? 'Day' : 'Days'
+                    }}</span>
+                  <div class="tt-arrow"></div>
+                </div>
+
+                <div class="cube-3d-track">
+                  <div class="val-badge-3d" *ngIf="m.days > 0" [class.active]="hoveredMonthlyBar === m.label">
+                    {{ m.days }}d
+                  </div>
+                  <div class="cube-3d-pillar" [style.height.px]="m.barHeight" [style.animation-delay]="(i * 45) + 'ms'"
+                    [class.has-logs]="m.days > 0" [class.active]="hoveredMonthlyBar === m.label">
+                    <div class="cube-face cube-front"></div>
+                    <div class="cube-face cube-side"></div>
+                    <div class="cube-face cube-top"></div>
+                  </div>
+                </div>
+
+                <div class="floor-shadow-3d" [class.has-logs]="m.days > 0"></div>
+                <span class="month-label-3d" [class.active]="hoveredMonthlyBar === m.label">{{ m.label }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════ 4. BOTTOM ROW: PENDING APPROVALS + RECENT HISTORY ═══════════ -->
+    <section class="bottom-tables-row">
+      <!-- Pending Approvals -->
+      <div class="dashboard-card pending-card" [class.animate-enter]="animateEnter">
+        <div class="card-header">
+          <h3 class="section-heading">
+            <span class="heading-icon">
+              <ion-icon name="time-outline"></ion-icon>
+            </span>
+            <span>Pending Approvals ({{ pendingLeaves.length }})</span>
+          </h3>
+
+          <button type="button" class="view-all-link" *ngIf="isManager" (click)="navigateToLeaveApprovals()">
+            <span>View All</span>
+            <ion-icon name="arrow-forward-outline"></ion-icon>
+          </button>
+        </div>
+
+        <div class="table-scroll" *ngIf="pendingLeaves.length > 0; else noPending">
+          <table class="clean-table">
+            <thead>
+              <tr>
+                <th>Period</th>
+                <th>Leave Type</th>
+                <th>No. of Days</th>
+                <th>Reason</th>
+                <th>Applied On</th>
+                <th>Status</th>
+                <th class="th-actions">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let leave of pendingLeaves" (click)="openPopup(leave)">
+                <td class="td-period">{{ leave.from_date | date:'dd MMM yyyy' }} – {{ leave.to_date | date:'dd MMM yyyy'
+                  }}</td>
+                <td>
+                  <span class="leave-type-pill" [ngClass]="getLeaveTypeClass(leave.leave_type)">
+                    {{ leave.leave_type }}
+                  </span>
+                </td>
+                <td class="td-days">
+                  {{ leave.days }} {{ leave.days === 1 ? 'Day' : 'Days' }}
+                  <span class="half-tag" *ngIf="leave.is_half_day">{{ leave.half_day_session }}</span>
+                </td>
+                <td class="td-reason" [title]="leave.reason">{{ leave.reason || '—' }}</td>
+                <td class="td-date">{{ leave.applied_on | date:'dd MMM yyyy' }}</td>
+                <td><span class="status-pill PENDING">Pending</span></td>
+                <td class="td-actions" (click)="$event.stopPropagation()">
+                  <button type="button" class="icon-action-btn view-btn" title="View details"
+                    (click)="openPopup(leave)">
+                    <ion-icon name="eye-outline"></ion-icon>
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <ng-template #noPending>
+          <div class="empty-inline-state">
+            <ion-icon name="checkmark-done-circle-outline"></ion-icon>
+            <span>All caught up! No pending leave requests.</span>
+          </div>
+        </ng-template>
+      </div>
+
+      <!-- Recent History -->
+      <div class="dashboard-card history-card" [class.animate-enter]="animateEnter">
+        <div class="card-header">
+          <h3 class="section-heading">
+            <span class="heading-icon">
+              <ion-icon name="refresh-outline"></ion-icon>
+            </span>
+            <span>Recent History</span>
+          </h3>
+          <span class="records-badge" *ngIf="historyLeaves.length > 0">{{ historyLeaves.length }} Records</span>
+        </div>
+
+        <div class="table-scroll" *ngIf="historyLeaves.length > 0; else noHistory">
+          <table class="clean-table compact-table">
+            <thead>
+              <tr>
+                <th>Period</th>
+                <th>Leave Type</th>
+                <th>Days</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let leave of historyLeaves" (click)="openPopup(leave)">
+                <td class="td-period">{{ leave.from_date | date:'dd MMM' }} – {{ leave.to_date | date:'dd MMM yyyy' }}
+                </td>
+                <td class="td-type">{{ leave.leave_type }}</td>
+                <td class="td-days">{{ leave.days }}</td>
+                <td>
+                  <span class="status-pill" [ngClass]="leave.status || (leave.is_lop ? 'LOP' : '')">
+                    {{ leave.status || (leave.is_lop ? 'LOP' : 'Processed') }}
+                  </span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <ng-template #noHistory>
+          <div class="empty-inline-state">
+            <ion-icon name="archive-outline"></ion-icon>
+            <span>No leave history found yet.</span>
+          </div>
+        </ng-template>
+      </div>
+    </section>
+
   </div>
-
-  <!-- SVG Gradients for Charts -->
-  <svg width="0" height="0" style="position:absolute">
-    <defs>
-      <linearGradient id="purpleGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="#8b5cf6" />
-        <stop offset="100%" stop-color="#d946ef" />
-      </linearGradient>
-    </defs>
-  </svg>
 
   <!-- Side Modal for Request -->
   <ion-modal [isOpen]="IsOpenleavePopup" (didDismiss)="closeleavePopup()" class="cute-side-popup" [animated]="true">
@@ -430,7 +458,6 @@
       <ion-content class="ion-padding">
         <div class="detail-card-premium-v2">
 
-          <!-- Hero Section with status banner -->
           <div class="modal-hero-banner" [ngClass]="selectedLeave?.status?.toLowerCase()">
             <div class="hero-top">
               <div class="icon-bubble" [ngClass]="selectedLeave?.type_code?.toLowerCase()">
@@ -448,7 +475,6 @@
             </div>
           </div>
 
-          <!-- Cards Grid for Details -->
           <div class="details-grid-v2">
             <div class="grid-card duration-card">
               <span class="card-label">Duration</span>
@@ -469,7 +495,6 @@
             </div>
           </div>
 
-          <!-- Reason & Notes Section -->
           <div class="notes-section-v2">
             <h4 class="section-title">Reason for Leave</h4>
             <div class="reason-quote-box">
@@ -477,7 +502,6 @@
             </div>
           </div>
 
-          <!-- Processed Info -->
           <div class="processed-section-v2"
             *ngIf="selectedLeave?.approver_name || (selectedLeave?.status === 'REJECTED' && selectedLeave?.rejection_reason)">
             <h4 class="section-title">Approval Details</h4>
@@ -500,7 +524,6 @@
             </div>
           </div>
 
-          <!-- Premium Action Footer (Cancel Request) -->
           <div class="action-footer-premium-v2"
             *ngIf="selectedLeave && selectedLeave.id && selectedLeave.id !== -1 && selectedLeave.id !== 'lop-current' && selectedLeave.status !== 'CANCELLED' && selectedLeave.status !== 'REJECTED'">
             <ion-button expand="block" class="cancel-request-btn-v2" (click)="cancelLeaveRequest(selectedLeave)"
@@ -515,6 +538,4 @@
       </ion-content>
     </ng-template>
   </ion-modal>
-
-
 </ion-content>

@@ -44,6 +44,11 @@ export class MyTeamPage implements OnInit, OnDestroy {
   selectedDate: string = new Date().toISOString();
   maxDate: string = new Date().toISOString();
   currentFilter: string = 'all';
+  viewMode: 'grid' | 'list' = 'grid';
+  openMenuMemberId: number | null = null;
+  imageLoadFailed: { [key: number]: boolean } = {};
+  animateSequence = true;
+  animateMembers = true;
   counts = {
     total: 0,
     present: 0,
@@ -76,7 +81,70 @@ export class MyTeamPage implements OnInit, OnDestroy {
 
   setFilter(status: string) {
     this.currentFilter = status;
+    this.animateMembers = false;
     this.applyFilters();
+    setTimeout(() => {
+      this.animateMembers = true;
+    }, 25);
+  }
+
+  setViewMode(mode: 'grid' | 'list') {
+    this.viewMode = mode;
+    this.openMenuMemberId = null;
+  }
+
+  toggleMemberMenu(event: Event, memberId: number) {
+    event.stopPropagation();
+    this.openMenuMemberId = this.openMenuMemberId === memberId ? null : memberId;
+  }
+
+  closeMemberMenu() {
+    this.openMenuMemberId = null;
+  }
+
+  hasCustomProfileImage(member: any): boolean {
+    const id = member?.id || member?.employee_id;
+    if (id && this.imageLoadFailed[id]) return false;
+    return Boolean(member?.profile_image || member?.ProfileImage);
+  }
+
+  onAvatarError(member: any) {
+    const id = member?.id || member?.employee_id;
+    if (id) {
+      this.imageLoadFailed[id] = true;
+    }
+  }
+
+  getFirstInitial(member: any): string {
+    const first = (member?.FirstName || '').trim();
+    const last = (member?.LastName || '').trim();
+    return (first.charAt(0) || last.charAt(0) || 'U').toUpperCase();
+  }
+
+  getInitialBgColor(id: number): string {
+    const colors = ['#9b7ede', '#3b82f6', '#8b5cf6', '#22b8cf', '#6366f1', '#1d4ed8'];
+    return colors[Math.abs(Number(id) || 0) % colors.length];
+  }
+
+  getCardAnimationDelay(index: number): string {
+    const row = Math.floor(index / 4);
+    const col = index % 4;
+    const delayMs = Math.min(row, 12) * 220 + col * 45;
+    return `${delayMs}ms`;
+  }
+
+  getListAnimationDelay(index: number): string {
+    const delayMs = Math.min(index, 18) * 100;
+    return `${delayMs}ms`;
+  }
+
+  triggerEnterAnimation() {
+    this.animateSequence = false;
+    this.animateMembers = false;
+    setTimeout(() => {
+      this.animateSequence = true;
+      this.animateMembers = true;
+    }, 25);
   }
 
   applyFilters() {
@@ -97,11 +165,14 @@ export class MyTeamPage implements OnInit, OnDestroy {
 
     // Search Filter
     if (this.searchTerm) {
-      const term = this.searchTerm.toLowerCase();
+      const term = this.searchTerm.toLowerCase().trim();
       filtered = filtered.filter(member => {
+        const fullName = `${member.FirstName || ''} ${member.LastName || ''}`.toLowerCase();
         return (
+          fullName.includes(term) ||
           member.FirstName?.toLowerCase().includes(term) ||
           member.LastName?.toLowerCase().includes(term) ||
+          member.EmployeeNumber?.toLowerCase().includes(term) ||
           member.WorkEmail?.toLowerCase().includes(term) ||
           member.DesignationCode?.toLowerCase().includes(term)
         );
@@ -117,6 +188,7 @@ export class MyTeamPage implements OnInit, OnDestroy {
       this.skipNextEnterRefresh = false;
       return;
     }
+    this.triggerEnterAnimation();
     // Silent refresh when returning to a cached My Team view
     this.updateRole();
     this.loadTeamMembers(this.teamMembers.length === 0);

@@ -1,19 +1,8 @@
 <ion-header class="custom-app-header">
   <ion-toolbar class="header-toolbar">
 
-    <!-- Left side: Sidebar Toggle Button -->
-    <div slot="start" class="header-left">
-      <button type="button" class="sidebar-toggle-btn" *ngIf="isAuthenticated" (click)="toggleSidebar()"
-        [attr.aria-label]="isSidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'"
-        [title]="isSidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"
-          stroke-linecap="round" stroke-linejoin="round">
-          <line x1="3" y1="6" x2="21" y2="6"></line>
-          <line x1="3" y1="12" x2="21" y2="12"></line>
-          <line x1="3" y1="18" x2="21" y2="18"></line>
-        </svg>
-      </button>
-    </div>
+    <!-- Left side: Brand / Spacer -->
+    <div slot="start" class="header-left"></div>
 
     <!-- Center: Pill Search Bar -->
     <div class="search-container" *ngIf="isAuthenticated">
