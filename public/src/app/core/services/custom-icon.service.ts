@@ -17,7 +17,9 @@ export class CustomIconService {
         'logout': 'assets/icons/menu/logout.svg',
         'notifications-outline': 'assets/icons/menu/notifications-outline.svg',
         'inbox-outline': 'assets/icons/menu/inbox-outline.svg',
-        'job': 'assets/icons/menu/job.svg'
+        'job': 'assets/icons/menu/job.svg',
+        'finance': 'assets/icons/menu/finance.svg',
+        'payslip': 'assets/icons/menu/payslip.svg'
     };
 
     constructor() { }

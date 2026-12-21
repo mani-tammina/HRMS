@@ -52,7 +52,7 @@ export class AppComponent implements OnInit, OnDestroy {
     { title: 'Time Tracking', url: '/administration/time-tracking', icon: 'time-tracking', roles: ['manager', 'hr'] },
     { title: 'Exit Management', url: '/administration/separation', icon: 'leave', roles: ['admin', 'hr', 'manager'] },
     {
-      title: 'My Finance', icon: 'admin', roles: ['admin', 'hr', 'employee', 'manager', 'finance', 'networking'], isExpanded: false, children: [
+      title: 'My Finance', icon: 'finance', roles: ['admin', 'hr', 'employee', 'manager', 'finance', 'networking'], isExpanded: false, children: [
         { title: 'My Pay', url: '/MyPay', icon: 'payslip', roles: ['hr', 'employee', 'manager', 'finance', 'networking'] },
         { title: 'Financial Admin', url: '/finance/admin', icon: 'admin', roles: ['admin', 'finance'] }
       ]
