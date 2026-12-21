@@ -34,7 +34,8 @@ export const authInterceptor: HttpInterceptorFn = (req: HttpRequest<any>, next: 
   return next(authReq).pipe(
     catchError((error) => {
       if (error instanceof HttpErrorResponse && [0, 502, 503, 504].includes(error.status)) {
-        const currentUrl = router.url;
+        const browserUrl = `${window.location.pathname}${window.location.search}`;
+        const currentUrl = (router.url && router.url !== '/') ? router.url : (browserUrl || '/Home');
         if (!currentUrl.startsWith('/502') && !currentUrl.startsWith('/server-error')) {
           router.navigate(['/502'], { queryParams: { returnUrl: currentUrl } });
         }
@@ -80,7 +81,7 @@ function handle401Error(
     }).pipe(
       switchMap((res) => {
         isRefreshing = false;
-        
+
         if (res && res.token) {
           // Store new token
           const nextRefreshToken = res.refreshToken || refreshToken;
@@ -92,9 +93,9 @@ function handle401Error(
           );
           localStorage.setItem('token', res.token);
           localStorage.setItem('refresh_token', nextRefreshToken);
-          
+
           refreshTokenSubject.next(res.token);
-          
+
           // Retry the original failed request with the new token
           return next(request.clone({
             setHeaders: {
