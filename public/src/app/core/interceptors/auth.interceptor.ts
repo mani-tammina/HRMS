@@ -81,7 +81,7 @@ function handle401Error(
     }).pipe(
       switchMap((res) => {
         isRefreshing = false;
-
+        
         if (res && res.token) {
           // Store new token
           const nextRefreshToken = res.refreshToken || refreshToken;
@@ -93,9 +93,9 @@ function handle401Error(
           );
           localStorage.setItem('token', res.token);
           localStorage.setItem('refresh_token', nextRefreshToken);
-
+          
           refreshTokenSubject.next(res.token);
-
+          
           // Retry the original failed request with the new token
           return next(request.clone({
             setHeaders: {
