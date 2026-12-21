@@ -80,7 +80,7 @@ export class ServerErrorPage implements OnInit, OnDestroy {
 
     try {
       const baseUrl = (environment.apiURL || '').trim().replace(/\/+$/, '');
-      const checkUrl = baseUrl || window.location.origin;
+      const checkUrl = `${baseUrl || window.location.origin}/api/health`;
 
       const response = await fetch(checkUrl, {
         method: 'GET',

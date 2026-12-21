@@ -29,6 +29,7 @@
             },
             "sourceMap": false,
             "assets": [
+              "src/web.config",
               {
                 "glob": "**/*",
                 "input": "src/assets",
@@ -128,6 +129,7 @@
             "karmaConfig": "karma.conf.js",
             "inlineStyleLanguage": "scss",
             "assets": [
+              "src/web.config",
               {
                 "glob": "**/*",
                 "input": "src/assets",
