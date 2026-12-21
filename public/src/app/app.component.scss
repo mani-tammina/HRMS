@@ -1,11 +1,18 @@
 @use '../theme/_variables' as vars;
 
+@property --sidebar-w {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 236px;
+}
+
 // ── Split Pane & Main Shell Layout ──
 ion-split-pane {
-  --side-width: 236px;
-  --side-min-width: 236px;
-  --side-max-width: 236px;
-  transition: --side-width 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  --sidebar-w: 236px;
+  --side-width: var(--sidebar-w);
+  --side-min-width: var(--sidebar-w);
+  --side-max-width: var(--sidebar-w);
+  transition: --sidebar-w 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 
   &.is-authenticated {
     margin-top: 0;
@@ -13,9 +20,7 @@ ion-split-pane {
   }
 
   &.sidebar-collapsed {
-    --side-width: 72px;
-    --side-min-width: 72px;
-    --side-max-width: 72px;
+    --sidebar-w: 72px;
   }
 }
 
@@ -85,7 +90,7 @@ ion-menu ion-content.sidenav-content {
 .sidebar-curve-toggle {
   position: fixed;
   top: 13px;
-  left: 235px;
+  left: calc(var(--sidebar-w) - 1px);
   z-index: 250;
   width: 24px;
   height: 60px;
@@ -97,7 +102,7 @@ ion-menu ion-content.sidenav-content {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: left 0.25s cubic-bezier(0.4, 0, 0.2, 1), filter 0.2s ease;
+  transition: filter 0.2s ease;
 
   &:focus,
   &:focus-visible {
@@ -106,8 +111,6 @@ ion-menu ion-content.sidenav-content {
   }
 
   &.collapsed {
-    left: 70px;
-
     .curve-chevron-svg {
       transform: translate(-60%, -50%) rotate(180deg);
     }
@@ -155,26 +158,14 @@ ion-menu ion-content.sidenav-content {
 
 /* ── Sidebar Container ── */
 .side-menu-container {
-  --width: 236px;
-  --min-width: 236px;
-  --max-width: 236px;
-  width: 236px;
-  max-width: 236px;
-  min-width: 236px;
+  --width: var(--sidebar-w);
+  --min-width: var(--sidebar-w);
+  --max-width: var(--sidebar-w);
+  width: var(--sidebar-w);
+  max-width: var(--sidebar-w);
+  min-width: var(--sidebar-w);
   border-right: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow: 4px 0 24px rgba(7, 22, 51, 0.18);
-  transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1),
-    min-width 0.25s cubic-bezier(0.4, 0, 0.2, 1),
-    max-width 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-
-  &.collapsed {
-    --width: 72px;
-    --min-width: 72px;
-    --max-width: 72px;
-    width: 72px;
-    max-width: 72px;
-    min-width: 72px;
-  }
 }
 
 /* ── Sidebar Brand Header ── */

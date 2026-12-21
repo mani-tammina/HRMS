@@ -262,12 +262,20 @@ ion-header {
   }
 }
 
-.native-close-btn {
+.header-actions-end {
+  position: relative;
+  z-index: 30;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.native-header-btn {
   background: transparent;
   border: none;
   color: #{vars.$color-text-muted};
   padding: 8px;
-  margin-left: 4px;
   border-radius: 8px;
   display: inline-flex;
   align-items: center;
@@ -279,12 +287,22 @@ ion-header {
   transition: background-color 0.18s ease, color 0.18s ease;
 
   svg {
-    width: 22px;
-    height: 22px;
+    width: 20px;
+    height: 20px;
     display: block;
+    pointer-events: none;
   }
 
-  &:hover {
+  &.download-btn {
+    color: #{vars.$color-primary};
+
+    &:hover {
+      color: #{vars.$color-primary-dark};
+      background: rgba(31, 116, 187, 0.08);
+    }
+  }
+
+  &.native-close-btn:hover {
     color: #{vars.$color-danger};
     background: rgba(239, 68, 68, 0.08);
   }

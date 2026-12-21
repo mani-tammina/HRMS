@@ -13,13 +13,22 @@ import { CommonModule } from '@angular/common';
     <ion-header class="ion-no-border">
       <ion-toolbar>
         <ion-title>Work Log Preview</ion-title>
-        <ion-buttons slot="end">
-          <ion-button class="download-btn" (click)="downloadExcel()" title="Download Timesheet">
-            <ion-icon slot="icon-only" name="download-outline"></ion-icon>
-          </ion-button>
-          <ion-button class="close-btn" (click)="close()">
-            <ion-icon slot="icon-only" name="close-outline"></ion-icon>
-          </ion-button>
+        <ion-buttons slot="end" class="header-actions-end">
+          <button type="button" class="native-header-btn download-btn" (click)="downloadExcel()" title="Download Timesheet" aria-label="Download Timesheet">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+          </button>
+          <button type="button" class="native-header-btn native-close-btn" (click)="close()" title="Close" aria-label="Close">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
         </ion-buttons>
       </ion-toolbar>
     </ion-header>
@@ -95,124 +104,131 @@ export class TimesheetPreviewComponent implements OnInit, OnChanges {
 
   async downloadExcel() {
     if (!this.data) return;
-    const timesheet = this.data;
-    const logs = this.parsedLogs && this.parsedLogs.length ? this.parsedLogs : [];
-
-    const rawDate = timesheet.date || timesheet.week_start_date || timesheet.created_at;
-    let formattedDate = rawDate;
     try {
-      const d = new Date(rawDate);
-      if (!isNaN(d.getTime())) {
-        const day = String(d.getDate()).padStart(2, '0');
-        const month = String(d.getMonth() + 1).padStart(2, '0');
-        const year = d.getFullYear();
-        formattedDate = `${day}-${month}-${year}`;
+      const timesheet = this.data?.timesheet || this.data?.data || this.data;
+      const logs = this.parsedLogs && this.parsedLogs.length ? this.parsedLogs : [];
+
+      const rawDate = timesheet.date || timesheet.week_start_date || timesheet.created_at || new Date().toISOString();
+      let formattedDate = String(rawDate || '');
+      try {
+        const d = new Date(rawDate);
+        if (!isNaN(d.getTime())) {
+          const day = String(d.getDate()).padStart(2, '0');
+          const month = String(d.getMonth() + 1).padStart(2, '0');
+          const year = d.getFullYear();
+          formattedDate = `${day}-${month}-${year}`;
+        }
+      } catch {}
+
+      let empDisplayName = timesheet.FullName ||
+                           (timesheet.FirstName ? `${timesheet.FirstName} ${timesheet.LastName || ''}`.trim() : '') ||
+                           timesheet.employee_name ||
+                           'Employee';
+      if (empDisplayName.startsWith('Meerasa ')) {
+        empDisplayName = empDisplayName.replace(/^Meerasa\s+/, 'M.');
       }
-    } catch {}
 
-    let empDisplayName = timesheet.FullName || 
-                         (timesheet.FirstName ? `${timesheet.FirstName} ${timesheet.LastName || ''}`.trim() : '') || 
-                         'Employee';
-    if (empDisplayName.startsWith('Meerasa ')) {
-      empDisplayName = empDisplayName.replace(/^Meerasa\s+/, 'M.');
-    }
+      const techDisplay = ''; // Empty as of now
 
-    const techDisplay = ''; // Empty as of now
+      const parseHourSlot = (hourStr: string): { from: string; to: string } => {
+        if (!hourStr || typeof hourStr !== 'string') return { from: '-', to: '-' };
+        const clean = hourStr.replace(/^[\[\s]+|[\]\s]+$/g, '').trim();
+        const parts = clean.split(/\s*[-–—]\s*|\s+to\s+/i);
+        if (parts.length >= 2) {
+          return { from: parts[0].trim() || '-', to: parts[1].trim() || '-' };
+        }
+        return { from: clean || '-', to: '-' };
+      };
 
-    const parseHourSlot = (hourStr: string): { from: string; to: string } => {
-      if (!hourStr || typeof hourStr !== 'string') return { from: '-', to: '-' };
-      const clean = hourStr.replace(/^[\[\s]+|[\]\s]+$/g, '').trim();
-      const parts = clean.split(/\s*[-–—]\s*|\s+to\s+/i);
-      if (parts.length >= 2) {
-        return { from: parts[0].trim() || '-', to: parts[1].trim() || '-' };
-      }
-      return { from: clean || '-', to: '-' };
-    };
+      const wb = new ExcelJS.Workbook();
+      const ws = wb.addWorksheet('Work Report');
 
-    const wb = new ExcelJS.Workbook();
-    const ws = wb.addWorksheet('Work Report');
+      ws.columns = [
+        { key: 'colA', width: 14 },
+        { key: 'colB', width: 85 },
+        { key: 'colC', width: 18 },
+        { key: 'colD', width: 18 }
+      ];
 
-    ws.columns = [
-      { key: 'colA', width: 14 },
-      { key: 'colB', width: 85 },
-      { key: 'colC', width: 18 },
-      { key: 'colD', width: 18 }
-    ];
+      const thinBorder: Partial<ExcelJS.Borders> = {
+        top: { style: 'thin', color: { argb: 'FF000000' } },
+        left: { style: 'thin', color: { argb: 'FF000000' } },
+        bottom: { style: 'thin', color: { argb: 'FF000000' } },
+        right: { style: 'thin', color: { argb: 'FF000000' } }
+      };
 
-    const thinBorder: Partial<ExcelJS.Borders> = {
-      top: { style: 'thin', color: { argb: 'FF000000' } },
-      left: { style: 'thin', color: { argb: 'FF000000' } },
-      bottom: { style: 'thin', color: { argb: 'FF000000' } },
-      right: { style: 'thin', color: { argb: 'FF000000' } }
-    };
+      // Row 1
+      const r1 = ws.addRow(['Name', empDisplayName, 'Date', formattedDate]);
+      r1.getCell(1).font = { bold: true };
+      r1.getCell(3).font = { bold: true };
 
-    // Row 1
-    const r1 = ws.addRow(['Name', empDisplayName, 'Date', formattedDate]);
-    r1.getCell(1).font = { bold: true };
-    r1.getCell(3).font = { bold: true };
+      // Row 2
+      const r2 = ws.addRow(['Technology', techDisplay, '', '']);
+      r2.getCell(1).font = { bold: true };
 
-    // Row 2
-    const r2 = ws.addRow(['Technology', techDisplay, '', '']);
-    r2.getCell(1).font = { bold: true };
+      // Row 3
+      const r3 = ws.addRow(['', '', 'Duration (HH:MI to HH:MI)', '']);
+      ws.mergeCells('C3:D3');
+      r3.getCell(3).font = { bold: true };
+      r3.getCell(3).alignment = { horizontal: 'center', vertical: 'middle' };
 
-    // Row 3
-    const r3 = ws.addRow(['', '', 'Duration (HH:MI to HH:MI)', '']);
-    ws.mergeCells('C3:D3');
-    r3.getCell(3).font = { bold: true };
-    r3.getCell(3).alignment = { horizontal: 'center', vertical: 'middle' };
+      // Row 4
+      const r4 = ws.addRow(['Sl. No', 'Work Completed', 'From', 'To']);
+      r4.eachCell((cell) => {
+        cell.font = { bold: true };
+        cell.alignment = { horizontal: 'center', vertical: 'middle' };
+      });
 
-    // Row 4
-    const r4 = ws.addRow(['Sl. No', 'Work Completed', 'From', 'To']);
-    r4.eachCell((cell) => {
-      cell.font = { bold: true };
-      cell.alignment = { horizontal: 'center', vertical: 'middle' };
-    });
-
-    // Rows 5+
-    if (logs.length > 0) {
-      logs.forEach((b: any, index: number) => {
-        const timeSlot = parseHourSlot(b.hour || b.time_slot || b.time || '');
+      // Rows 5+
+      if (logs.length > 0) {
+        logs.forEach((b: any, index: number) => {
+          const timeSlot = parseHourSlot(b.hour || b.time_slot || b.time || '');
+          const row = ws.addRow([
+            index + 1,
+            b.task || b.task_description || b.description || '-',
+            timeSlot.from,
+            timeSlot.to
+          ]);
+          row.getCell(1).alignment = { horizontal: 'center', vertical: 'top' };
+          row.getCell(2).alignment = { horizontal: 'left', vertical: 'top', wrapText: true };
+          row.getCell(3).alignment = { horizontal: 'center', vertical: 'top' };
+          row.getCell(4).alignment = { horizontal: 'center', vertical: 'top' };
+        });
+      } else {
         const row = ws.addRow([
-          index + 1,
-          b.task || b.task_description || b.description || '-',
-          timeSlot.from,
-          timeSlot.to
+          1,
+          timesheet.notes || timesheet.work_description || '-',
+          'Full Day',
+          '-'
         ]);
         row.getCell(1).alignment = { horizontal: 'center', vertical: 'top' };
         row.getCell(2).alignment = { horizontal: 'left', vertical: 'top', wrapText: true };
         row.getCell(3).alignment = { horizontal: 'center', vertical: 'top' };
         row.getCell(4).alignment = { horizontal: 'center', vertical: 'top' };
-      });
-    } else {
-      const row = ws.addRow([
-        1,
-        timesheet.notes || timesheet.work_description || '-',
-        'Full Day',
-        '-'
-      ]);
-      row.getCell(1).alignment = { horizontal: 'center', vertical: 'top' };
-      row.getCell(2).alignment = { horizontal: 'left', vertical: 'top', wrapText: true };
-      row.getCell(3).alignment = { horizontal: 'center', vertical: 'top' };
-      row.getCell(4).alignment = { horizontal: 'center', vertical: 'top' };
-    }
-
-    for (let r = 1; r <= ws.rowCount; r++) {
-      const row = ws.getRow(r);
-      for (let c = 1; c <= 4; c++) {
-        row.getCell(c).border = thinBorder;
       }
-    }
 
-    const safeEmp = (empDisplayName || 'Employee').trim().replace(/[\/\\:*?"<>|]/g, '');
-    const buffer = await wb.xlsx.writeBuffer();
-    const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = `${safeEmp}-WorkReport-${formattedDate}.xlsx`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(link.href);
+      for (let r = 1; r <= ws.rowCount; r++) {
+        const row = ws.getRow(r);
+        for (let c = 1; c <= 4; c++) {
+          row.getCell(c).border = thinBorder;
+        }
+      }
+
+      const safeEmp = (empDisplayName || 'Employee').trim().replace(/[\/\\:*?"<>|]/g, '');
+      const safeDate = (formattedDate || 'Report').trim().replace(/[\/\\:*?"<>|]/g, '-');
+      const buffer = await wb.xlsx.writeBuffer();
+      const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${safeEmp}-WorkReport-${safeDate}.xlsx`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      console.error('Failed to download timesheet Excel:', err);
+    }
   }
 
   async close() {
@@ -221,7 +237,7 @@ export class TimesheetPreviewComponent implements OnInit, OnChanges {
         this.onClose();
         return;
       }
-      const ionModal = this.el?.nativeElement?.closest('ion-modal') as any;
+      const ionModal = (this.el?.nativeElement?.closest('ion-modal') || document.querySelector('ion-modal.view-work-log')) as any;
       if (ionModal && typeof ionModal.dismiss === 'function') {
         await ionModal.dismiss();
         return;

@@ -4,122 +4,87 @@
     <ion-refresher-content></ion-refresher-content>
   </ion-refresher>
 
-  <div class="HRMS-inbox-wrapper">
-    <!-- Top Header Bar with Brand & Actions -->
-    <div class="HRMS-inbox-header">
+  <div class="inbox-page-shell">
+    <!-- Top Header -->
+    <header class="inbox-header">
+      <div class="inbox-header-left">
+        <!-- <p class="inbox-subtitle">{{ getPendingHeaderSubtitle() }}</p> -->
+        <h1 class="inbox-title">Inbox</h1>
+      </div>
 
+      <div class="inbox-header-actions">
+        <!-- Hidden File Inputs for HR -->
+        <ng-container *ngIf="isHR">
+          <input type="file" id="attendanceFileInput" style="display: none;" accept=".xlsx, .xls"
+            (change)="onFileSelected($event)">
+          <input type="file" id="leaveBalanceFileInput" style="display: none;" accept=".xlsx, .xls, .csv"
+            (change)="onLeaveBalanceFileSelected($event)">
+        </ng-container>
 
-
-      <div class="header-top-row">
-        <!-- Top Primary Tabs Bar on Left (TAKE ACTION, ARCHIVE / REJECTED REQUESTS) -->
-        <div class="top-navigation-tabs">
-          <button class="top-nav-tab" *ngIf="!isEmployee" [class.active]="selectedTab !== 'Archived'"
-            (click)="onTakeActionClick()">
-            TAKE ACTION <span class="tab-badge-text">({{ stats.pending || 0 }})</span>
-            <div class="tab-indicator" *ngIf="selectedTab !== 'Archived'"></div>
+        <!-- Compact Reports/Tools Dropdown for HR & Manager -->
+        <div class="reports-dropdown-wrapper" *ngIf="isManagerOrHR">
+          <button class="btn-inbox btn-inbox--outline btn-inbox--icon-only" (click)="toggleReportsDropdown($event)"
+            title="Reports & Uploads">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon-sm">
+              <circle cx="12" cy="12" r="1"></circle>
+              <circle cx="19" cy="12" r="1"></circle>
+              <circle cx="5" cy="12" r="1"></circle>
+            </svg>
           </button>
-
-          <button class="top-nav-tab" *ngIf="isEmployee" [class.active]="selectedTab === 'Rejected'"
-            (click)="selectTab('Rejected')">
-            REJECTED REQUESTS <span class="tab-badge-text" *ngIf="rejectedCount > 0">({{ rejectedCount }})</span>
-            <div class="tab-indicator" *ngIf="selectedTab === 'Rejected'"></div>
-          </button>
-
-          <button class="top-nav-tab" [class.active]="selectedTab === 'Archived'" (click)="selectTab('Archived')">
-            ARCHIVE
-            <div class="tab-indicator" *ngIf="selectedTab === 'Archived'"></div>
-          </button>
-        </div>
-
-        <!-- Action buttons on Right side -->
-        <div class="header-right">
-          <!-- Action buttons for HR/Manager -->
-          <!-- HR-Only Upload Actions -->
-          <ng-container *ngIf="isHR">
-            <button class="btn btn-header-outline" (click)="triggerUpload()" title="Upload Monthly Attendance">
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                stroke-width="2" class="btn-icon">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                <polyline points="17 8 12 3 7 8"></polyline>
-                <line x1="12" y1="3" x2="12" y2="15"></line>
-              </svg>
-              Upload Attendance
+          <div class="reports-dropdown-menu" *ngIf="showReportsDropdown">
+            <button class="dropdown-item" (click)="triggerExportTimesheets(); showReportsDropdown = false">
+              Download Timesheets
             </button>
-
-            <button class="btn btn-header-outline" (click)="triggerUploadLeaveBalance()" title="Upload Leave Balance">
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                stroke-width="2" class="btn-icon">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                <polyline points="17 8 12 3 7 8"></polyline>
-                <line x1="12" y1="3" x2="12" y2="15"></line>
-              </svg>
+            <button class="dropdown-item" (click)="triggerExport(); showReportsDropdown = false">
+              Export Attendance
+            </button>
+            <button class="dropdown-item" *ngIf="isHR" (click)="exportLeaves(); showReportsDropdown = false">
+              Export Leave Balances
+            </button>
+            <div class="dropdown-divider" *ngIf="isHR"></div>
+            <button class="dropdown-item" *ngIf="isHR" (click)="triggerUpload(); showReportsDropdown = false">
+              Upload Monthly Attendance
+            </button>
+            <button class="dropdown-item" *ngIf="isHR"
+              (click)="triggerUploadLeaveBalance(); showReportsDropdown = false">
               Upload Leave Balance
             </button>
-
-            <!-- Hidden File Inputs -->
-            <input type="file" id="attendanceFileInput" style="display: none;" accept=".xlsx, .xls"
-              (change)="onFileSelected($event)">
-            <input type="file" id="leaveBalanceFileInput" style="display: none;" accept=".xlsx, .xls, .csv"
-              (change)="onLeaveBalanceFileSelected($event)">
-          </ng-container>
-
-          <!-- HR & Manager Action: Download Timesheets -->
-          <button class="btn btn-header-outline" (click)="triggerExportTimesheets()"
-            title="Download Employee Timesheets" *ngIf="isManagerOrHR">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              stroke-width="2" class="btn-icon">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-              <polyline points="7 10 12 15 17 10"></polyline>
-              <line x1="12" y1="15" x2="12" y2="3"></line>
-            </svg>
-            Download Timesheets
-          </button>
-
-          <!-- Reports Dropdown Menu (Manager & HR) -->
-          <div class="reports-dropdown-wrapper" *ngIf="isManagerOrHR">
-            <button class="btn btn-header-outline" (click)="toggleReportsDropdown($event)">
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                stroke-width="2" class="btn-icon">
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                <polyline points="14 2 14 8 20 8"></polyline>
-              </svg>
-              Reports
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                stroke-width="2" class="chevron-icon">
-                <polyline points="6 9 12 15 18 9"></polyline>
-              </svg>
+            <div class="dropdown-divider"></div>
+            <button class="dropdown-item" (click)="loadNotifications(null, true); showReportsDropdown = false">
+              Refresh Inbox
             </button>
-            <div class="reports-dropdown-menu" *ngIf="showReportsDropdown">
-              <button class="dropdown-item" (click)="triggerExportTimesheets(); showReportsDropdown = false">
-                Download Timesheets (From Date - To Date)
-              </button>
-              <button class="dropdown-item" *ngIf="isManagerOrHR"
-                (click)="triggerExport(); showReportsDropdown = false">
-                Export Attendance (From Date - To Date)
-              </button>
-              <button class="dropdown-item" *ngIf="isHR" (click)="exportLeaves(); showReportsDropdown = false">
-                Export Leaves
-              </button>
-            </div>
           </div>
-
-          <button class="btn btn-header-primary" (click)="loadNotifications(null, true)">Refresh</button>
         </div>
+
+        <button class="btn-inbox btn-inbox--outline" (click)="markAllAsRead()" *ngIf="!isEmployee">
+          Mark all read
+        </button>
+
+        <button class="btn-inbox btn-inbox--primary" (click)="approveSelected()"
+          *ngIf="!isEmployee && selectedTab !== 'Archived'">
+          Approve selected{{ selectedNotificationIds.size > 0 ? ' (' + selectedNotificationIds.size + ')' : '' }}
+        </button>
+      </div>
+    </header>
+
+    <!-- Filter Pills Row -->
+    <div class="inbox-filter-bar">
+      <div class="filter-pills-row">
+        <button class="filter-pill" *ngFor="let pill of filterPills" [class.active]="selectedTab === pill.key"
+          (click)="selectTab(pill.key)">
+          <span class="pill-label">{{ pill.label }}</span>
+          <span class="pill-count" *ngIf="pill.count !== null">{{ pill.count }}</span>
+        </button>
       </div>
     </div>
 
-    <!-- Dedicated "No Pending Actions" State (when TAKE ACTION has 0 pending tasks) -->
+    <!-- Dedicated "No Pending Actions" State -->
     <div class="no-pending-actions-view animate__animated animate__fadeIn"
       *ngIf="hasLoaded && !loading && !isEmployee && selectedTab !== 'Archived' && hasNoPendingTasks()">
       <div class="no-pending-card">
-        <!-- Top decorative brand accent line -->
         <div class="card-top-accent"></div>
-
-        <!-- Hero Icon with layered depth & sparkles -->
         <div class="hero-icon-container">
-          <div class="sparkle sparkle-1">✦</div>
-          <div class="sparkle sparkle-2">✦</div>
-          <div class="sparkle sparkle-3">✦</div>
           <div class="hero-icon-squircle">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
               stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="hero-check-svg">
@@ -128,305 +93,96 @@
             </svg>
           </div>
         </div>
-
-        <!-- All Caught Up Badge -->
         <div class="caught-up-pill">
           <span class="pulse-dot"></span>
           <span>ALL CAUGHT UP</span>
         </div>
-
-        <!-- Typography -->
         <h2 class="no-pending-title">No Pending Actions</h2>
         <p class="no-pending-desc">
           You're all set! There are no pending requests requiring your review or approval right now.
         </p>
-
-        <!-- Action Buttons -->
         <div class="no-pending-actions">
-          <button class="btn btn-view-archive" (click)="selectTab('Archived')">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              stroke-width="2" class="btn-icon">
-              <polyline points="21 8 21 21 3 21 3 8"></polyline>
-              <rect x="1" y="3" width="22" height="5"></rect>
-              <line x1="10" y1="12" x2="14" y2="12"></line>
-            </svg>
-            View Archive
-          </button>
-
-          <button class="btn btn-refresh-inbox" (click)="loadNotifications(null, true)">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              stroke-width="2" class="btn-icon">
-              <polyline points="23 4 23 10 17 10"></polyline>
-              <polyline points="1 20 1 14 7 14"></polyline>
-              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
-            </svg>
-            Refresh
-          </button>
-        </div>
-
-        <!-- Quick Management Shortcuts Bar -->
-        <div class="quick-shortcuts-row" *ngIf="isManagerOrHR">
-          <span class="shortcuts-title">Quick Actions:</span>
-          <button class="shortcut-pill" (click)="triggerExportTimesheets()">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              stroke-width="2" class="shortcut-icon">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-              <polyline points="7 10 12 15 17 10"></polyline>
-              <line x1="12" y1="15" x2="12" y2="3"></line>
-            </svg>
-            Download Timesheets
-          </button>
-          <button class="shortcut-pill" (click)="triggerExport()">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              stroke-width="2" class="shortcut-icon">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-              <polyline points="14 2 14 8 20 8"></polyline>
-            </svg>
-            Export Attendance
-          </button>
-          <button class="shortcut-pill" (click)="triggerUpload()" *ngIf="isHR">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              stroke-width="2" class="shortcut-icon">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-              <polyline points="17 8 12 3 7 8"></polyline>
-              <line x1="12" y1="3" x2="12" y2="15"></line>
-            </svg>
-            Upload Attendance
-          </button>
+          <button class="btn-inbox btn-inbox--primary" (click)="selectTab('Archived')">View Archive</button>
+          <button class="btn-inbox btn-inbox--outline" (click)="loadNotifications(null, true)">Refresh</button>
         </div>
       </div>
     </div>
 
-    <!-- Main 3-Column Workspace -->
-    <div class="inbox-three-column-layout"
+    <!-- Main 2-Column Split Workspace -->
+    <div class="inbox-split-layout"
       *ngIf="!hasLoaded || loading || isEmployee || selectedTab === 'Archived' || !hasNoPendingTasks()">
 
-      <!-- Column 1: Sub-navigation Sidebar -->
-      <div class="column-sidebar-nav">
-        <div class="sidebar-section-header">{{ getSidebarHeaderTitle() }}</div>
-
-        <!-- Employee View Sidebar Options -->
-        <div class="sidebar-menu-list" *ngIf="isEmployee">
-          <!-- Rejected Requests -->
-          <div class="sidebar-menu-item sidebar-menu-item--rejected" [class.active]="selectedTab === 'Rejected'"
-            (click)="selectTab('Rejected')">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              stroke-width="2" class="item-icon">
-              <circle cx="12" cy="12" r="10"></circle>
-              <line x1="15" y1="9" x2="9" y2="15"></line>
-              <line x1="9" y1="9" x2="15" y2="15"></line>
-            </svg>
-            <span class="item-text">Rejected Requests</span>
-            <span class="item-count item-count--rejected" *ngIf="rejectedCount > 0">{{ rejectedCount }}</span>
-          </div>
-
-          <div class="sidebar-menu-item" [class.active]="selectedTab === 'Archived'" (click)="selectTab('Archived')">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              stroke-width="2" class="item-icon">
-              <polyline points="21 8 21 21 3 21 3 8"></polyline>
-              <rect x="1" y="3" width="22" height="5"></rect>
-              <line x1="10" y1="12" x2="14" y2="12"></line>
-            </svg>
-            <span class="item-text">Archived</span>
-          </div>
-        </div>
-
-        <!-- Manager / HR View Pending Tasks Sidebar Options -->
-        <div class="sidebar-menu-list" *ngIf="!isEmployee">
-          <!-- Archived item when in Archived tab -->
-          <div class="sidebar-menu-item" *ngIf="selectedTab === 'Archived'" [class.active]="selectedTab === 'Archived'"
-            (click)="selectTab('Archived')">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              stroke-width="2" class="item-icon">
-              <polyline points="21 8 21 21 3 21 3 8"></polyline>
-              <rect x="1" y="3" width="22" height="5"></rect>
-              <line x1="10" y1="12" x2="14" y2="12"></line>
-            </svg>
-            <span class="item-text">All Archived Records</span>
-          </div>
-
-          <!-- 1. Leave Requests -->
-          <div class="sidebar-menu-item" *ngIf="stats.leaveCount > 0"
-            [class.active]="selectedTab === 'Leave'" (click)="selectTab('Leave')">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              stroke-width="2" class="item-icon">
-              <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-              <line x1="16" y1="2" x2="16" y2="6"></line>
-              <line x1="8" y1="2" x2="8" y2="6"></line>
-              <line x1="3" y1="10" x2="21" y2="10"></line>
-            </svg>
-            <span class="item-text">Leave Requests</span>
-            <span class="item-count">({{ stats.leaveCount }})</span>
-          </div>
-
-          <!-- 2. Work From Home Requests -->
-          <div class="sidebar-menu-item" *ngIf="stats.wfhCount > 0"
-            [class.active]="selectedTab === 'WFH'" (click)="selectTab('WFH')">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              stroke-width="2" class="item-icon">
-              <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
-              <polyline points="9 22 9 12 15 12 15 22"></polyline>
-            </svg>
-            <span class="item-text">Work From Home</span>
-            <span class="item-count">({{ stats.wfhCount }})</span>
-          </div>
-
-          <!-- 3. Remote Login Requests -->
-          <div class="sidebar-menu-item" *ngIf="stats.remoteCount > 0"
-            [class.active]="selectedTab === 'Remote'" (click)="selectTab('Remote')">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              stroke-width="2" class="item-icon">
-              <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
-              <line x1="8" y1="21" x2="16" y2="21"></line>
-              <line x1="12" y1="17" x2="12" y2="21"></line>
-            </svg>
-            <span class="item-text">Remote Login</span>
-            <span class="item-count">({{ stats.remoteCount }})</span>
-          </div>
-
-          <!-- 4. Attendance Regularization Requests -->
-          <div class="sidebar-menu-item" *ngIf="stats.attendanceCount > 0"
-            [class.active]="selectedTab === 'Attendance'" (click)="selectTab('Attendance')">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              stroke-width="2" class="item-icon">
-              <circle cx="12" cy="12" r="10"></circle>
-              <polyline points="12 6 12 12 16 14"></polyline>
-            </svg>
-            <span class="item-text">Attendance Regularization</span>
-            <span class="item-count">({{ stats.attendanceCount }})</span>
-          </div>
-
-          <!-- 5. Comp Off Requests -->
-          <div class="sidebar-menu-item" *ngIf="stats.compOffCount > 0"
-            [class.active]="selectedTab === 'CompOff'" (click)="selectTab('CompOff')">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              stroke-width="2" class="item-icon">
-              <circle cx="12" cy="12" r="10"></circle>
-              <line x1="12" y1="8" x2="12" y2="16"></line>
-              <line x1="8" y1="12" x2="16" y2="12"></line>
-            </svg>
-            <span class="item-text">Comp Off</span>
-            <span class="item-count">({{ stats.compOffCount }})</span>
-          </div>
-
-          <!-- 6. Timesheet Requests -->
-          <div class="sidebar-menu-item" *ngIf="stats.timesheetCount > 0"
-            [class.active]="selectedTab === 'Timesheet'" (click)="selectTab('Timesheet')">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              stroke-width="2" class="item-icon">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-              <polyline points="14 2 14 8 20 8"></polyline>
-            </svg>
-            <span class="item-text">Timesheet Requests</span>
-            <span class="item-count">({{ stats.timesheetCount }})</span>
-          </div>
-
-          <!-- 7. Exit / Resignation Requests -->
-          <div class="sidebar-menu-item" *ngIf="stats.resignationCount > 0"
-            [class.active]="selectedTab === 'Resignation'" (click)="selectTab('Resignation')">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              stroke-width="2" class="item-icon">
-              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
-              <polyline points="16 17 21 12 16 7"></polyline>
-              <line x1="21" y1="12" x2="9" y2="12"></line>
-            </svg>
-            <span class="item-text">Exit Request</span>
-            <span class="item-count">({{ stats.resignationCount }})</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Column 2: Items List -->
-      <div class="column-items-list">
-        <!-- Top bar of Column 2 -->
-        <div class="list-column-header">
-          <div class="header-title-left">
-            <span class="list-title-text">
-              <ng-container [ngSwitch]="selectedTab">
-                <ng-container *ngSwitchCase="'WFH'">WORK FROM HOME REQUESTS</ng-container>
-                <ng-container *ngSwitchCase="'Remote'">REMOTE LOGIN REQUESTS</ng-container>
-                <ng-container *ngSwitchCase="'Leave'">LEAVE REQUESTS</ng-container>
-                <ng-container *ngSwitchCase="'CompOff'">COMP OFF REQUESTS</ng-container>
-                <ng-container *ngSwitchCase="'Attendance'">ATTENDANCE REGULARIZATION</ng-container>
-                <ng-container *ngSwitchCase="'Timesheet'">TIMESHEET REQUESTS</ng-container>
-                <ng-container *ngSwitchCase="'Resignation'">EXIT REQUESTS</ng-container>
-                <ng-container *ngSwitchCase="'Archived'">ARCHIVED REQUESTS</ng-container>
-                <ng-container *ngSwitchCase="'Approved'">APPROVED REQUESTS</ng-container>
-                <ng-container *ngSwitchCase="'Rejected'">REJECTED REQUESTS</ng-container>
-                <ng-container *ngSwitchDefault>PENDING REQUESTS</ng-container>
-              </ng-container>
-            </span>
-          </div>
-          <div class="header-sort-right">
-            <select [(ngModel)]="selectedMonth" (change)="onMonthChange()" class="month-select-dropdown">
-              <option value="">All Months</option>
-              <option *ngFor="let m of monthOptions" [value]="m.value">{{ m.label }}</option>
-            </select>
-          </div>
-        </div>
-
-        <!-- Search input box in Column 2 -->
-        <div class="list-search-wrapper">
-          <input type="text" [value]="searchQuery" (input)="onFilterSearch($event)" placeholder="Search requests..." />
-        </div>
-
-        <!-- Scrollable List of Cards -->
-        <div class="scrollable-cards-wrapper">
+      <!-- Left Column: Requests List Card -->
+      <section class="inbox-list-card">
+        <div class="list-scrollable">
+          <!-- Loading Skeleton -->
           <div class="skeleton-list" *ngIf="loading && page === 1">
-            <div class="skeleton-card" *ngFor="let item of [1, 2, 3]">
-              <ion-skeleton-text animated style="width: 70%; height: 14px; border-radius: 4px;"></ion-skeleton-text>
-              <ion-skeleton-text animated
-                style="width: 45%; height: 10px; margin-top: 6px; border-radius: 4px;"></ion-skeleton-text>
+            <div class="skeleton-row" *ngFor="let item of [1, 2, 3, 4, 5]">
+              <ion-skeleton-text animated class="sk-avatar"></ion-skeleton-text>
+              <div class="sk-lines">
+                <ion-skeleton-text animated style="width: 50%; height: 14px; border-radius: 4px;"></ion-skeleton-text>
+                <ion-skeleton-text animated style="width: 80%; height: 12px; border-radius: 4px;"></ion-skeleton-text>
+                <ion-skeleton-text animated style="width: 24%; height: 18px; border-radius: 999px;"></ion-skeleton-text>
+              </div>
             </div>
           </div>
 
-          <app-notification-empty *ngIf="!loading && notifications.length === 0" [message]="getEmptyTitle()"
-            [subMessage]="getEmptySubMessage()">
-          </app-notification-empty>
+          <!-- Empty State -->
+          <div class="list-empty-state" *ngIf="!loading && notifications.length === 0">
+            <app-notification-empty [message]="getEmptyTitle()" [subMessage]="getEmptySubMessage()">
+            </app-notification-empty>
+          </div>
 
-          <div class="request-cards-stack" *ngIf="notifications.length > 0">
-            <div class="request-card-item" *ngFor="let notification of notifications; trackBy: trackByNotificationId"
+          <!-- Request Rows -->
+          <div class="request-rows" *ngIf="notifications.length > 0">
+            <div class="request-row" *ngFor="let notification of notifications; trackBy: trackByNotificationId"
               [class.active]="selectedNotification?.notification_id === notification.notification_id"
-              [ngClass]="notification._cardBorderClass || getCardBorderClass(notification)"
-              (click)="selectNotification(notification)">
+              [class.unread]="notification.is_read === 0" (click)="selectNotification(notification)">
 
-              <div class="card-avatar-wrapper">
+              <!-- Avatar -->
+              <div class="row-avatar" [ngClass]="getAvatarColorClass(notification)">
                 <img *ngIf="notification._avatarUrl || getProfileImage(notification)"
                   [src]="notification._avatarUrl || getProfileImage(notification)"
                   (error)="onProfileImageError(notification)" class="avatar-img" />
-                <div *ngIf="!(notification._avatarUrl || getProfileImage(notification))" class="avatar-circle">
+                <span *ngIf="!(notification._avatarUrl || getProfileImage(notification))" class="avatar-initials">
                   {{ notification._initials || getInitials(notification.employee_name) }}
-                </div>
+                </span>
               </div>
 
-              <div class="card-content-body">
-                <div class="card-header-line">
-                  <span class="employee-name">{{ notification.employee_name }}</span>
-                  <div class="card-meta-right">
-                    <span class="card-status-badge"
-                      [ngClass]="notification._statusBadgeClass || getStatusBadgeClass(notification.status)">
-                      {{ notification.status || 'Pending' }}
+              <!-- Content -->
+              <div class="row-body">
+                <div class="row-top">
+                  <span class="row-name">{{ notification.employee_name }}</span>
+                  <div class="row-top-meta">
+                    <span class="category-pill" [ngClass]="getCategoryBadgeClass(notification)">
+                      {{ getCategoryBadgeLabel(notification) }}
                     </span>
-                    <span class="time-ago">{{ notification._timeAgo || getTimeAgo(notification.created_at) }}</span>
+                    <span class="row-time">{{ getShortTimeAgo(notification.created_at) }}</span>
                   </div>
                 </div>
-                <div class="request-title-line">
-                  {{ notification._displayType || getDisplayRequestType(notification) }}: {{ notification._shortSummary
-                  || getCardShortSummary(notification) }}
-                </div>
-                <div class="request-desc-snippet">
-                  {{ (notification._parsedMeta || getParsedMetadata(notification.metadata)).reason ||
-                  notification.description || 'No additional details provided' }}
-                </div>
+                <div class="row-summary">{{ getCompactSummary(notification) }}</div>
               </div>
+
+              <!-- Right-side themed check mark -->
+              <label class="row-checkbox" *ngIf="canTakeActionOn(notification)"
+                [class.visible]="isSelected(notification.notification_id)" (click)="$event.stopPropagation()">
+                <input type="checkbox" [checked]="isSelected(notification.notification_id)"
+                  (change)="toggleSelection(notification.notification_id, $event)" />
+                <span class="custom-check-box" aria-hidden="true">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="20 6 9 17 4 12"></polyline>
+                  </svg>
+                </span>
+              </label>
             </div>
           </div>
         </div>
 
-        <!-- Column 2 Pagination Footer -->
-        <div class="list-pagination-footer" *ngIf="notifications.length > 0">
+        <!-- Pagination Footer -->
+        <div class="list-pagination-footer" *ngIf="total > limit">
           <span class="entries-info">
-            Showing {{ ((page - 1) * limit) + 1 }}-{{ MathMin(page * limit, total) }} of {{ total }}
+            {{ ((page - 1) * limit) + 1 }}–{{ MathMin(page * limit, total) }} of {{ total }}
           </span>
           <div class="pag-buttons">
             <button class="pag-btn" [disabled]="page === 1"
@@ -435,280 +191,145 @@
               (click)="page = page + 1; loadNotifications(null, true)">&gt;</button>
           </div>
         </div>
-      </div>
+      </section>
 
-      <!-- Column 3: Reader / Detail Pane -->
-      <div class="column-detail-reader">
+      <!-- Right Column: Detail Card -->
+      <section class="inbox-detail-card">
         <ng-container *ngIf="selectedNotification; else noSelectionTemplate">
-          <div class="reader-content-wrapper">
-            <!-- Reader Header -->
-            <div class="reader-top-header">
-              <div class="user-info-group">
-                <div class="reader-avatar">
+          <div class="detail-inner">
+            <!-- Detail Top Header -->
+            <div class="detail-header">
+              <div class="detail-person">
+                <div class="detail-avatar" [ngClass]="getAvatarColorClass(selectedNotification)">
                   <img *ngIf="getProfileImage(selectedNotification)" [src]="getProfileImage(selectedNotification)"
-                    (error)="onProfileImageError(selectedNotification)" class="reader-avatar-img" />
-                  <span *ngIf="!getProfileImage(selectedNotification)">
+                    (error)="onProfileImageError(selectedNotification)" class="avatar-img" />
+                  <span *ngIf="!getProfileImage(selectedNotification)" class="avatar-initials">
                     {{ getInitials(selectedNotification.employee_name) }}
                   </span>
                 </div>
-                <div class="user-details">
-                  <div class="name-row">
-                    <h2 class="emp-name">{{ selectedNotification.employee_name }}</h2>
-                    <span class="header-status-badge" [ngClass]="getStatusBadgeClass(selectedNotification.status)">
-                      {{ selectedNotification.status || 'Pending' }}
-                    </span>
-                    <button class="kebab-options-btn" (click)="showCardActions(selectedNotification)">
-                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"
-                        style="width: 18px; height: 18px; color: #64748b;">
-                        <circle cx="12" cy="5" r="2"></circle>
-                        <circle cx="12" cy="12" r="2"></circle>
-                        <circle cx="12" cy="19" r="2"></circle>
-                      </svg>
-                    </button>
-                  </div>
-                  <span class="sub-timestamp">Requested by {{ selectedNotification.employee_name }} on {{
-                    formatDateTime(selectedNotification.created_at) }}</span>
+                <div class="detail-person-meta">
+                  <h2 class="detail-person-name">{{ selectedNotification.employee_name }}</h2>
+                  <p class="detail-person-role">{{ getDetailSubtitle(selectedNotification) }}</p>
                 </div>
+              </div>
+
+              <span class="category-pill category-pill--lg" [ngClass]="getCategoryBadgeClass(selectedNotification)">
+                {{ getCategoryBadgeLabel(selectedNotification) }}
+              </span>
+            </div>
+
+            <!-- Request Headline -->
+            <h3 class="detail-request-title">{{ getCompactSummary(selectedNotification) }}</h3>
+
+            <!-- 3-Column Metadata Boxes -->
+            <div class="detail-meta-grid">
+              <div class="meta-stat-box" *ngFor="let card of getDetailMetaCards(selectedNotification)">
+                <span class="meta-stat-label">{{ card.label }}</span>
+                <span class="meta-stat-value">{{ card.value }}</span>
               </div>
             </div>
 
-            <!-- Date Highlight Card Banner -->
-            <div class="request-date-banner">
-              <div class="date-boxes-pair">
-                <!-- Date Box 1 -->
-                <div class="date-badge-box">
-                  <div class="badge-month-header">{{ getDateParts(getFallbackLeaveDates(selectedNotification).start ||
-                    getFallbackCompOffDate(selectedNotification)).month }}</div>
-                  <div class="badge-day-number">{{ getDateParts(getFallbackLeaveDates(selectedNotification).start ||
-                    getFallbackCompOffDate(selectedNotification)).day }}</div>
-                  <div class="badge-weekday">{{ getDateParts(getFallbackLeaveDates(selectedNotification).start ||
-                    getFallbackCompOffDate(selectedNotification)).weekday }}</div>
-                </div>
-
-                <div class="date-connector-dash" *ngIf="isDateRange(selectedNotification)">-</div>
-
-                <!-- Date Box 2 -->
-                <div class="date-badge-box" *ngIf="isDateRange(selectedNotification)">
-                  <div class="badge-month-header">{{ getDateParts(getFallbackLeaveDates(selectedNotification).end ||
-                    getFallbackLeaveDates(selectedNotification).start ||
-                    getFallbackCompOffDate(selectedNotification)).month }}</div>
-                  <div class="badge-day-number">{{ getDateParts(getFallbackLeaveDates(selectedNotification).end ||
-                    getFallbackLeaveDates(selectedNotification).start ||
-                    getFallbackCompOffDate(selectedNotification)).day }}</div>
-                  <div class="badge-weekday">{{ getDateParts(getFallbackLeaveDates(selectedNotification).end ||
-                    getFallbackLeaveDates(selectedNotification).start ||
-                    getFallbackCompOffDate(selectedNotification)).weekday }}</div>
-                </div>
-              </div>
-
-              <div class="banner-summary-text">
-                <h3 class="summary-type-title">{{ getLeaveTypeTitle(selectedNotification) }}</h3>
-                <span class="summary-relative-time">{{ getRelativeLeaveStatus(selectedNotification) }}</span>
-              </div>
+            <!-- Reason Section -->
+            <div class="detail-section" *ngIf="selectedNotification.request_type !== 'Timesheet Request'">
+              <h4 class="detail-section-label">Reason</h4>
+              <p class="detail-reason-text">{{ getRequestReason(selectedNotification) }}</p>
             </div>
 
-            <!-- Teammates Status Card (Avatar Bubbles with Hover Tooltip) -->
-            <div class="teammates-status-container" *ngIf="selectedNotification.request_type !== 'Timesheet Request'">
-              <ng-container *ngIf="loadingTeammates">
-                <div class="teammates-status-note">
-                  <ion-spinner name="crescent" class="loading-spinner"></ion-spinner>
-                  <span class="checking-teammates">Checking teammate leaves...</span>
-                </div>
-              </ng-container>
-
-              <ng-container *ngIf="!loadingTeammates && teammatesOnLeave.length === 0">
-                <div class="teammates-status-note teammates-status-note--empty">
-                  <ion-icon name="checkmark-circle-outline" class="note-icon safe"></ion-icon>
-                  <span>No teammates are on leave on this day</span>
-                </div>
-              </ng-container>
-
-              <ng-container *ngIf="!loadingTeammates && teammatesOnLeave.length > 0">
-                <div class="teammates-leaves-card">
-                  <div class="teammates-leaves-header">
-                    <div class="header-left">
-                      <ion-icon name="alert-circle" class="warn-icon"></ion-icon>
-                      <span class="header-title">
-                        <strong>{{ teammatesOnLeave.length }}</strong> teammate{{ teammatesOnLeave.length > 1 ? 's
-                        are' : ' is' }} also on leave:
-                      </span>
-                    </div>
-                  </div>
-
-                  <!-- Horizontal Teammates Avatar Bubble Row matching Mobbin Image 2 -->
-                  <div class="teammates-avatars-row">
-                    <div class="teammate-avatar-item" *ngFor="let t of teammatesOnLeave">
-                      <!-- Circular Avatar with Badge Indicator -->
-                      <div class="avatar-wrapper">
-                        <img *ngIf="getProfileImage(t)" [src]="getProfileImage(t)" [alt]="t.employee_name"
-                          class="avatar-img" (error)="t.imageFailed = true" />
-                        <div *ngIf="!getProfileImage(t)" class="avatar-initials">
-                          {{ getInitials(t.employee_name) }}
-                        </div>
-
-                        <!-- Top-Right Type Badge (e.g. Blue Home badge for WFH/Remote) -->
-                        <div class="avatar-status-badge" [ngClass]="getTeammateBadgeClass(t)">
-                          <ion-icon [name]="getTeammateBadgeIcon(t)"></ion-icon>
-                        </div>
-                      </div>
-
-                      <!-- Truncated Name underneath -->
-                      <span class="teammate-short-name" [title]="t.employee_name">
-                        {{ getTeammateShortName(t.employee_name) }}
-                      </span>
-
-                      <!-- Rich Hover Tooltip displaying Leave Type & Days -->
-                      <div class="teammate-hover-tooltip">
-                        <div class="tooltip-header">
-                          <span class="tooltip-name">{{ t.employee_name }}</span>
-                          <span class="tooltip-status-pill" [ngClass]="t.status?.toLowerCase()">{{ t.status }}</span>
-                        </div>
-                        <div class="tooltip-body">
-                          <div class="tooltip-detail-item">
-                            <span class="detail-label">Type:</span>
-                            <span class="detail-value highlight">{{ t.leave_type_name }}</span>
-                          </div>
-                          <div class="tooltip-detail-item">
-                            <span class="detail-label">Days:</span>
-                            <span class="detail-value font-bold">{{ formatTeammateDays(t) }}</span>
-                          </div>
-                          <div class="tooltip-detail-item" *ngIf="t.start_date">
-                            <span class="detail-label">Dates:</span>
-                            <span class="detail-value text-muted">{{ formatTeammateDateRange(t) }}</span>
-                          </div>
-                        </div>
-                        <div class="tooltip-caret"></div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </ng-container>
+            <!-- Teammate Conflict Banner -->
+            <div class="conflict-alert-banner"
+              *ngIf="selectedNotification.request_type !== 'Timesheet Request' && !loadingTeammates && teammatesOnLeave.length > 0">
+              <span>{{ getConflictBannerText() }}</span>
             </div>
 
-            <!-- Premium Enterprise Rejection Feedback Card -->
-            <div class="rejection-details-card" *ngIf="selectedNotification.status === 'Rejected'">
-              <div class="rejection-card-top-row">
-                <div class="rejection-header-group">
-                  <div class="rejection-icon-badge">
-                    <ion-icon name="close-circle-outline"></ion-icon>
-                  </div>
-                  <div class="rejection-title-meta">
-                    <div class="rejection-title">Request Rejected</div>
-                    <div class="rejection-manager-pill">
-                      <span>Rejected by</span>
-                      <span class="manager-name-tag">
-                        <ion-icon name="person-circle-outline"></ion-icon>
-                        {{ getRejectedBy(selectedNotification) }}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-                <div class="rejection-status-badge">
-                  <span class="status-dot"></span>
-                  <span>Rejected</span>
-                </div>
-              </div>
-
-              <div class="rejection-reason-body">
-                <div class="reason-label-tag">
-                  <ion-icon name="chatbox-ellipses"></ion-icon>
-                  <span>Rejection Reason</span>
-                </div>
-                <div class="reason-text-content">
-                  "{{ getRejectionReason(selectedNotification) || 'No reason provided by manager.' }}"
-                </div>
-              </div>
-
-              <div class="rejection-card-footer">
-                <div class="footer-timestamp">
-                  <ion-icon name="time-outline"></ion-icon>
-                  <span>Rejected on {{ formatDateTime(selectedNotification.updated_at ||
-                    selectedNotification.created_at)
-                    }}</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- Work Log Preview box for Timesheets -->
-            <div class="timesheet-worklog-box" *ngIf="selectedNotification.request_type === 'Timesheet Request'">
-              <div class="log-info-group">
-                <div class="log-icon-pill">
-                  <ion-icon name="time-outline"></ion-icon>
-                </div>
-                <div class="log-text-details">
-                  <span class="log-title">Timesheet Work Log</span>
-                  <span class="log-hours-count">
-                    <strong>{{ getParsedMetadata(selectedNotification.metadata).total_hours || '0' }}</strong> Hours
-                    Logged
-                  </span>
-                </div>
-              </div>
-              <div class="log-action-buttons">
-                <button class="btn-view-preview" (click)="openTimesheetPreview(selectedNotification)">
-                  <ion-icon name="eye-outline"></ion-icon>
-                  <span>View Details</span>
-                </button>
-                <button class="btn-download-preview" (click)="downloadTimesheet(selectedNotification)"
-                  title="Download Timesheet">
-                  <ion-icon name="download-outline"></ion-icon>
-                  <span>Download</span>
-                </button>
-                <button class="btn-resubmit-report" *ngIf="selectedNotification.status === 'Rejected'"
-                  (click)="navigateToResubmitWorkTrack(selectedNotification)">
-                  <ion-icon name="create-outline"></ion-icon>
-                  <span>Resubmit Report</span>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Bottom Action & Comment Footer Bar (Only Reporting Manager and HR can take action) -->
-          <div class="reader-bottom-action-bar" *ngIf="canTakeActionOn(selectedNotification)">
-            <div class="character-limit-indicator">{{ rejectReasonText.length || 0 }} / 1024</div>
-            <div class="input-actions-row">
-              <input type="text" [(ngModel)]="rejectReasonText" placeholder="Add comment or reject reason here"
-                class="comment-input-field" maxlength="1024" />
-              <div class="action-buttons-group">
-                <button class="btn-comment-icon" title="Add Comment">
+            <!-- Timesheet Work Log Quick Actions -->
+            <div class="timesheet-actions-strip" *ngIf="selectedNotification.request_type === 'Timesheet Request'">
+              <div class="timesheet-strip-info">
+                <div class="timesheet-strip-icon">
                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                    stroke-width="2" style="width: 18px; height: 18px; color: #64748b;">
-                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <polyline points="12 6 12 12 16 14"></polyline>
                   </svg>
+                </div>
+                <div class="timesheet-strip-text">
+                  <span class="strip-title">Timesheet Work Log</span>
+                  <span class="strip-sub">Inspect hourly breakdown or export report</span>
+                </div>
+              </div>
+              <div class="timesheet-strip-buttons">
+                <button class="btn-inbox btn-inbox--theme-outline btn-inbox--sm"
+                  (click)="openTimesheetPreview(selectedNotification)">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="btn-svg">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                    <circle cx="12" cy="12" r="3"></circle>
+                  </svg>
+                  View Work Log
                 </button>
-                <ng-container *ngIf="selectedNotification.status === 'Pending'">
-                  <button class="btn-action-approve" (click)="approveRequest(selectedNotification)">Approve</button>
-                  <button class="btn-action-reject" (click)="rejectRequest(selectedNotification)">Reject</button>
-                </ng-container>
+                <button class="btn-inbox btn-inbox--outline btn-inbox--sm"
+                  (click)="downloadTimesheet(selectedNotification)">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="btn-svg">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="7 10 12 15 17 10"></polyline>
+                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                  </svg>
+                  Download Excel
+                </button>
+                <button class="btn-inbox btn-inbox--outline btn-inbox--sm"
+                  *ngIf="selectedNotification.status === 'Rejected'"
+                  (click)="navigateToResubmitWorkTrack(selectedNotification)">
+                  Resubmit Report
+                </button>
               </div>
             </div>
+
+            <!-- Rejection Reason Box (for Rejected items) -->
+            <div class="rejection-banner" *ngIf="selectedNotification.status === 'Rejected'">
+              <div class="rejection-banner-title">Rejected by {{ getRejectedBy(selectedNotification) }}</div>
+              <div class="rejection-banner-text">{{ getRejectionReason(selectedNotification) || 'No reason provided.' }}
+              </div>
+            </div>
+
+            <!-- Comment (optional) + Action Buttons -->
+            <ng-container *ngIf="canTakeActionOn(selectedNotification)">
+              <div class="detail-section detail-comment-section">
+                <label class="detail-section-label" for="inboxCommentInput">Comment (optional)</label>
+                <textarea id="inboxCommentInput" [(ngModel)]="rejectReasonText"
+                  placeholder="Add a note for the employee" class="detail-comment-textarea" rows="3"
+                  maxlength="1024"></textarea>
+              </div>
+
+              <div class="detail-footer-actions">
+                <button class="btn-inbox btn-inbox--reject" (click)="rejectRequest(selectedNotification)">
+                  Reject
+                </button>
+                <button class="btn-inbox btn-inbox--primary" (click)="approveRequest(selectedNotification)">
+                  Approve
+                </button>
+              </div>
+            </ng-container>
           </div>
         </ng-container>
 
         <ng-template #noSelectionTemplate>
           <div class="no-selection-placeholder">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              stroke-width="1" class="placeholder-icon">
+              stroke-width="1.2" class="placeholder-icon">
               <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
               <polyline points="22,6 12,13 2,6"></polyline>
             </svg>
             <h3>No request selected</h3>
-            <p>Select a request from the left list to view its complete details.</p>
+            <p>Select a request from the list to view its details.</p>
           </div>
         </ng-template>
-      </div>
-
+      </section>
     </div>
 
-    <!-- Floating Chat / Help Bubble Icon on Bottom Right Corner -->
-    <div
-      class="floating-chat-bubble"
-      [class.is-open]="isChatOpen"
-      role="button"
-      tabindex="0"
-      [attr.aria-expanded]="isChatOpen"
-      [title]="isChatOpen ? 'Close Chat' : 'Help & Feedback'"
-      (click)="toggleChatWindow()"
-      (keydown.enter)="toggleChatWindow()"
+    <!-- Floating Chat / Help Bubble -->
+    <div class="floating-chat-bubble" [class.is-open]="isChatOpen" role="button" tabindex="0"
+      [attr.aria-expanded]="isChatOpen" [title]="isChatOpen ? 'Close Chat' : 'Help & Feedback'"
+      (click)="toggleChatWindow()" (keydown.enter)="toggleChatWindow()"
       (keydown.space)="toggleChatWindow(); $event.preventDefault()">
       <svg *ngIf="!isChatOpen" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"
         style="width: 22px; height: 22px; color: #ffffff;">
@@ -721,6 +342,13 @@
         <line x1="18" y1="6" x2="6" y2="18"></line>
         <line x1="6" y1="6" x2="18" y2="18"></line>
       </svg>
+    </div>
+  </div>
+
+  <!-- Work Log Preview Side Drawer Overlay -->
+  <div class="inbox-preview-backdrop" *ngIf="previewTimesheetData" (click)="closePreview()">
+    <div class="inbox-preview-drawer" (click)="$event.stopPropagation()">
+      <app-timesheet-preview [data]="previewTimesheetData" [onClose]="closePreview"></app-timesheet-preview>
     </div>
   </div>
 </ion-content>

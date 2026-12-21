@@ -34,7 +34,8 @@ import * as ExcelJS from 'exceljs';
     CommonModule,
     IonicModule,
     FormsModule,
-    NotificationEmptyComponent
+    NotificationEmptyComponent,
+    TimesheetPreviewComponent
   ]
 })
 export class InboxPage implements OnInit, OnDestroy {
@@ -42,9 +43,9 @@ export class InboxPage implements OnInit, OnDestroy {
   page = 1;
   limit = 10;
   total = 0;
-  
+
   searchQuery = '';
-  selectedTab = 'Leave';
+  selectedTab = 'All';
   sortField = 'created_at';
   sortOrder: 'ASC' | 'DESC' = 'DESC';
   showViewAll = false;
@@ -52,6 +53,7 @@ export class InboxPage implements OnInit, OnDestroy {
   loading = false;
   showReportsDropdown = false;
   showFilters = false;
+  selectedNotificationIds = new Set<number>();
 
   filterRequestType = '';
   filterStatus = '';
@@ -68,6 +70,7 @@ export class InboxPage implements OnInit, OnDestroy {
   isModalOpen = false;
   isChatOpen = false;
   isChatFullScreen = false;
+  previewTimesheetData: any = null;
   currentUserName = '';
   chatMessages: ChatMessage[] = [];
   chatSessions: ChatSession[] | null = null;
@@ -112,7 +115,7 @@ export class InboxPage implements OnInit, OnDestroy {
     private loadingCtrl: LoadingController,
     private modalCtrl: ModalController,
     private router: Router
-  ) {}
+  ) { }
 
   ngOnInit() {
     this.initRoleAccess();
@@ -131,7 +134,7 @@ export class InboxPage implements OnInit, OnDestroy {
     if (this.isEmployee) {
       this.selectedTab = 'Rejected';
     } else {
-      this.selectedTab = 'Leave';
+      this.selectedTab = 'All';
     }
     this.generateMonthOptions();
     this.loadNotifications();
@@ -142,7 +145,7 @@ export class InboxPage implements OnInit, OnDestroy {
     this.destroy$.next();
     this.destroy$.complete();
     if (this.chatModal) {
-      this.chatModal.dismiss().catch(() => {});
+      this.chatModal.dismiss().catch(() => { });
       this.chatModal = null;
     }
   }
@@ -202,7 +205,7 @@ export class InboxPage implements OnInit, OnDestroy {
     const options = [];
     const now = new Date();
     const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-    
+
     for (let i = 0; i < 12; i++) {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
       const year = d.getFullYear();
@@ -253,6 +256,10 @@ export class InboxPage implements OnInit, OnDestroy {
 
   @HostListener('document:keydown.escape')
   onEscapeKey() {
+    if (this.previewTimesheetData) {
+      this.closePreview();
+      return;
+    }
     if (this.isChatOpen) {
       this.closeChatWindow('minimize');
     }
@@ -330,7 +337,7 @@ export class InboxPage implements OnInit, OnDestroy {
     if (this.chatModal) {
       const modal = this.chatModal;
       this.chatModal = null;
-      await modal.dismiss(null, role).catch(() => {});
+      await modal.dismiss(null, role).catch(() => { });
     }
   }
 
@@ -352,7 +359,7 @@ export class InboxPage implements OnInit, OnDestroy {
       else if (this.filterStatus === 'Rejected') this.selectedTab = 'Rejected';
       else if (this.filterStatus === 'Pending') this.selectedTab = this.getDefaultPendingTab();
     }
-    
+
     this.loadNotifications(null, true);
   }
 
@@ -514,22 +521,22 @@ export class InboxPage implements OnInit, OnDestroy {
     if (hours < 24) return `${hours} hr ago`;
     const days = Math.floor(hours / 24);
     if (days < 30) return `${days} days ago`;
-    
+
     return date.toLocaleDateString();
   }
 
   getRejectionReason(n: InboxNotification): string {
     if (!n) return '';
     const meta = n._parsedMeta || this.getParsedMetadata(n.metadata);
-    const reason = meta.rejection_reason || 
-                   meta.reason || 
-                   meta.remarks || 
-                   meta.rejectionReason || 
-                   meta.validation_remarks ||
-                   (n as any).validation_remarks ||
-                   (n as any).rejection_reason ||
-                   (n as any).leave_rejection_reason ||
-                   '';
+    const reason = meta.rejection_reason ||
+      meta.reason ||
+      meta.remarks ||
+      meta.rejectionReason ||
+      meta.validation_remarks ||
+      (n as any).validation_remarks ||
+      (n as any).rejection_reason ||
+      (n as any).leave_rejection_reason ||
+      '';
     return reason ? String(reason).trim() : '';
   }
 
@@ -562,7 +569,7 @@ export class InboxPage implements OnInit, OnDestroy {
       const cleanDate = String(meta.date).split('T')[0];
       return { start: cleanDate, end: cleanDate };
     }
-    
+
     const desc = notification.description || '';
     const dateRegex = /(\d{4}-\d{2}-\d{2})/g;
     const matches = desc.match(dateRegex);
@@ -586,7 +593,7 @@ export class InboxPage implements OnInit, OnDestroy {
   getFallbackCompOffDate(notification: InboxNotification): string {
     const meta = notification._parsedMeta || this.getParsedMetadata(notification.metadata);
     if (meta.date_worked) return meta.date_worked;
-    
+
     const desc = notification.description || '';
     const dateRegex = /(\d{4}-\d{2}-\d{2})/;
     const match = desc.match(dateRegex);
@@ -596,7 +603,7 @@ export class InboxPage implements OnInit, OnDestroy {
   getFallbackAttendanceDate(notification: InboxNotification): string {
     const meta = notification._parsedMeta || this.getParsedMetadata(notification.metadata);
     if (meta.date) return meta.date;
-    
+
     const desc = notification.description || '';
     const dateRegex = /(\d{4}-\d{2}-\d{2})/;
     const match = desc.match(dateRegex);
@@ -758,6 +765,19 @@ export class InboxPage implements OnInit, OnDestroy {
   selectNotification(notification: InboxNotification) {
     this.selectedNotification = notification;
     this.rejectReasonText = '';
+    if (this.canTakeActionOn(notification)) {
+      if (this.selectedNotificationIds.has(notification.notification_id)) {
+        this.selectedNotificationIds.delete(notification.notification_id);
+      } else {
+        this.selectedNotificationIds.add(notification.notification_id);
+      }
+    }
+    if (notification.is_read === 0) {
+      notification.is_read = 1;
+      this.inboxService.markAsRead(notification.notification_id).subscribe({
+        error: () => {}
+      });
+    }
     if (window.innerWidth <= 768) {
       this.isModalOpen = true;
     }
@@ -898,7 +918,7 @@ export class InboxPage implements OnInit, OnDestroy {
       page: this.page,
       limit: this.limit,
       search: this.searchQuery,
-      tab: this.selectedTab,
+      tab: this.selectedTab === 'All' ? undefined : this.selectedTab,
       month: this.selectedMonth,
       sortField: this.sortField,
       sortOrder: this.sortOrder,
@@ -1031,14 +1051,7 @@ export class InboxPage implements OnInit, OnDestroy {
   }
 
   getDefaultPendingTab(): string {
-    if (this.stats.leaveCount > 0) return 'Leave';
-    if (this.stats.wfhCount > 0) return 'WFH';
-    if (this.stats.remoteCount > 0) return 'Remote';
-    if (this.stats.attendanceCount > 0) return 'Attendance';
-    if (this.stats.compOffCount > 0) return 'CompOff';
-    if (this.stats.timesheetCount > 0) return 'Timesheet';
-    if (this.stats.resignationCount > 0) return 'Resignation';
-    return 'Leave';
+    return 'All';
   }
 
   private getStatKeyForTab(tab: string): string {
@@ -1244,11 +1257,11 @@ export class InboxPage implements OnInit, OnDestroy {
         const year = d.getFullYear();
         formattedDate = `${day}-${month}-${year}`;
       }
-    } catch {}
+    } catch { }
 
-    let empDisplayName = timesheet?.FullName || 
-                         (timesheet?.FirstName ? `${timesheet.FirstName} ${timesheet.LastName || ''}`.trim() : '') || 
-                         notification.employee_name || 'Employee';
+    let empDisplayName = timesheet?.FullName ||
+      (timesheet?.FirstName ? `${timesheet.FirstName} ${timesheet.LastName || ''}`.trim() : '') ||
+      notification.employee_name || 'Employee';
     if (empDisplayName.startsWith('Meerasa ')) {
       empDisplayName = empDisplayName.replace(/^Meerasa\s+/, 'M.');
     }
@@ -1288,8 +1301,8 @@ export class InboxPage implements OnInit, OnDestroy {
       });
     } else {
       const rawNotes = timesheet?.notes || timesheet?.work_description || '';
-      const notesToParse = rawNotes || (notification.description && notification.description.includes('Notes:') 
-        ? notification.description.split('Notes:')[1].trim() 
+      const notesToParse = rawNotes || (notification.description && notification.description.includes('Notes:')
+        ? notification.description.split('Notes:')[1].trim()
         : '');
 
       if (notesToParse && notesToParse.includes('•')) {
@@ -1395,6 +1408,10 @@ export class InboxPage implements OnInit, OnDestroy {
     this.toaster.showSuccess('Timesheet downloaded successfully');
   }
 
+  closePreview = () => {
+    this.previewTimesheetData = null;
+  };
+
   async openTimesheetPreview(notification: InboxNotification) {
     const loading = await this.loadingCtrl.create({
       message: 'Loading work logs...',
@@ -1402,8 +1419,8 @@ export class InboxPage implements OnInit, OnDestroy {
     await loading.present();
 
     this.timesheetService.getTimesheetDetails(notification.request_id).subscribe({
-      next: async (res: any) => {
-        loading.dismiss();
+      next: (res: any) => {
+        loading.dismiss().catch(() => {});
         if (typeof res.hours_breakdown === 'string') {
           try {
             res.hours_breakdown = JSON.parse(res.hours_breakdown);
@@ -1411,15 +1428,13 @@ export class InboxPage implements OnInit, OnDestroy {
             res.hours_breakdown = [];
           }
         }
-        const modal = await this.modalCtrl.create({
-          component: TimesheetPreviewComponent,
-          cssClass: 'side-custom-popup view-work-log',
-          componentProps: { data: res },
-        });
-        await modal.present();
+        if (res && !res.FullName && !res.FirstName && notification.employee_name) {
+          res.FullName = notification.employee_name;
+        }
+        this.previewTimesheetData = res;
       },
       error: (err: any) => {
-        loading.dismiss();
+        loading.dismiss().catch(() => {});
         console.error('Failed to load timesheet details', err);
         this.toaster.showError('Failed to load timesheet details');
       }
@@ -1748,7 +1763,7 @@ export class InboxPage implements OnInit, OnDestroy {
           const year = d.getFullYear();
           formattedDate = `${day}-${month}-${year}`;
         }
-      } catch {}
+      } catch { }
 
       const empId = n.employee_number || `EMP-${n.employee_id}`;
       const empName = n.employee_name || 'N/A';
@@ -1758,8 +1773,8 @@ export class InboxPage implements OnInit, OnDestroy {
       const status = (n.status || 'Pending').toUpperCase();
 
       let breakdownStr = '';
-      const notesToParse = n.description && n.description.includes('Notes:') 
-        ? n.description.split('Notes:')[1].trim() 
+      const notesToParse = n.description && n.description.includes('Notes:')
+        ? n.description.split('Notes:')[1].trim()
         : (n.description || '');
 
       if (notesToParse && notesToParse.includes('•')) {
@@ -1899,8 +1914,8 @@ export class InboxPage implements OnInit, OnDestroy {
   private async executeExportTimesheets(startDate: string, endDate: string) {
     const isSingleDate = startDate === endDate;
     const loading = await this.loadingCtrl.create({
-      message: isSingleDate 
-        ? `Generating team timesheets report for ${startDate}...` 
+      message: isSingleDate
+        ? `Generating team timesheets report for ${startDate}...`
         : `Generating team timesheets report from ${startDate} to ${endDate}...`,
     });
     await loading.present();
@@ -1916,8 +1931,8 @@ export class InboxPage implements OnInit, OnDestroy {
         a.click();
         document.body.removeChild(a);
         window.URL.revokeObjectURL(url);
-        this.toaster.showSuccess(isSingleDate 
-          ? `Team timesheets for ${startDate} downloaded successfully` 
+        this.toaster.showSuccess(isSingleDate
+          ? `Team timesheets for ${startDate} downloaded successfully`
           : 'Team timesheets downloaded successfully');
       },
       error: (err: any) => {
@@ -1927,5 +1942,436 @@ export class InboxPage implements OnInit, OnDestroy {
         this.toaster.showError(msg);
       }
     });
+  }
+
+  // ── NEW INBOX UI HELPERS ──
+
+  get filterPills(): { key: string; label: string; count: number | null }[] {
+    if (this.isEmployee) {
+      return [
+        { key: 'Rejected', label: 'Rejected', count: this.rejectedCount || 0 },
+        { key: 'Archived', label: 'Archived', count: null }
+      ];
+    }
+
+    const pills: { key: string; label: string; count: number | null }[] = [
+      { key: 'All', label: 'All', count: this.stats?.pending ?? this.total ?? 0 },
+      { key: 'Leave', label: 'Leave', count: this.stats?.leaveCount || 0 },
+      { key: 'Timesheet', label: 'Timesheet', count: this.stats?.timesheetCount || 0 },
+      { key: 'WFH', label: 'WFH', count: this.stats?.wfhCount || 0 },
+      { key: 'Attendance', label: 'Regularise', count: this.stats?.attendanceCount || 0 }
+    ];
+
+    if ((this.stats?.remoteCount || 0) > 0) {
+      pills.push({ key: 'Remote', label: 'Remote', count: this.stats.remoteCount });
+    }
+    if ((this.stats?.compOffCount || 0) > 0) {
+      pills.push({ key: 'CompOff', label: 'Comp Off', count: this.stats.compOffCount });
+    }
+    if ((this.stats?.resignationCount || 0) > 0) {
+      pills.push({ key: 'Resignation', label: 'Exit', count: this.stats.resignationCount });
+    }
+    pills.push({ key: 'Archived', label: 'Archived', count: null });
+
+    return pills;
+  }
+
+  getPendingHeaderSubtitle(): string {
+    if (this.isEmployee) {
+      return this.selectedTab === 'Archived' ? 'Your archived requests' : `${this.rejectedCount || 0} rejected requests`;
+    }
+    if (this.selectedTab === 'Archived') {
+      return `${this.total || 0} archived requests`;
+    }
+    const count = this.stats?.pending ?? this.total ?? 0;
+    return `${count} request${count === 1 ? '' : 's'} waiting on you`;
+  }
+
+  toggleSelection(notificationId: number, event: Event) {
+    event.stopPropagation();
+    if (this.selectedNotificationIds.has(notificationId)) {
+      this.selectedNotificationIds.delete(notificationId);
+    } else {
+      this.selectedNotificationIds.add(notificationId);
+    }
+  }
+
+  isSelected(notificationId: number): boolean {
+    return this.selectedNotificationIds.has(notificationId);
+  }
+
+  markAllAsRead() {
+    this.inboxService.markAllAsRead().subscribe({
+      next: () => {
+        this.notifications.forEach(n => (n.is_read = 1));
+        this.toaster.showSuccess('All requests marked as read');
+      },
+      error: () => {
+        this.toaster.showError('Failed to mark requests as read');
+      }
+    });
+  }
+
+  async approveSelected() {
+    const checkedItems = this.notifications.filter(
+      n => this.selectedNotificationIds.has(n.notification_id) && this.canTakeActionOn(n)
+    );
+
+    if (checkedItems.length > 0) {
+      const loading = await this.loadingCtrl.create({
+        message: `Approving ${checkedItems.length} selected request(s)...`
+      });
+      await loading.present();
+
+      let completed = 0;
+      let failed = 0;
+
+      for (const item of checkedItems) {
+        try {
+          await new Promise<void>((resolve) => {
+            const obs$ = this.buildApproveObservable(item, 'Approved via Inbox');
+            if (!obs$) {
+              failed++;
+              resolve();
+              return;
+            }
+            obs$.subscribe({
+              next: () => {
+                completed++;
+                resolve();
+              },
+              error: () => {
+                failed++;
+                resolve();
+              }
+            });
+          });
+        } catch {
+          failed++;
+        }
+      }
+
+      loading.dismiss();
+      this.selectedNotificationIds.clear();
+      if (completed > 0) {
+        this.toaster.showSuccess(`Approved ${completed} request${completed === 1 ? '' : 's'}`);
+      }
+      if (failed > 0) {
+        this.toaster.showWarning(`${failed} request${failed === 1 ? '' : 's'} could not be approved`);
+      }
+      this.loadNotifications(null, true);
+      return;
+    }
+
+    if (this.selectedNotification && this.canTakeActionOn(this.selectedNotification)) {
+      this.approveRequest(this.selectedNotification);
+    } else {
+      this.toaster.showWarning('Select a pending request to approve');
+    }
+  }
+
+  private buildApproveObservable(notification: InboxNotification, remarks: string) {
+    const isWfhRemote = this.isWfhRemoteRequest(notification);
+    if (isWfhRemote || notification.request_type === 'Work From Home' || notification.request_type === 'Remote Login') {
+      return this.leaveRequestService.approveLeave(notification.request_id, remarks);
+    }
+    if (notification.request_type === 'Leave Request') {
+      return this.leaveRequestService.approveLeave(notification.request_id, remarks);
+    }
+    if (notification.request_type === 'Comp Off Request' || notification.request_type === 'Comp Off') {
+      return this.leaveRequestService.approveCompOff(notification.request_id);
+    }
+    if (notification.request_type === 'Timesheet Request') {
+      return this.timesheetService.approveTimesheet(notification.request_id);
+    }
+    if (notification.request_type === 'Resignation Request') {
+      return this.separationService.actionResignation(notification.request_id, {
+        action: 'Approve',
+        remarks
+      });
+    }
+    if (notification.request_type === 'Attendance Regularization') {
+      return this.inboxService.actionAttendanceRegularization({
+        notification_id: notification.notification_id,
+        action: 'Approve',
+        remarks
+      });
+    }
+    return null;
+  }
+
+  async askForChanges(notification: InboxNotification) {
+    const note = this.rejectReasonText?.trim();
+    if (note) {
+      this.rejectReasonText = '';
+      this.executeRejection(notification, `Changes requested: ${note}`);
+      return;
+    }
+
+    const alert = await this.alertCtrl.create({
+      header: 'Ask for changes',
+      message: 'Let the employee know what needs to be updated:',
+      inputs: [
+        {
+          name: 'reason',
+          type: 'textarea',
+          placeholder: 'Describe requested changes...'
+        }
+      ],
+      buttons: [
+        { text: 'Cancel', role: 'cancel' },
+        {
+          text: 'Send',
+          handler: (data) => {
+            if (!data.reason || data.reason.trim() === '') {
+              this.toaster.showWarning('Please enter the requested changes');
+              return false;
+            }
+            this.executeRejection(notification, `Changes requested: ${data.reason.trim()}`);
+            return true;
+          }
+        }
+      ]
+    });
+    await alert.present();
+  }
+
+  getCategoryBadgeLabel(n: InboxNotification | null): string {
+    if (!n) return '';
+    if (this.isWfh(n)) return 'WFH';
+    if (this.isRemote(n)) return 'Remote';
+    switch (n.request_type) {
+      case 'Leave Request':
+        return 'Leave';
+      case 'Timesheet Request':
+        return 'Timesheet';
+      case 'Work From Home':
+        return 'WFH';
+      case 'Remote Login':
+        return 'Remote';
+      case 'Attendance Regularization':
+        return 'Regularise';
+      case 'Comp Off Request':
+      case 'Comp Off':
+        return 'Comp Off';
+      case 'Resignation Request':
+        return 'Exit';
+      default:
+        return n.request_type || 'Request';
+    }
+  }
+
+  getCategoryBadgeClass(n: InboxNotification | null): string {
+    if (!n) return 'badge-default';
+    if (this.isWfh(n)) return 'badge-wfh';
+    if (this.isRemote(n)) return 'badge-remote';
+    switch (n.request_type) {
+      case 'Leave Request':
+        return 'badge-leave';
+      case 'Timesheet Request':
+        return 'badge-timesheet';
+      case 'Work From Home':
+        return 'badge-wfh';
+      case 'Remote Login':
+        return 'badge-remote';
+      case 'Attendance Regularization':
+        return 'badge-regularise';
+      case 'Comp Off Request':
+      case 'Comp Off':
+        return 'badge-compoff';
+      case 'Resignation Request':
+        return 'badge-exit';
+      default:
+        return 'badge-default';
+    }
+  }
+
+  getAvatarColorClass(n: InboxNotification | null): string {
+    if (!n) return 'avatar-leave';
+    if (this.isWfh(n)) return 'avatar-wfh';
+    if (this.isRemote(n)) return 'avatar-remote';
+    switch (n.request_type) {
+      case 'Leave Request':
+        return 'avatar-leave';
+      case 'Timesheet Request':
+        return 'avatar-timesheet';
+      case 'Work From Home':
+        return 'avatar-wfh';
+      case 'Remote Login':
+        return 'avatar-remote';
+      case 'Attendance Regularization':
+        return 'avatar-regularise';
+      case 'Comp Off Request':
+      case 'Comp Off':
+        return 'avatar-compoff';
+      case 'Resignation Request':
+        return 'avatar-exit';
+      default:
+        return 'avatar-leave';
+    }
+  }
+
+  getShortTimeAgo(dateStr: string): string {
+    if (!dateStr) return '';
+    const date = new Date(dateStr);
+    if (isNaN(date.getTime())) return '';
+    const now = new Date();
+    const seconds = Math.floor((now.getTime() - date.getTime()) / 1000);
+    if (seconds < 60) return 'Just now';
+    const minutes = Math.floor(seconds / 60);
+    if (minutes < 60) return `${minutes} min`;
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return `${hours} h`;
+    const days = Math.floor(hours / 24);
+    if (days === 1) return 'Yesterday';
+    if (days < 30) return `${days} days`;
+    return this.formatShortDate(dateStr);
+  }
+
+  formatShortDate(dateStr: string): string {
+    if (!dateStr) return '';
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return dateStr;
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return `${d.getDate()} ${months[d.getMonth()]}`;
+  }
+
+  formatDateRangeCompact(startStr: string, endStr: string): string {
+    if (!startStr) return '';
+    if (!endStr || startStr === endStr) return this.formatShortDate(startStr);
+    const s = new Date(startStr);
+    const e = new Date(endStr);
+    if (isNaN(s.getTime()) || isNaN(e.getTime())) return `${startStr} – ${endStr}`;
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    if (s.getMonth() === e.getMonth() && s.getFullYear() === e.getFullYear()) {
+      return `${s.getDate()}–${e.getDate()} ${months[s.getMonth()]}`;
+    }
+    return `${this.formatShortDate(startStr)} – ${this.formatShortDate(endStr)}`;
+  }
+
+  getCompactSummary(n: InboxNotification): string {
+    const meta = n._parsedMeta || this.getParsedMetadata(n.metadata);
+    if (this.isWfh(n)) {
+      const dates = this.getFallbackLeaveDates(n);
+      const days = meta.total_days || this.getCalculatedDays(n);
+      const range = this.formatDateRangeCompact(dates.start, dates.end);
+      return days > 1 ? `Work from home · ${range} (${days} days)` : `Work from home · ${range}`;
+    }
+    if (this.isRemote(n)) {
+      const dates = this.getFallbackLeaveDates(n);
+      const range = this.formatDateRangeCompact(dates.start, dates.end);
+      return `Remote login · ${range}`;
+    }
+    if (n.request_type === 'Leave Request') {
+      const dates = this.getFallbackLeaveDates(n);
+      const days = meta.total_days || this.getCalculatedDays(n);
+      const leaveName = n.leave_type_name || 'Leave';
+      const range = this.formatDateRangeCompact(dates.start, dates.end);
+      return `${leaveName} · ${range} (${days} ${days === 1 ? 'day' : 'days'})`;
+    }
+    if (n.request_type === 'Timesheet Request') {
+      const hours = meta.total_hours || 8;
+      const period = meta.week_range || (meta.week_start && meta.week_end ? this.formatDateRangeCompact(meta.week_start, meta.week_end) : this.formatShortDate(meta.date || n.created_at));
+      return `Timesheet · ${period} · ${hours}h`;
+    }
+    if (n.request_type === 'Attendance Regularization') {
+      const d = this.getFallbackAttendanceDate(n) || n.created_at;
+      return `Missed clock-out · ${this.formatShortDate(d)}`;
+    }
+    if (n.request_type === 'Comp Off Request' || n.request_type === 'Comp Off') {
+      const d = this.getFallbackCompOffDate(n) || n.created_at;
+      return `Comp Off · ${this.formatShortDate(d)}`;
+    }
+    if (n.request_type === 'Resignation Request') {
+      const lwd = meta.calculated_last_working_date ? this.formatShortDate(meta.calculated_last_working_date) : 'Pending';
+      return `Exit request · LWD ${lwd}`;
+    }
+    return n.title || n.description || '';
+  }
+
+  getDetailSubtitle(n: InboxNotification): string {
+    const meta = n._parsedMeta || this.getParsedMetadata(n.metadata);
+    const parts: string[] = [];
+    const role = (n as any).designation || (n as any).designation_name || meta.designation;
+    if (role) parts.push(role);
+    if (n.department_name) parts.push(n.department_name);
+    if (parts.length === 0 && n.employee_number) parts.push(n.employee_number);
+    if (parts.length === 0) parts.push(this.getDisplayRequestType(n));
+    return parts.join(' · ');
+  }
+
+  getAppliedDateTime(dateStr: string): string {
+    if (!dateStr) return '—';
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return '—';
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const hours = String(d.getHours()).padStart(2, '0');
+    const mins = String(d.getMinutes()).padStart(2, '0');
+    return `${d.getDate()} ${months[d.getMonth()]}, ${hours}:${mins}`;
+  }
+
+  getDetailMetaCards(n: InboxNotification): { label: string; value: string }[] {
+    const meta = n._parsedMeta || this.getParsedMetadata(n.metadata);
+    const applied = this.getAppliedDateTime(n.created_at);
+
+    if (n.request_type === 'Timesheet Request') {
+      const hours = meta.total_hours || 8;
+      const period = meta.week_range || (meta.week_start && meta.week_end ? this.formatDateRangeCompact(meta.week_start, meta.week_end) : this.formatShortDate(meta.date || n.created_at));
+      return [
+        { label: 'Hours logged', value: `${hours} hrs` },
+        { label: 'Period', value: period || '—' },
+        { label: 'Applied', value: applied }
+      ];
+    }
+
+    if (n.request_type === 'Attendance Regularization' && !this.isWfhRemoteRequest(n)) {
+      const date = this.formatShortDate(this.getFallbackAttendanceDate(n) || n.created_at);
+      return [
+        { label: 'Date', value: date || '—' },
+        { label: 'Status', value: n.status || 'Pending' },
+        { label: 'Applied', value: applied }
+      ];
+    }
+
+    if (n.request_type === 'Resignation Request') {
+      const lwd = meta.calculated_last_working_date ? this.formatDate(meta.calculated_last_working_date) : 'TBD';
+      return [
+        { label: 'Last working day', value: lwd },
+        { label: 'Status', value: n.status || 'Pending' },
+        { label: 'Applied', value: applied }
+      ];
+    }
+
+    const days = meta.total_days || this.getCalculatedDays(n) || 1;
+    const balanceVal = meta.balance_after !== undefined && meta.balance_after !== null
+      ? `${meta.balance_after} days`
+      : `${days} ${days === 1 ? 'day' : 'days'}`;
+    const balanceLabel = meta.balance_after !== undefined && meta.balance_after !== null ? 'Balance after' : 'Duration';
+
+    const teamVal = this.loadingTeammates
+      ? 'Checking...'
+      : `${this.teammatesOnLeave.length} teammate${this.teammatesOnLeave.length === 1 ? '' : 's'}`;
+
+    return [
+      { label: balanceLabel, value: balanceVal },
+      { label: 'Team off those days', value: teamVal },
+      { label: 'Applied', value: applied }
+    ];
+  }
+
+  getRequestReason(n: InboxNotification): string {
+    const meta = n._parsedMeta || this.getParsedMetadata(n.metadata);
+    const reason = meta.reason || meta.notes || meta.work_description || n.description;
+    return reason ? String(reason).trim() : 'No additional reason provided.';
+  }
+
+  getConflictBannerText(): string {
+    if (!this.teammatesOnLeave || this.teammatesOnLeave.length === 0) return '';
+    const first = this.teammatesOnLeave[0];
+    const dateStr = first.start_date ? ` on ${this.formatShortDate(first.start_date)}` : '';
+    if (this.teammatesOnLeave.length === 1) {
+      return `${first.employee_name} is also on ${first.leave_type_name || 'leave'}${dateStr}.`;
+    }
+    return `${first.employee_name} and ${this.teammatesOnLeave.length - 1} other teammate${this.teammatesOnLeave.length - 1 > 1 ? 's' : ''} are also on leave during these dates.`;
   }
 }
