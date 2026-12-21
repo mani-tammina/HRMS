@@ -38,17 +38,18 @@ export class AppComponent implements OnInit, OnDestroy {
 
   public appPages = [
     { title: 'Home', url: '/Home', icon: 'home', roles: ['employee', 'manager', 'hr', 'finance', 'networking'] },
-    { title: 'Inbox', url: '/inbox', icon: 'inbox-outline', roles: ['manager', 'hr', 'employee', 'networking'] },
-    { title: 'My Team', url: '/MyTeam', icon: 'team', roles: ['employee', 'manager', 'hr', 'finance', 'networking'] },
-    { title: 'Time Tracking', url: '/administration/time-tracking', icon: 'time-tracking', roles: ['manager', 'hr'] },
     {
       title: 'Job', icon: 'job', roles: ['employee', 'manager', 'hr', 'finance', 'networking'], isExpanded: false, children: [
+        { title: 'Attendance', url: '/Me', icon: 'attendance', roles: ['employee', 'manager', 'hr', 'finance', 'networking'] },
         { title: 'Onboarding', url: '/onboarding', icon: 'onboarding', roles: ['hr'] },
         { title: 'Work Track', url: '/workTrack', icon: 'worktrack', roles: ['employee', 'hr', 'finance', 'networking'] },
         { title: 'Leave', url: '/leaves', icon: 'leave', roles: ['employee', 'manager', 'hr', 'finance', 'networking'] },
         { title: 'Org Tree', url: '/org-tree', icon: 'team', roles: ['employee', 'manager', 'hr', 'finance', 'networking'] }
       ]
     },
+    { title: 'Inbox', url: '/inbox', icon: 'inbox-outline', roles: ['manager', 'hr', 'employee', 'networking'] },
+    { title: 'My Team', url: '/MyTeam', icon: 'team', roles: ['employee', 'manager', 'hr', 'finance', 'networking'] },
+    { title: 'Time Tracking', url: '/administration/time-tracking', icon: 'time-tracking', roles: ['manager', 'hr'] },
     { title: 'Exit Management', url: '/administration/separation', icon: 'leave', roles: ['admin', 'hr', 'manager'] },
     {
       title: 'My Finance', icon: 'admin', roles: ['admin', 'hr', 'employee', 'manager', 'finance', 'networking'], isExpanded: false, children: [

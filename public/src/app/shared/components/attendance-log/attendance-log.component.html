@@ -1,7 +1,13 @@
 <!-- Filters -->
 <div class="row-space-between">
-  <div>
-    <p style="font-weight: bold; color: #334155; font-size: 14px; margin: 0;">{{ getSelectedPeriodLabel() }}</p>
+  <div class="period-heading">
+    <span class="period-icon-badge">
+      <ion-icon name="calendar-outline"></ion-icon>
+    </span>
+    <div class="period-text-stack">
+      <span class="period-eyebrow">Attendance Register</span>
+      <p class="period-title">{{ getSelectedPeriodLabel() }}</p>
+    </div>
   </div>
 
   <div class="filters">
@@ -15,10 +21,9 @@
       </button>
     </div>
 
-    <div class="outline-btns">
-      <button class="btn-secondry active">
-        <ion-icon name="list-outline"></ion-icon>
-      </button>
+    <div class="days-count-pill" *ngIf="currentMonthreport?.length">
+      <ion-icon name="layers-outline"></ion-icon>
+      <span>{{ currentMonthreport.length }} Days</span>
     </div>
   </div>
 </div>
@@ -37,54 +42,75 @@
 
   <!-- Rows -->
   <ion-row *ngFor="let log of currentMonthreport" class="table-row"
-    [ngClass]="{'weekoff-row': log.status === 'weekend', 'holiday-row': log.status === 'holiday', 'leave-row': log.status === 'on-leave', 'leave-pending-row': log.status === 'on-leave' && log.isLeavePending, 'penalty-row': (log.status === 'penalty' || log.status === 'absent' || log.isHalfDayPenalty) && !log.isNoAttendance && !isNoAttendanceEmployee}">
+    [ngClass]="{
+      'weekoff-row': log.status === 'weekend',
+      'holiday-row': log.status === 'holiday',
+      'leave-row': log.status === 'on-leave',
+      'leave-pending-row': log.status === 'on-leave' && log.isLeavePending,
+      'penalty-row': (log.status === 'penalty' || log.status === 'absent' || log.isHalfDayPenalty) && !log.isNoAttendance && !isNoAttendanceEmployee,
+      'late-row': log.status !== 'weekend' && log.status !== 'holiday' && log.status !== 'on-leave' && getArrivalStatus(log) === 'Late Arrival',
+      'regularise-row': log.status !== 'weekend' && log.status !== 'holiday' && log.status !== 'on-leave' && getArrivalStatus(log) === 'regularlise',
+      'ontime-row': log.status !== 'weekend' && log.status !== 'holiday' && log.status !== 'on-leave' && (getArrivalStatus(log) === 'On Time' || getArrivalStatus(log) === 'Present')
+    }">
     <ion-col size="2">
-      {{ log.attendance_date | date:'EEE, dd MMM' }}
-      <ng-container *ngIf="log.status === 'holiday'">
-        <span class="badge-holiday" [title]="log.holidayName || 'Holiday'">HOLIDAY</span>
-      </ng-container>
-      <ng-container *ngIf="log.status === 'on-leave'">
-        <span class="badge-leave" [class.badge-pending]="log.isLeavePending" [title]="log.isLeavePending ? ((log.leaveType || 'Leave') + ' (Pending Approval)') : (log.leaveType || 'Leave')">{{ getLeaveBadgeText(log) }}</span>
-      </ng-container>
-      <ng-container *ngIf="log.status === 'half-day'">
-        <span class="badge-leave"
-          [style.background]="log.isHalfDayPenalty ? '#fee2e2' : (log.isLeavePending ? '#fef3c7' : '#e2e8f0')"
-          [style.color]="log.isHalfDayPenalty ? '#b91c1c' : (log.isLeavePending ? '#b45309' : '#0f172a')"
-          [style.borderColor]="log.isHalfDayPenalty ? '#fca5a5' : (log.isLeavePending ? '#fde68a' : '#cbd5e1')"
-          [title]="log.isHalfDayPenalty ? ((log.leaveType || 'Half Day') + ' + Half-Day Penalty (No Log)') : (log.isLeavePending ? ((log.leaveType || 'Half Day') + ' (Pending Approval)') : (log.leaveType || 'Half Day'))"
-          style="font-weight: 700; border: 1px solid;">
-          {{ getHalfDayNotation(log) }}
-        </span>
-        <span *ngIf="log.isHalfDayPenalty" class="badge-penalty" style="margin-left: 4px;">HALF PENALTY</span>
-      </ng-container>
-      <ng-container *ngIf="log.status === 'weekend'">
-        <span class="badge-woff">W-OFF</span>
-      </ng-container>
-      <ng-container *ngIf="log.status === 'penalty' && !log.isNoAttendance && !isNoAttendanceEmployee">
-        <span class="badge-penalty">PENALTY</span>
-      </ng-container>
-      <ng-container *ngIf="log.status === 'absent' && !log.isNoAttendance && !isNoAttendanceEmployee">
-        <span *ngIf="log.notes === 'LOP' || (log.notes && log.notes.includes('LOP')); else stdAbsent" class="badge-lop">LOP</span>
-        <ng-template #stdAbsent>
-          <span class="badge-absent">ABSENT</span>
-        </ng-template>
-      </ng-container>
+      <div class="date-cell-wrap">
+        <div class="cal-date-box">
+          <span class="cal-day-num">{{ log.attendance_date | date:'dd' }}</span>
+          <span class="cal-month">{{ log.attendance_date | date:'MMM' }}</span>
+        </div>
+        <div class="date-meta-stack">
+          <span class="date-label">{{ log.attendance_date | date:'EEEE' }}</span>
+          <div class="date-badges-row">
+            <ng-container *ngIf="log.status === 'holiday'">
+              <span class="badge-holiday" [title]="log.holidayName || 'Holiday'">HOLIDAY</span>
+            </ng-container>
+            <ng-container *ngIf="log.status === 'on-leave'">
+              <span class="badge-leave" [class.badge-pending]="log.isLeavePending" [title]="log.isLeavePending ? ((log.leaveType || 'Leave') + ' (Pending Approval)') : (log.leaveType || 'Leave')">{{ getLeaveBadgeText(log) }}</span>
+            </ng-container>
+            <ng-container *ngIf="log.status === 'half-day'">
+              <span class="badge-leave"
+                [style.background]="log.isHalfDayPenalty ? '#fee2e2' : (log.isLeavePending ? '#fef3c7' : '#e2e8f0')"
+                [style.color]="log.isHalfDayPenalty ? '#b91c1c' : (log.isLeavePending ? '#b45309' : '#0f172a')"
+                [style.borderColor]="log.isHalfDayPenalty ? '#fca5a5' : (log.isLeavePending ? '#fde68a' : '#cbd5e1')"
+                [title]="log.isHalfDayPenalty ? ((log.leaveType || 'Half Day') + ' + Half-Day Penalty (No Log)') : (log.isLeavePending ? ((log.leaveType || 'Half Day') + ' (Pending Approval)') : (log.leaveType || 'Half Day'))"
+                style="font-weight: 700; border: 1px solid;">
+                {{ getHalfDayNotation(log) }}
+              </span>
+              <span *ngIf="log.isHalfDayPenalty" class="badge-penalty">HALF PENALTY</span>
+            </ng-container>
+            <ng-container *ngIf="log.status === 'weekend'">
+              <span class="badge-woff">W-OFF</span>
+            </ng-container>
+            <ng-container *ngIf="log.status === 'penalty' && !log.isNoAttendance && !isNoAttendanceEmployee">
+              <span class="badge-penalty">PENALTY</span>
+            </ng-container>
+            <ng-container *ngIf="log.status === 'absent' && !log.isNoAttendance && !isNoAttendanceEmployee">
+              <span *ngIf="log.notes === 'LOP' || (log.notes && log.notes.includes('LOP')); else stdAbsent" class="badge-lop">LOP</span>
+              <ng-template #stdAbsent>
+                <span class="badge-absent">ABSENT</span>
+              </ng-template>
+            </ng-container>
+          </div>
+        </div>
+      </div>
     </ion-col>
 
     <ion-col size="10"
       *ngIf="(log.status == 'weekend' || log.status == 'on-leave' || log.status == 'holiday') && log.noLogs"
       class="no-log">
-      <p *ngIf="log.status === 'weekend'" style="color:#333;font-size:11px;font-weight:550;margin:0;">Full day week off
-      </p>
-      <p *ngIf="log.status === 'holiday'"
-        style="color:#047857;font-size:11px;font-weight:600;margin:0;display:flex;align-items:center;gap:6px;">
-        <ion-icon name="sparkles" style="color:#10b981;font-size:13px;"></ion-icon>
-        {{ log.holidayName || 'Holiday' }}
-      </p>
-      <p *ngIf="log.status === 'on-leave'" style="color:#333;font-size:11px;font-weight:550;margin:0;display:flex;align-items:center;gap:6px;">
+      <div *ngIf="log.status === 'weekend'" class="no-log-banner no-log-woff">
+        <ion-icon name="calendar-outline"></ion-icon>
+        <span>Full day week off</span>
+      </div>
+      <div *ngIf="log.status === 'holiday'" class="no-log-banner no-log-holiday">
+        <ion-icon name="sparkles"></ion-icon>
+        <span>{{ log.holidayName || 'Holiday' }}</span>
+      </div>
+      <div *ngIf="log.status === 'on-leave'" class="no-log-banner no-log-leave">
+        <ion-icon name="briefcase-outline"></ion-icon>
         <span>{{ log.leaveType || log.notes || 'Leave' }}</span>
-        <span *ngIf="log.isLeavePending" style="color:#d97706;font-size:10px;font-weight:600;background:#fef3c7;padding:2px 6px;border-radius:4px;border:1px solid #fde68a;">Pending Approval</span>
-      </p>
+        <span *ngIf="log.isLeavePending" class="pending-approval-pill">Pending Approval</span>
+      </div>
     </ion-col>
 
     <ion-col size="3"
@@ -111,51 +137,69 @@
     </ion-col>
     <ion-col size="2"
       *ngIf="!((log.status === 'weekend' || log.status === 'on-leave' || log.status === 'holiday') && log.noLogs)">
-      <div style="display: flex; align-items: center; gap: 8px;">
-        <ion-icon [name]="islogToday(log.attendance_date) ? 'ellipse-outline' : 'ellipse'"
-          style="color:#0EA5E9;font-size:14px;"></ion-icon>
-        <span>{{ formatHours(log.total_work_hours !== undefined && log.total_work_hours !== null ? log.total_work_hours
+      <div class="hours-cell hours-effective">
+        <span class="h-dot h-dot-eff" [class.is-today]="islogToday(log.attendance_date)"></span>
+        <span class="hours-val">{{ formatHours(log.total_work_hours !== undefined && log.total_work_hours !== null ? log.total_work_hours
           : log.effective_hours, log.attendance_date) }}</span>
       </div>
     </ion-col>
     <ion-col size="2"
       *ngIf="!((log.status === 'weekend' || log.status === 'on-leave' || log.status === 'holiday') && log.noLogs)">
-      <div style="display: flex; align-items: center; gap: 8px;">
-        <ion-icon [name]="islogToday(log.attendance_date) ? 'ellipse-outline' : 'ellipse'"
-          style="color:#334155;font-size:14px;"></ion-icon>
-        <span>{{ formatHours(log.gross_hours, log.attendance_date) }}</span>
+      <div class="hours-cell hours-gross">
+        <span class="h-dot h-dot-gross" [class.is-today]="islogToday(log.attendance_date)"></span>
+        <span class="hours-val">{{ formatHours(log.gross_hours, log.attendance_date) }}</span>
       </div>
     </ion-col>
 
     <ion-col size="2"
       *ngIf="!((log.status === 'weekend' || log.status === 'on-leave' || log.status === 'holiday') && log.noLogs)">
-      <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
-        <div style="display: flex; align-items: center; gap: 8px;">
+      <div class="arrival-cell-wrap">
+        <div class="arrival-chip" [ngClass]="{
+          'chip-late': getArrivalStatus(log) === 'Late Arrival',
+          'chip-regularise': getArrivalStatus(log) === 'regularlise',
+          'chip-ontime': getArrivalStatus(log) === 'On Time' || getArrivalStatus(log) === 'Present' || getArrivalStatus(log) === 'Holiday',
+          'chip-penalty': getArrivalStatus(log) === 'Penalty'
+        }">
           <ng-container [ngSwitch]="getArrivalStatus(log)">
-            <ion-icon *ngSwitchCase="'Late Arrival'" name="alarm-outline"
-              style="color:#D97706;font-size:18px;"></ion-icon>
-            <ion-icon *ngSwitchCase="'regularlise'" name="checkmark-circle-outline"
-              style="color:#2dd4bf;font-size:18px;"></ion-icon>
-            <ion-icon *ngSwitchCase="'On Time'" name="checkmark-circle-outline"
-              style="color:#10B981;font-size:18px;"></ion-icon>
-            <ion-icon *ngSwitchCase="'Present'" name="checkmark-circle-outline"
-              style="color:#10B981;font-size:18px;"></ion-icon>
-            <ion-icon *ngSwitchCase="'Penalty'" name="alert-circle-outline"
-              style="color:#EF4444;font-size:18px;"></ion-icon>
-            <ion-icon *ngSwitchCase="'Holiday'" name="sparkles" style="color:#10B981;font-size:16px;"></ion-icon>
-            <ion-icon *ngSwitchCase="'Week Off'" name="calendar-outline"
-              style="color:#64748B;font-size:16px;"></ion-icon>
-            <ion-icon *ngSwitchDefault name="ellipse-outline" style="color:#64748B;font-size:14px;"></ion-icon>
+            <svg *ngSwitchCase="'Late Arrival'" class="arr-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="13" r="8" />
+              <path d="M12 9v4l2.5 1.5" />
+              <path d="M5 3 2 6" />
+              <path d="m22 6-3-3" />
+            </svg>
+            <svg *ngSwitchCase="'regularlise'" class="arr-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9" />
+              <path d="m9 12 2 2 4-4" />
+            </svg>
+            <svg *ngSwitchCase="'On Time'" class="arr-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9" />
+              <path d="m9 12 2 2 4-4" />
+            </svg>
+            <svg *ngSwitchCase="'Present'" class="arr-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9" />
+              <path d="m9 12 2 2 4-4" />
+            </svg>
+            <svg *ngSwitchCase="'Penalty'" class="arr-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9" />
+              <line x1="12" y1="8" x2="12" y2="12" />
+              <line x1="12" y1="16" x2="12.01" y2="16" />
+            </svg>
+            <svg *ngSwitchCase="'Holiday'" class="arr-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m12 3 1.9 5.8h6.1l-4.9 3.6 1.9 5.8-5-3.6-5 3.6 1.9-5.8-4.9-3.6h6.1z" />
+            </svg>
+            <svg *ngSwitchCase="'Week Off'" class="arr-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="18" height="18" rx="2" />
+              <line x1="16" y1="2" x2="16" y2="6" />
+              <line x1="8" y1="2" x2="8" y2="6" />
+              <line x1="3" y1="10" x2="21" y2="10" />
+            </svg>
+            <svg *ngSwitchDefault class="arr-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="8" />
+            </svg>
           </ng-container>
-          <div style="display:flex;flex-direction:column;">
-            <span
-              [style.color]="getArrivalStatus(log) === 'Late Arrival' ? '#D97706' : (getArrivalStatus(log) === 'regularlise' ? '#2dd4bf' : ((getArrivalStatus(log) === 'Holiday' || getArrivalStatus(log) === 'Present' || getArrivalStatus(log) === 'On Time') ? '#047857' : 'inherit'))"
-              style="font-size:13px;font-weight:500;line-height:1;">
-              {{ getArrivalStatus(log) }}
-            </span>
-            <span *ngIf="getLateDuration(log)" style="color:#64748B;font-size:10px;margin-top:2px;">
-              {{ getLateDuration(log) }}
-            </span>
+          <div class="arrival-text-stack">
+            <span class="arrival-status-text">{{ getArrivalStatus(log) }}</span>
+            <span *ngIf="getLateDuration(log)" class="arrival-late-sub">{{ getLateDuration(log) }}</span>
           </div>
         </div>
 
@@ -166,10 +210,11 @@
         </ion-button>
       </div>
     </ion-col>
-    <ion-col size="1"
+    <ion-col size="1" class="log-col"
       *ngIf="!((log.status === 'weekend' || log.status === 'on-leave' || log.status === 'holiday') && log.noLogs)">
       <ion-button class="log-btn" color="primary" style="cursor:pointer" (click)="openLogDetails(log)">
         <img src="../../../../assets/logs.png" alt="logs">
+        <span class="log-btn-lbl">Logs</span>
       </ion-button>
     </ion-col>
   </ion-row>
@@ -216,14 +261,14 @@
               <div *ngFor="let s of group.sessions" class="session-row">
                 <!-- IN Column -->
                 <div class="punch-col in-col">
-                  <span class="punch-arrow in-arrow">&#x2713;</span>
+                  <span class="punch-tag in-tag">IN</span>
                   <span class="punch-time in-time" [class.missing-text]="s.inTime === 'MISSING'">{{ s.inTime }}</span>
                 </div>
 
                 <!-- OUT Column -->
                 <div class="punch-col out-col">
-                  <span class="punch-arrow out-arrow"
-                    [class.missing-arrow]="s.isMissingOut || s.outTime === 'MISSING'">&#x2197;</span>
+                  <span class="punch-tag out-tag"
+                    [class.missing-tag]="s.isMissingOut || s.outTime === 'MISSING'">OUT</span>
                   <span class="punch-time out-time" [class.missing-text]="s.isMissingOut || s.outTime === 'MISSING'">{{
                     s.outTime }}</span>
                 </div>

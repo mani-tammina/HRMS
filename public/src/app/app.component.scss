@@ -37,7 +37,7 @@ ion-split-pane {
 
 // ── Sidebar Background ──
 ion-menu ion-content.sidenav-content {
-  --background: linear-gradient(180deg, #0b1e3f 0%, #071633 65%, #0a2350 100%);
+  --background: linear-gradient(175deg, #0b1e3f 0%, #0f2c63 42%, #153e8a 76%, #1e40af 100%);
   height: 100%;
   position: relative;
 }
@@ -48,9 +48,26 @@ ion-menu ion-content.sidenav-content {
   height: 100%;
   position: relative;
   overflow: hidden;
-  background: linear-gradient(180deg, #0b1e3f 0%, #071633 65%, #0a2350 100%);
+  background: linear-gradient(175deg, #0b1e3f 0%, #0f2c63 42%, #153e8a 76%, #1e40af 100%);
 
-  // Subtle decorative bottom wave glow like the reference image
+  .sidebar-bg-art {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: 225px;
+    object-fit: cover;
+    object-position: bottom center;
+    mix-blend-mode: screen;
+    opacity: 0.48;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 34%, black 100%);
+    mask-image: linear-gradient(to bottom, transparent 0%, black 34%, black 100%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  // Subtle decorative bottom wave glow
   &::after {
     content: '';
     position: absolute;
@@ -67,11 +84,11 @@ ion-menu ion-content.sidenav-content {
 /* ── Curved Sidebar Edge Toggle Button ── */
 .sidebar-curve-toggle {
   position: fixed;
-  top: 46px;
+  top: 13px;
   left: 235px;
   z-index: 250;
   width: 24px;
-  height: 64px;
+  height: 60px;
   padding: 0;
   border: none;
   outline: none;
@@ -89,10 +106,10 @@ ion-menu ion-content.sidenav-content {
   }
 
   &.collapsed {
-    left: 71px;
+    left: 70px;
 
     .curve-chevron-svg {
-      transform: rotate(180deg);
+      transform: translate(-60%, -50%) rotate(180deg);
     }
   }
 
@@ -103,13 +120,21 @@ ion-menu ion-content.sidenav-content {
     height: 100%;
     filter: drop-shadow(3px 2px 6px rgba(7, 22, 51, 0.22));
     transition: filter 0.2s ease;
+    left: -1px;
+
+    path:first-child {
+      fill: #0b1e3f;
+    }
   }
 
   .curve-chevron-svg {
-    position: relative;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-60%, -50%);
     z-index: 1;
     color: #e2e8f0;
-    margin-left: -3px;
+    pointer-events: none;
     transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1), color 0.2s ease;
   }
 
@@ -352,6 +377,10 @@ ion-menu ion-content.sidenav-content {
 }
 
 .side-menu-container.collapsed {
+  .sidebar-bg-art {
+    opacity: 0.2;
+  }
+
   .side-menu-list {
     padding: 14px 0 14px 10px;
   }
@@ -407,6 +436,13 @@ ion-menu ion-content.sidenav-content {
       padding: 0 10px;
       border-radius: 8px;
 
+      &::before,
+      &::after {
+        display: none !important;
+        content: none !important;
+        opacity: 0 !important;
+      }
+
       .row-left {
         gap: 10px;
 
@@ -430,9 +466,17 @@ ion-menu ion-content.sidenav-content {
         background: #ffffff;
       }
 
+      &:focus-visible,
       &.selected {
         background: rgba(59, 130, 246, 0.26);
         box-shadow: none;
+        border-radius: 8px;
+
+        &::before,
+        &::after {
+          display: none !important;
+          opacity: 0 !important;
+        }
 
         .sub-dot {
           background: #60a5fa;

@@ -20,8 +20,7 @@
     [class.is-authenticated]="!isLoginPage && !isServerErrorPage" [class.sidebar-collapsed]="!isSidebarOpen">
     <!-- CURVED SIDEBAR EDGE TOGGLE BUTTON -->
     <button type="button" class="sidebar-curve-toggle" *ngIf="showMenu" (click)="toggleSidebar()"
-      [class.collapsed]="!isSidebarOpen"
-      [attr.aria-label]="isSidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'"
+      [class.collapsed]="!isSidebarOpen" [attr.aria-label]="isSidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'"
       [title]="isSidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'">
       <svg class="curve-ear-svg" viewBox="0 0 24 64" width="24" height="64" aria-hidden="true">
         <path d="M0,0 C0,14 22,18 22,32 C22,46 0,50 0,64 Z" fill="#0a1c3c" />
@@ -39,6 +38,7 @@
       *ngIf="showMenu">
       <ion-content class="sidenav-content" [scrollY]="false">
         <div class="sidebar-shell">
+          <img src="assets/sidenav-bg-art.jpg" class="sidebar-bg-art" alt="" aria-hidden="true" />
           <!-- BRAND HEADER INSIDE SIDEBAR -->
           <div class="sidebar-brand" routerLink="/Home">
             <div class="brand-logo-wrap">
