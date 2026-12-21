@@ -298,7 +298,7 @@
     </div>
 
     <!-- â•â•â• ROW 2: Quick Links | Announcements â•â•â• -->
-    <div class="dashboard-grid-row row-links-announce">
+    <div class="dashboard-grid-row row-links-announce" [class.two-cols-row]="!isWorkTrackEligible">
 
       <!-- Quick Links -->
       <div class="dash-card white-card quick-links-card">
@@ -391,7 +391,7 @@
       </div>
 
       <!-- Work Report Monthly Summary (Center of Attraction) -->
-      <div class="dash-card white-card work-summary-hero-card">
+      <div class="dash-card white-card work-summary-hero-card" *ngIf="isWorkTrackEligible">
         <div class="ws-header-banner">
           <div class="ws-header-left">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"

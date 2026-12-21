@@ -316,6 +316,10 @@
 .row-links-announce {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: stretch;
+
+  &.two-cols-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .row-two-cols {

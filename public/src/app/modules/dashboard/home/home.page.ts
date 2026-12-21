@@ -14,6 +14,7 @@ import { LeavePlanService } from '../../../core/services/leave-plans.service';
 import { DashboardService } from '../../../core/services/dashboard.service';
 import { HolidayService } from '../../../core/services/holiday.service';
 import { TimesheetService } from '../../../core/services/timesheet.service';
+import { ProjectService } from '../../../core/services/project.service';
 
 @Component({
   selector: 'app-home',
@@ -56,6 +57,8 @@ export class HomePage implements OnInit, OnDestroy {
   env: string = '';
   leaveCards: any[] = [];
   userDesignation: string | null = null;
+  userDepartmentId: number | null = null;
+  workTrackDepartmentIds: number[] = [];
   leaveCodeIdMap: any = {};
   todayAttendance: any = null;
   weeklyGrossHours: string = '0h 0m';
@@ -162,6 +165,7 @@ export class HomePage implements OnInit, OnDestroy {
     private dashboardService: DashboardService,
     private holidayService: HolidayService,
     private timesheetService: TimesheetService,
+    private projectService: ProjectService,
     private cdr: ChangeDetectorRef
   ) { }
 
@@ -179,6 +183,14 @@ export class HomePage implements OnInit, OnDestroy {
     this.loadTeamStatusToday();
     this.loadUpcomingHolidays();
     this.loadWorkReportMonthlySummary();
+
+    this.projectService.workTrackDepartments$.pipe(takeUntil(this.destroy$)).subscribe(ids => {
+      if (ids !== null) {
+        this.workTrackDepartmentIds = ids;
+        this.cdr.detectChanges();
+      }
+    });
+    this.projectService.getWorkTrackDepartments().pipe(takeUntil(this.destroy$)).subscribe();
 
     const year = new Date().getFullYear();
     const month = new Date().getMonth() + 1;
@@ -326,6 +338,8 @@ export class HomePage implements OnInit, OnDestroy {
       if (emp) {
         this.currentEmployee = emp;
         this.userDesignation = emp.designation_name || emp.designation || null;
+        const deptId = emp.DepartmentId ?? emp.department_id ?? null;
+        this.userDepartmentId = deptId !== null ? Number(deptId) : null;
         this.cdr.detectChanges();
       }
     });
@@ -347,6 +361,14 @@ export class HomePage implements OnInit, OnDestroy {
     this.loadTeamStatusToday();
     this.loadUpcomingHolidays();
     this.loadWorkReportMonthlySummary();
+
+    this.projectService.workTrackDepartments$.pipe(takeUntil(this.destroy$)).subscribe(ids => {
+      if (ids !== null) {
+        this.workTrackDepartmentIds = ids;
+        this.cdr.detectChanges();
+      }
+    });
+    this.projectService.getWorkTrackDepartments().pipe(takeUntil(this.destroy$)).subscribe();
     this.refreshAttendanceState();
   }
 
@@ -667,6 +689,8 @@ export class HomePage implements OnInit, OnDestroy {
       next: (res: any) => {
         this.currentEmployee = res;
         this.userDesignation = res.designation_name || res.designation || null;
+        const deptId = res?.DepartmentId ?? res?.department_id ?? null;
+        this.userDepartmentId = deptId !== null ? Number(deptId) : null;
         this.cdr.detectChanges();
       },
       error: () => { this.currentEmployee = null; }
@@ -978,6 +1002,13 @@ export class HomePage implements OnInit, OnDestroy {
 
         isCEO(): boolean {
           return this.currentEmployee?.designation_name?.toLowerCase() === 'ceo';
+        }
+
+        get isWorkTrackEligible(): boolean {
+          if (this.isCEO()) return false;
+          if (this.userDesignation?.toLowerCase().includes('management')) return false;
+          if (!this.userDepartmentId || !this.workTrackDepartmentIds.length) return false;
+          return this.workTrackDepartmentIds.includes(Number(this.userDepartmentId));
         }
 
         trackById(index: number, item: any) {
