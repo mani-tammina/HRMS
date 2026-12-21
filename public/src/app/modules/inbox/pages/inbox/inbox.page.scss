@@ -397,7 +397,7 @@
         background: vars.$color-primary-xlight;
       }
 
-      input:checked+.custom-check-box {
+      input:checked + .custom-check-box {
         background: vars.$color-primary;
         border-color: vars.$color-primary;
         box-shadow: 0 2px 6px rgba(31, 116, 187, 0.28);
