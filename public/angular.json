@@ -30,6 +30,7 @@
             "sourceMap": false,
             "assets": [
               "src/web.config",
+              "src/502.html",
               {
                 "glob": "**/*",
                 "input": "src/assets",
@@ -130,6 +131,7 @@
             "inlineStyleLanguage": "scss",
             "assets": [
               "src/web.config",
+              "src/502.html",
               {
                 "glob": "**/*",
                 "input": "src/assets",
