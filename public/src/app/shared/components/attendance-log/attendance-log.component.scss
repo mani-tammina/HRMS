@@ -333,67 +333,37 @@
 .table-row.holiday-row .cal-date-box {
   background: #ecfdf5;
   border-color: #a7f3d0;
-
-  .cal-day-num {
-    color: #065f46;
-  }
-
-  .cal-month {
-    color: #059669;
-  }
+  .cal-day-num { color: #065f46; }
+  .cal-month { color: #059669; }
 }
 
 .table-row.late-row .cal-date-box,
 .table-row.leave-pending-row .cal-date-box {
   background: #fffbeb;
   border-color: #fde68a;
-
-  .cal-day-num {
-    color: #92400e;
-  }
-
-  .cal-month {
-    color: #d97706;
-  }
+  .cal-day-num { color: #92400e; }
+  .cal-month { color: #d97706; }
 }
 
 .table-row.regularise-row .cal-date-box {
   background: #f0fdfa;
   border-color: #99f6e4;
-
-  .cal-day-num {
-    color: #115e59;
-  }
-
-  .cal-month {
-    color: #0d9488;
-  }
+  .cal-day-num { color: #115e59; }
+  .cal-month { color: #0d9488; }
 }
 
 .table-row.leave-row .cal-date-box {
   background: #eff6ff;
   border-color: #bfdbfe;
-
-  .cal-day-num {
-    color: #1e40af;
-  }
-
-  .cal-month {
-    color: #1F74BB;
-  }
+  .cal-day-num { color: #1e40af; }
+  .cal-month { color: #1F74BB; }
 }
 
 .table-row.penalty-row .cal-date-box {
   background: #fef2f2;
   border-color: #fecaca;
-
-  .cal-day-num {
-    color: #991b1b;
-  }
-
-  .cal-month {
-    color: #dc2626;
-  }
+  .cal-day-num { color: #991b1b; }
+  .cal-month { color: #dc2626; }
 }
 
 .badge-holiday,
