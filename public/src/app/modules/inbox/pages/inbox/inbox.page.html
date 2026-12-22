@@ -223,21 +223,65 @@
 
             <!-- 3-Column Metadata Boxes -->
             <div class="detail-meta-grid">
-              <div class="meta-stat-box" *ngFor="let card of getDetailMetaCards(selectedNotification)">
-                <span class="meta-stat-label">{{ card.label }}</span>
-                <span class="meta-stat-value">{{ card.value }}</span>
+              <div class="meta-stat-box" *ngFor="let card of getDetailMetaCards(selectedNotification); let i = index">
+                <div class="meta-stat-icon" [class.icon-blue]="i === 0" [class.icon-indigo]="i === 1"
+                  [class.icon-emerald]="i === 2">
+                  <!-- Duration / Hours / Type -->
+                  <svg *ngIf="i === 0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <polyline points="12 6 12 12 16 14"></polyline>
+                  </svg>
+                  <!-- Team / Period / Status -->
+                  <svg *ngIf="i === 1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                    <circle cx="9" cy="7" r="4"></circle>
+                    <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                  </svg>
+                  <!-- Applied -->
+                  <svg *ngIf="i === 2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                    <line x1="16" y1="2" x2="16" y2="6"></line>
+                    <line x1="8" y1="2" x2="8" y2="6"></line>
+                    <line x1="3" y1="10" x2="21" y2="10"></line>
+                  </svg>
+                </div>
+                <div class="meta-stat-text">
+                  <span class="meta-stat-label">{{ card.label }}</span>
+                  <span class="meta-stat-value">{{ card.value }}</span>
+                </div>
               </div>
             </div>
 
             <!-- Reason Section -->
             <div class="detail-section" *ngIf="selectedNotification.request_type !== 'Timesheet Request'">
-              <h4 class="detail-section-label">Reason</h4>
-              <p class="detail-reason-text">{{ getRequestReason(selectedNotification) }}</p>
+              <h4 class="detail-section-label">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="section-label-icon">
+                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                </svg>
+                Reason
+              </h4>
+              <div class="detail-reason-box">
+                <p class="detail-reason-text">{{ getRequestReason(selectedNotification) }}</p>
+              </div>
             </div>
 
             <!-- Teammate Conflict Banner -->
             <div class="conflict-alert-banner"
               *ngIf="selectedNotification.request_type !== 'Timesheet Request' && !loadingTeammates && teammatesOnLeave.length > 0">
+              <div class="conflict-icon-badge">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z">
+                  </path>
+                  <line x1="12" y1="9" x2="12" y2="13"></line>
+                  <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                </svg>
+              </div>
               <span>{{ getConflictBannerText() }}</span>
             </div>
 
