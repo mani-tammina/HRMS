@@ -351,6 +351,9 @@ export class OverridePtEsiTdsLwfPage implements OnInit {
     this.empSearch = '';
     this.empDropdownOpen = false;
     this.showAddModal = true;
+    if (this.workingEmployees.length === 0 && !this.isLoadingEmployees) {
+      this.loadWorkingEmployees();
+    }
   }
 
   openEditModal(record: StatutoryOverrideRecord) {
@@ -520,17 +523,67 @@ export class OverridePtEsiTdsLwfPage implements OnInit {
       .get<any>(`${this.apiUrl}/api/payroll/v2/salaries-on-hold-arrears?month=${this.selectedMonth}`)
       .subscribe({
         next: res => {
-          this.isLoadingEmployees = false;
-          if (res && res.success && Array.isArray(res.employees)) {
-            this.workingEmployees = res.employees;
+          const list = res?.employees || res?.data?.employees || (Array.isArray(res?.data) ? res.data : []);
+          if (Array.isArray(list) && list.length > 0) {
+            this.isLoadingEmployees = false;
+            this.workingEmployees = list;
             this.enrichEmployeesWithStatutoryData();
+          } else {
+            this.loadEmployeesFromPayrollPreview();
           }
         },
         error: err => {
-          this.isLoadingEmployees = false;
-          console.warn('Could not load employees list:', err);
+          console.warn('Could not load employees from salaries-on-hold-arrears, falling back to payroll preview:', err);
+          this.loadEmployeesFromPayrollPreview();
         }
       });
+  }
+
+  private loadEmployeesFromPayrollPreview() {
+    const [yStr, mStr] = (this.selectedMonth || '2026-11').split('-');
+    const previewYear = parseInt(yStr, 10) || 2026;
+    const previewMonth = parseInt(mStr, 10) || 11;
+
+    this.payrollApi.previewPayroll({ year: previewYear, month: previewMonth, limit: 500 }).subscribe({
+      next: res => {
+        this.isLoadingEmployees = false;
+        const previewList = res?.data?.detailedPreview;
+        if (Array.isArray(previewList) && previewList.length > 0) {
+          this.workingEmployees = previewList.map((p: any) => {
+            const firstLast = `${p.FirstName || p.first_name || ''} ${p.LastName || p.last_name || ''}`.trim();
+            const empName =
+              p.employee_name ||
+              p.full_name ||
+              p.FullName ||
+              p.name ||
+              firstLast ||
+              p.employee_number ||
+              p.employee_code ||
+              '';
+            return {
+              id: p.employee_id || p.id || 0,
+              employee_code: p.employee_number || p.employee_code || '',
+              employee_name: empName,
+              department: p.department || p.department_name || '',
+              designation: p.designation || p.designation_name || '',
+              monthly_salary: Number(p.total_earnings ?? p.monthly_gross ?? 0) || 0,
+              annual_ctc: Number(p.annual_ctc ?? 0) || 0,
+              regular_pt: Number(p.professional_tax ?? 0) || 0,
+              regular_tds: Number(p.tds ?? 0) || 0,
+              regular_esi_employee: Number(p.esi_employee ?? 0) || 0,
+              regular_esi_employer: Number(p.esi_employer ?? 0) || 0,
+              regular_lwf_employee: Number(p.lwf_employee ?? 0) || 0,
+              regular_lwf_employer: Number(p.lwf_employer ?? 0) || 0
+            };
+          });
+          this.enrichEmployeesWithStatutoryData();
+        }
+      },
+      error: err => {
+        this.isLoadingEmployees = false;
+        console.warn('Could not load employees from payroll preview:', err);
+      }
+    });
   }
 
   private enrichEmployeesWithStatutoryData() {

@@ -6,7 +6,12 @@ import { EmployeeService } from '../../../core/services/employee.service';
 import { PayrollService } from '../../../core/services/payroll.service';
 import { PayrollApiService } from '../../../core/services/payroll-api.service';
 import { AttendanceApiService } from '../../../core/services/attendance-api.service';
-import { getAnnualProfTaxFromCtc, isProfTaxCodeOrName } from '../../../core/utils/payroll-tax.util';
+import {
+  getAnnualProfTaxFromCtc,
+  getMonthlyProfTaxFromCtc,
+  getMonthlyProfTaxFromRemuneration,
+  isProfTaxCodeOrName
+} from '../../../core/utils/payroll-tax.util';
 import html2pdf from 'html2pdf.js';
 
 @Component({
@@ -17,6 +22,8 @@ import html2pdf from 'html2pdf.js';
 })
 export class PayslipsPage implements OnInit, OnDestroy {
   private destroy$ = new Subject<void>();
+  private cancelPayslipFetch$ = new Subject<void>();
+  private activePayslipRequestId = 0;
 
   currentTab: string = 'payslips';
   currentEmployee: any;
@@ -208,6 +215,9 @@ export class PayslipsPage implements OnInit, OnDestroy {
   }
 
   fetchPayslipData(employeeId: number, monthStr: string) {
+    // Cancel any in-flight payslip/attendance requests from a previous month selection
+    this.cancelPayslipFetch$.next();
+    const requestId = ++this.activePayslipRequestId;
     this.loading = true;
 
     const [yearStr, monthStrPart] = monthStr.split('-');
@@ -224,8 +234,9 @@ export class PayslipsPage implements OnInit, OnDestroy {
       ? this.attendanceApi.getMonthlyReport({ startDate, endDate, month, year })
       : this.attendanceApi.getEmployeeReport(employeeId, { startDate, endDate, month, year });
 
-    reportObservable.pipe(takeUntil(this.destroy$)).subscribe({
+    reportObservable.pipe(takeUntil(this.cancelPayslipFetch$), takeUntil(this.destroy$)).subscribe({
       next: (attRes: any) => {
+        if (requestId !== this.activePayslipRequestId) return;
         if (attRes?.summary) {
           this.lopDays = Number(attRes.summary.lop_days ?? 0);
           this.actualPayableDays = Number(attRes.summary.present_days ?? 0);
@@ -238,8 +249,12 @@ export class PayslipsPage implements OnInit, OnDestroy {
       }
     });
 
-    this.payrollApi.getEmployeeRunStatus(employeeId, monthStr).pipe(takeUntil(this.destroy$)).subscribe({
+    this.payrollApi.getEmployeeRunStatus(employeeId, monthStr).pipe(
+      takeUntil(this.cancelPayslipFetch$),
+      takeUntil(this.destroy$)
+    ).subscribe({
       next: (res: any) => {
+        if (requestId !== this.activePayslipRequestId) return;
         if (res.success && res.data) {
           const data = res.data;
 
@@ -267,6 +282,7 @@ export class PayslipsPage implements OnInit, OnDestroy {
         this.loading = false;
       },
       error: () => {
+        if (requestId !== this.activePayslipRequestId) return;
         this.isPayslipGenerated = false;
         this.loading = false;
       }
@@ -339,34 +355,71 @@ export class PayslipsPage implements OnInit, OnDestroy {
       }
     });
 
-    // 2. Map components to UI, adding total Employer and PT to Special Allowance
+    // 2. First pass for Earnings so we know exact paid & actual remuneration
     components.forEach(c => {
       const code = (c.component_code || '').toUpperCase();
       const name = c.component_name;
       const type = (c.component_type || '').toUpperCase();
+      const isER = code.includes('EMPLOYER') || code.includes('EMPLOYEER') || code.includes('_ER') || (name || '').toUpperCase().includes('EMPLOYER');
+      if (isER || type !== 'EARNING') return;
+
+      const paidAmt = Math.round(Number(c.value || 0));
+      const actualAmt = Math.round(Number(c.full_value || 0));
+      this.earnings.push({ name, actual: actualAmt, paid: paidAmt, isER });
+      this.totalEarnings += paidAmt;
+      this.totalActualEarnings += actualAmt;
+    });
+
+    const annualCtc = Number(contract?.annual_ctc || 0);
+    const fullMonthlyGross = Number(monthlyGross || 0) || (annualCtc > 0 ? annualCtc / 12 : 0);
+    const prorationFactor =
+      this.totalWorkingDays > 0 && this.daysPayable < this.totalWorkingDays
+        ? Math.max(0, this.daysPayable) / this.totalWorkingDays
+        : 1;
+    const proratedRemuneration = fullMonthlyGross * prorationFactor;
+
+    const effectivePaidRemuneration = this.totalEarnings > 0 ? this.totalEarnings : proratedRemuneration;
+    const effectiveActualRemuneration = this.totalActualEarnings > 0 ? this.totalActualEarnings : fullMonthlyGross;
+
+    const slabActualPt = effectiveActualRemuneration > 0
+      ? getMonthlyProfTaxFromRemuneration(effectiveActualRemuneration)
+      : getMonthlyProfTaxFromCtc(annualCtc);
+    const slabPaidPt = this.daysPayable <= 0 && this.totalEarnings <= 0
+      ? 0
+      : effectivePaidRemuneration > 0
+        ? getMonthlyProfTaxFromRemuneration(effectivePaidRemuneration)
+        : getMonthlyProfTaxFromCtc(annualCtc);
+
+    // 3. Map Deductions & Taxes
+    components.forEach(c => {
+      const code = (c.component_code || '').toUpperCase();
+      const name = c.component_name;
+      const type = (c.component_type || '').toUpperCase();
+      const isER = code.includes('EMPLOYER') || code.includes('EMPLOYEER') || code.includes('_ER') || (name || '').toUpperCase().includes('EMPLOYER');
+      if (isER || type === 'EARNING') return;
+
       let paidAmt = Math.round(Number(c.value || 0));
       let actualAmt = Math.round(Number(c.full_value || 0));
-      const isER = code.includes('EMPLOYER') || code.includes('EMPLOYEER') || code.includes('_ER') || (name || '').toUpperCase().includes('EMPLOYER');
+      const isPt = isProfTaxCodeOrName(code, name);
 
-      // Add total Employer and PT to Special Allowance if this is the Special Allowance component
-      const isSpecial = code === 'SPECIAL' || (name || '').toUpperCase().includes('SPECIAL ALLOWANCE');
-      // NOTE: Removed manual addition of employer/pt here as per user request to match backend API exactly.
+      if (isPt) {
+        if (actualAmt === 0 && slabActualPt > 0) {
+          actualAmt = slabActualPt;
+        }
+        if (paidAmt === 0 && slabPaidPt > 0) {
+          paidAmt = slabPaidPt;
+        }
+      }
 
       const compObj = { name, actual: actualAmt, paid: paidAmt, isER };
 
-      if (isER) return;
-
-      if (type === 'EARNING') {
-        this.earnings.push(compObj);
-        this.totalEarnings += paidAmt;
-        this.totalActualEarnings += actualAmt;
-      } else if (type === 'DEDUCTION') {
-        if (code.includes('TAX') || code.includes('TDS') || (name || '').toUpperCase().includes('TAX')) {
+      if (type === 'DEDUCTION' || type === 'TAX' || type === 'STATUTORY' || isPt) {
+        if (isPt || code.includes('TAX') || code.includes('TDS') || (name || '').toUpperCase().includes('TAX')) {
           this.taxes.push(compObj);
           this.totalTaxes += paidAmt;
           this.totalActualTaxes += actualAmt;
-          if (code.includes('PROF_TAX') || code.includes('PT')) this.professionalTaxAmount = actualAmt * 12;
-        } else {
+          if (isPt) this.professionalTaxAmount = actualAmt * 12;
+        } else if (type === 'DEDUCTION') {
           this.contributions.push(compObj);
           this.totalContributions += paidAmt;
           this.totalActualContributions += actualAmt;
@@ -603,6 +656,8 @@ export class PayslipsPage implements OnInit, OnDestroy {
   }
 
   ngOnDestroy() {
+    this.cancelPayslipFetch$.next();
+    this.cancelPayslipFetch$.complete();
     this.destroy$.next();
     this.destroy$.complete();
   }
