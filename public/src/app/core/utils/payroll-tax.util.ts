@@ -142,6 +142,7 @@ export function applyAnnualCtcProfTaxToPreview(employees: any[]): any[] {
         fullMonthlyEsiEr = 0;
       } else {
         const pfErComp = comps.find((c: any) => isEmployerPfCodeOrName(c.code, c.name));
+
         const monthlyPfEr = Number(
           emp.pf_employer !== undefined && emp.pf_employer !== null && emp.pf_employer !== 0
             ? emp.pf_employer
