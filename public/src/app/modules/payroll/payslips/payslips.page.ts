@@ -349,6 +349,9 @@ export class PayslipsPage implements OnInit, OnDestroy {
     let prevEsiEeActual = 0;
     let hasEsiField = false;
 
+    let prevPfEePaid = 0;
+    let prevPfEeActual = 0;
+
     components.forEach(c => {
       const code = (c.component_code || '').toUpperCase();
       const name = (c.component_name || '').toUpperCase();
@@ -357,20 +360,23 @@ export class PayslipsPage implements OnInit, OnDestroy {
       if (isER) {
         totalEmployerPaid += Number(c.value || 0);
         totalEmployerActual += Number(c.full_value || 0);
-        if (code.includes('PF') || name.includes('PF')) {
+        if (code.includes('PF') || code.includes('PROVIDENT') || name.includes('PF') || name.includes('PROVIDENT')) {
           this.employerPfAmount = Number(c.full_value || 0) * 12;
         }
       }
-      if (isEmployerPfCodeOrName(code, name)) {
+      if (isEmployerPfCodeOrName(code, name) || (isER && (code.includes('PF') || code.includes('PROVIDENT') || name.includes('PF') || name.includes('PROVIDENT')))) {
         prevPfErPaid = Number(c.value || 0);
         prevPfErActual = Number(c.full_value || 0);
+      } else if (!isER && (code.includes('PF') || code.includes('PROVIDENT') || name.includes('PF') || name.includes('PROVIDENT'))) {
+        prevPfEePaid = Number(c.value || 0);
+        prevPfEeActual = Number(c.full_value || 0);
       }
-      if (isEsiEmployerCodeOrName(code, name)) {
+      if (isEsiEmployerCodeOrName(code, name) || (isER && (code.includes('ESI') || name.includes('ESI')))) {
         hasEsiField = true;
         prevEsiErPaid = Number(c.value || 0);
         prevEsiErActual = Number(c.full_value || 0);
       }
-      if (isEsiEmployeeCodeOrName(code, name)) {
+      if (isEsiEmployeeCodeOrName(code, name) || (!isER && (code.includes('ESI') || name.includes('ESI') || name.includes('EMPLOYEE STATE INSURANCE')))) {
         hasEsiField = true;
         prevEsiEePaid = Number(c.value || 0);
         prevEsiEeActual = Number(c.full_value || 0);
@@ -394,16 +400,16 @@ export class PayslipsPage implements OnInit, OnDestroy {
     let nextEsiEePaid = prevEsiEePaid;
     let nextEsiEeActual = prevEsiEeActual;
     let saDeltaPaid = 0;
-    let saDeltaActual = 0;
 
     if (hasEsiField && fullMonthlyCtc > 0 && (prevEsiErActual > 0 || prevEsiEeActual > 0 || prevEsiErPaid > 0 || prevEsiEePaid > 0 || fullMonthlyCtc <= 22000)) {
       if (prorationFactor <= 0) {
         nextEsiErPaid = 0;
         nextEsiEePaid = 0;
       } else {
-        const fullPfEr = prevPfErActual > 0
-          ? prevPfErActual
-          : (prorationFactor < 1 && prevPfErPaid > 0 ? Math.round(prevPfErPaid / prorationFactor) : prevPfErPaid);
+        const rawPfEr = prevPfErActual > 0 ? prevPfErActual : (prevPfErPaid > 0 ? prevPfErPaid : (prevPfEeActual > 0 ? prevPfEeActual : prevPfEePaid));
+        const fullPfEr = prorationFactor < 1 && prevPfErActual <= 0 && prevPfEeActual <= 0 && rawPfEr > 0
+          ? Math.round(rawPfEr / prorationFactor)
+          : rawPfEr;
         const fullMonthlyEsiEr = getMonthlyEsiEmployer(fullMonthlyCtc, fullPfEr);
         const fullMonthlyEsiEe = getMonthlyEsiEmployee(fullMonthlyCtc, fullPfEr, fullMonthlyEsiEr);
 
@@ -417,7 +423,6 @@ export class PayslipsPage implements OnInit, OnDestroy {
             ? Math.ceil(prevEsiErPaid * prorationFactor)
             : prevEsiErPaid;
         saDeltaPaid = Math.round(effectivePrevEsiErPaid - nextEsiErPaid);
-        saDeltaActual = Math.round(prevEsiErActual - nextEsiErActual);
       }
     }
 
@@ -430,11 +435,10 @@ export class PayslipsPage implements OnInit, OnDestroy {
       if (isER || type !== 'EARNING') return;
 
       let paidAmt = Math.round(Number(c.value || 0));
-      let actualAmt = Math.round(Number(c.full_value || 0));
+      const actualAmt = Math.round(Number(c.full_value || 0));
       const isSpecial = code === 'SPECIAL' || code === 'SA' || code === 'SPECIAL_ALLOWANCE' || (name || '').toUpperCase().includes('SPECIAL ALLOWANCE');
-      if (isSpecial && (saDeltaPaid !== 0 || saDeltaActual !== 0)) {
+      if (isSpecial && saDeltaPaid !== 0) {
         paidAmt = Math.max(0, paidAmt + saDeltaPaid);
-        actualAmt = Math.max(0, actualAmt + saDeltaActual);
       }
 
       this.earnings.push({ name, actual: actualAmt, paid: paidAmt, isER });
@@ -467,8 +471,9 @@ export class PayslipsPage implements OnInit, OnDestroy {
       let paidAmt = Math.round(Number(c.value || 0));
       let actualAmt = Math.round(Number(c.full_value || 0));
       const isPt = isProfTaxCodeOrName(code, name);
+      const isEsiEe = isEsiEmployeeCodeOrName(code, name) || (!isER && (code.includes('ESI') || (name || '').toUpperCase().includes('ESI') || (name || '').toUpperCase().includes('EMPLOYEE STATE INSURANCE')));
 
-      if (isEsiEmployeeCodeOrName(code, name) && hasEsiField && fullMonthlyCtc > 0) {
+      if (isEsiEe && hasEsiField && fullMonthlyCtc > 0) {
         paidAmt = Math.round(nextEsiEePaid);
         actualAmt = Math.round(nextEsiEeActual);
       }
