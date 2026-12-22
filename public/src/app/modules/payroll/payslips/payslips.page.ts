@@ -8,12 +8,14 @@ import { PayrollApiService } from '../../../core/services/payroll-api.service';
 import { AttendanceApiService } from '../../../core/services/attendance-api.service';
 import {
   getAnnualProfTaxFromCtc,
+  getMonthlyEsiEmployee,
+  getMonthlyEsiEmployer,
   getMonthlyProfTaxFromCtc,
   getMonthlyProfTaxFromRemuneration,
-  isProfTaxCodeOrName,
+  isEmployerPfCodeOrName,
   isEsiEmployeeCodeOrName,
-  getMonthlyEsiEmployer,
-  getMonthlyEsiEmployee
+  isEsiEmployerCodeOrName,
+  isProfTaxCodeOrName
 } from '../../../core/utils/payroll-tax.util';
 import html2pdf from 'html2pdf.js';
 
@@ -334,11 +336,18 @@ export class PayslipsPage implements OnInit, OnDestroy {
     this.totalTaxes = 0;
     this.totalActualTaxes = 0;
 
-    // 1. First find total Employer amount and PT amount if they exist
+    // 1. First find total Employer amount, PF, ESI, and PT amounts if they exist
     let totalEmployerPaid = 0;
     let totalEmployerActual = 0;
     let ptPaid = 0;
     let ptActual = 0;
+    let prevPfErPaid = 0;
+    let prevPfErActual = 0;
+    let prevEsiErPaid = 0;
+    let prevEsiErActual = 0;
+    let prevEsiEePaid = 0;
+    let prevEsiEeActual = 0;
+    let hasEsiField = false;
 
     components.forEach(c => {
       const code = (c.component_code || '').toUpperCase();
@@ -352,11 +361,65 @@ export class PayslipsPage implements OnInit, OnDestroy {
           this.employerPfAmount = Number(c.full_value || 0) * 12;
         }
       }
+      if (isEmployerPfCodeOrName(code, name)) {
+        prevPfErPaid = Number(c.value || 0);
+        prevPfErActual = Number(c.full_value || 0);
+      }
+      if (isEsiEmployerCodeOrName(code, name)) {
+        hasEsiField = true;
+        prevEsiErPaid = Number(c.value || 0);
+        prevEsiErActual = Number(c.full_value || 0);
+      }
+      if (isEsiEmployeeCodeOrName(code, name)) {
+        hasEsiField = true;
+        prevEsiEePaid = Number(c.value || 0);
+        prevEsiEeActual = Number(c.full_value || 0);
+      }
       if (code.includes('PROF_TAX') || code === 'PT' || name.includes('PROFESSIONAL TAX')) {
         ptPaid = Number(c.value || 0);
         ptActual = Number(c.full_value || 0);
       }
     });
+
+    const annualCtc = Number(contract?.annual_ctc || 0);
+    const fullMonthlyCtc = annualCtc > 0 ? annualCtc / 12 : Number(monthlyGross || 0);
+    const fullMonthlyGross = Number(monthlyGross || 0) || (annualCtc > 0 ? annualCtc / 12 : 0);
+    const prorationFactor =
+      this.totalWorkingDays > 0 && this.daysPayable < this.totalWorkingDays
+        ? Math.max(0, this.daysPayable) / this.totalWorkingDays
+        : 1;
+
+    let nextEsiErPaid = prevEsiErPaid;
+    let nextEsiErActual = prevEsiErActual;
+    let nextEsiEePaid = prevEsiEePaid;
+    let nextEsiEeActual = prevEsiEeActual;
+    let saDeltaPaid = 0;
+    let saDeltaActual = 0;
+
+    if (hasEsiField && fullMonthlyCtc > 0 && (prevEsiErActual > 0 || prevEsiEeActual > 0 || prevEsiErPaid > 0 || prevEsiEePaid > 0 || fullMonthlyCtc <= 22000)) {
+      if (prorationFactor <= 0) {
+        nextEsiErPaid = 0;
+        nextEsiEePaid = 0;
+      } else {
+        const fullPfEr = prevPfErActual > 0
+          ? prevPfErActual
+          : (prorationFactor < 1 && prevPfErPaid > 0 ? Math.round(prevPfErPaid / prorationFactor) : prevPfErPaid);
+        const fullMonthlyEsiEr = getMonthlyEsiEmployer(fullMonthlyCtc, fullPfEr);
+        const fullMonthlyEsiEe = getMonthlyEsiEmployee(fullMonthlyCtc, fullPfEr, fullMonthlyEsiEr);
+
+        nextEsiErActual = fullMonthlyEsiEr;
+        nextEsiEeActual = fullMonthlyEsiEe;
+        nextEsiErPaid = prorationFactor < 1 ? Math.ceil(fullMonthlyEsiEr * prorationFactor) : fullMonthlyEsiEr;
+        nextEsiEePaid = prorationFactor < 1 ? Math.ceil(fullMonthlyEsiEe * prorationFactor) : fullMonthlyEsiEe;
+
+        const effectivePrevEsiErPaid =
+          prorationFactor < 1 && Math.abs(prevEsiErPaid - fullMonthlyEsiEr) <= Math.abs(prevEsiErPaid - nextEsiErPaid)
+            ? Math.ceil(prevEsiErPaid * prorationFactor)
+            : prevEsiErPaid;
+        saDeltaPaid = Math.round(effectivePrevEsiErPaid - nextEsiErPaid);
+        saDeltaActual = Math.round(prevEsiErActual - nextEsiErActual);
+      }
+    }
 
     // 2. First pass for Earnings so we know exact paid & actual remuneration
     components.forEach(c => {
@@ -366,19 +429,19 @@ export class PayslipsPage implements OnInit, OnDestroy {
       const isER = code.includes('EMPLOYER') || code.includes('EMPLOYEER') || code.includes('_ER') || (name || '').toUpperCase().includes('EMPLOYER');
       if (isER || type !== 'EARNING') return;
 
-      const paidAmt = Math.round(Number(c.value || 0));
-      const actualAmt = Math.round(Number(c.full_value || 0));
+      let paidAmt = Math.round(Number(c.value || 0));
+      let actualAmt = Math.round(Number(c.full_value || 0));
+      const isSpecial = code === 'SPECIAL' || code === 'SA' || code === 'SPECIAL_ALLOWANCE' || (name || '').toUpperCase().includes('SPECIAL ALLOWANCE');
+      if (isSpecial && (saDeltaPaid !== 0 || saDeltaActual !== 0)) {
+        paidAmt = Math.max(0, paidAmt + saDeltaPaid);
+        actualAmt = Math.max(0, actualAmt + saDeltaActual);
+      }
+
       this.earnings.push({ name, actual: actualAmt, paid: paidAmt, isER });
       this.totalEarnings += paidAmt;
       this.totalActualEarnings += actualAmt;
     });
 
-    const annualCtc = Number(contract?.annual_ctc || 0);
-    const fullMonthlyGross = Number(monthlyGross || 0) || (annualCtc > 0 ? annualCtc / 12 : 0);
-    const prorationFactor =
-      this.totalWorkingDays > 0 && this.daysPayable < this.totalWorkingDays
-        ? Math.max(0, this.daysPayable) / this.totalWorkingDays
-        : 1;
     const proratedRemuneration = fullMonthlyGross * prorationFactor;
 
     const effectivePaidRemuneration = this.totalEarnings > 0 ? this.totalEarnings : proratedRemuneration;
@@ -393,24 +456,6 @@ export class PayslipsPage implements OnInit, OnDestroy {
         ? getMonthlyProfTaxFromRemuneration(effectivePaidRemuneration)
         : getMonthlyProfTaxFromCtc(annualCtc);
 
-    const monthlyCtc = annualCtc > 0 ? annualCtc / 12 : fullMonthlyGross;
-    const isEsiEligibleByCeiling =
-      (monthlyCtc > 0 && monthlyCtc <= 22000) ||
-      (effectiveActualRemuneration > 0 && effectiveActualRemuneration <= 22000);
-    const fullMonthlyPfEr = this.employerPfAmount > 0 ? Math.round(this.employerPfAmount / 12) : 0;
-    const fullMonthlyEsiEr = isEsiEligibleByCeiling
-      ? getMonthlyEsiEmployer(monthlyCtc, fullMonthlyPfEr)
-      : 0;
-    const fullMonthlyEsiEe = isEsiEligibleByCeiling
-      ? getMonthlyEsiEmployee(monthlyCtc, fullMonthlyPfEr, fullMonthlyEsiEr)
-      : 0;
-    const slabPaidEsiEe =
-      this.daysPayable <= 0 && this.totalEarnings <= 0
-        ? 0
-        : prorationFactor < 1
-          ? Math.ceil(fullMonthlyEsiEe * prorationFactor)
-          : fullMonthlyEsiEe;
-
     // 3. Map Deductions & Taxes
     components.forEach(c => {
       const code = (c.component_code || '').toUpperCase();
@@ -422,7 +467,11 @@ export class PayslipsPage implements OnInit, OnDestroy {
       let paidAmt = Math.round(Number(c.value || 0));
       let actualAmt = Math.round(Number(c.full_value || 0));
       const isPt = isProfTaxCodeOrName(code, name);
-      const isEsiEe = isEsiEmployeeCodeOrName(code, name);
+
+      if (isEsiEmployeeCodeOrName(code, name) && hasEsiField && fullMonthlyCtc > 0) {
+        paidAmt = Math.round(nextEsiEePaid);
+        actualAmt = Math.round(nextEsiEeActual);
+      }
 
       if (isPt) {
         if (actualAmt === 0 && slabActualPt > 0) {
@@ -430,15 +479,6 @@ export class PayslipsPage implements OnInit, OnDestroy {
         }
         if (paidAmt === 0 && slabPaidPt > 0) {
           paidAmt = slabPaidPt;
-        }
-      }
-
-      if (isEsiEe && isEsiEligibleByCeiling) {
-        if (actualAmt === 0 && fullMonthlyEsiEe > 0) {
-          actualAmt = fullMonthlyEsiEe;
-        }
-        if (paidAmt === 0 && slabPaidEsiEe > 0) {
-          paidAmt = slabPaidEsiEe;
         }
       }
 
