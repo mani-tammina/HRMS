@@ -40,7 +40,7 @@
       </div>
 
       <div class="hero-illustration" aria-hidden="true">
-        <img src="assets/leaves-hero-illustration.png" alt="Leaves illustration" />
+        <!-- <img src="assets/leaves-hero-illustration.png" alt="Leaves illustration" /> -->
       </div>
     </section>
 
@@ -177,11 +177,9 @@
               <ng-container *ngFor="let seg of consumedLeaveTypesData.segments; let i = index">
                 <g [attr.mask]="'url(#segMask-' + i + ')'" style="pointer-events: none;">
                   <circle class="donut-liquid-wave-1" cx="50" cy="50" r="40" fill="transparent" stroke-width="15"
-                    stroke-linecap="round" stroke-dasharray="42 210"
-                    [attr.stroke]="seg.color" />
+                    stroke-linecap="round" stroke-dasharray="42 210" [attr.stroke]="seg.color" />
                   <circle class="donut-liquid-wave-2" cx="50" cy="50" r="40" fill="transparent" stroke-width="10"
-                    stroke-linecap="round" stroke-dasharray="22 230"
-                    [attr.stroke]="seg.color" />
+                    stroke-linecap="round" stroke-dasharray="22 230" [attr.stroke]="seg.color" />
                   <!-- Distributed rising bubbles around the ring -->
                   <circle class="donut-bubble db1" cx="68" cy="18" r="2.2" [attr.fill]="seg.color" />
                   <circle class="donut-bubble db2" cx="87" cy="40" r="2.6" [attr.fill]="seg.color" />

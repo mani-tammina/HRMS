@@ -756,12 +756,19 @@
               <button type="button" *ngFor="let cell of getMiniCalendarCells()" class="cal-day-cell"
                 [class.empty]="!cell.day" [class.selected]="cell.isSelected"
                 [class.today]="cell.isToday && !cell.isSelected" [class.has-log]="cell.hasLog"
+                [class.on-leave]="cell.isLeave"
                 [class.status-approved]="cell.logStatus === 'approved'"
                 [class.status-submitted]="cell.logStatus === 'submitted'"
                 [class.status-rejected]="cell.logStatus === 'rejected'" [class.disabled]="cell.isFuture"
+                [title]="cell.leaveTitle ? ('On Leave: ' + cell.leaveTitle) : ''"
                 [disabled]="!cell.day || cell.isFuture" (click)="selectCalendarDate(cell)">
                 {{ cell.day || '' }}
               </button>
+            </div>
+            <div class="cal-legend">
+              <span class="cal-legend-item"><i class="dot dot-approved"></i> Approved</span>
+              <span class="cal-legend-item"><i class="dot dot-submitted"></i> Pending</span>
+              <span class="cal-legend-item"><i class="dot dot-leave"></i> Leave</span>
             </div>
           </div>
 

@@ -387,7 +387,7 @@
       </div>
 
       <!-- Work Report Monthly Summary (Center of Attraction) -->
-      <div class="dash-card white-card work-summary-hero-card" *ngIf="isWorkTrackEligible">
+      <div class="dash-card white-card work-summary-hero-card" *ngIf="isWorkTrackEligible || hasReportingTeam">
         <div class="ws-header-banner">
           <div class="ws-header-left">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"
@@ -398,10 +398,26 @@
             </svg>
             <h3 class="ws-title">Work Summary</h3>
           </div>
-          <span class="ws-month-pill">{{ workReportSummary.monthLabel }}</span>
+
+          <div class="ws-header-right">
+            <!-- Segmented Toggle for Managers / Employees with Reporting Team -->
+            <div class="ws-mode-toggle" *ngIf="hasReportingTeam">
+              <button type="button" class="ws-toggle-btn" [class.active]="workSummaryMode === 'team'"
+                (click)="setWorkSummaryMode('team')">
+                Team Report
+              </button>
+              <button type="button" class="ws-toggle-btn" [class.active]="workSummaryMode === 'my'"
+                (click)="setWorkSummaryMode('my')">
+                My Report
+              </button>
+
+            </div>
+            <span class="ws-month-pill">{{ workReportSummary.monthLabel }}</span>
+          </div>
         </div>
 
-        <div class="ws-body" (mouseleave)="hoveredWorkBar = null">
+        <!-- MY REPORT VIEW (Existing 3D Bar Chart) -->
+        <div class="ws-body" *ngIf="workSummaryMode === 'my'" (mouseleave)="hoveredWorkBar = null">
           <!-- 3D Dimensional Stage & 8 Working Days Bar Chart -->
           <div class="bar-chart-wrapper-3d" (mouseleave)="hoveredWorkBar = null">
             <div class="stage-floor-3d" aria-hidden="true"></div>
@@ -412,7 +428,7 @@
                 <!-- Hover Tooltip -->
                 <div class="bar-tooltip-popover" *ngIf="hoveredWorkBar === day.dateKey">
                   <span class="tt-text">{{ day.fullDate }}: {{ day.hours }}h{{ day.status !== 'none'
-                    ? ' â€¢ ' +
+                    ? ' • ' +
                     day.statusLabel : '' }}</span>
                   <div class="tt-arrow"></div>
                 </div>
@@ -458,6 +474,103 @@
                 Days</span>
             </div>
           </div>
+        </div>
+
+        <!-- TEAM REPORT VIEW (Option 3: Submission Status Donut + Compact Member List) -->
+        <div class="ws-body ws-team-body" *ngIf="workSummaryMode === 'team'">
+          <div class="ws-team-loading" *ngIf="teamWorkLoading">
+            <ion-spinner name="crescent"></ion-spinner>
+            <span>Loading reporting team summary...</span>
+          </div>
+
+          <ng-container *ngIf="!teamWorkLoading">
+            <div class="ws-team-split">
+              <!-- Left: Submission Status Donut (Team Total or Selected Member) -->
+              <div class="ws-donut-panel">
+                <div class="ws-donut-back-row" *ngIf="selectedTeamMember">
+                  <span class="selected-emp-chip" [title]="selectedTeamMember.name">{{ selectedTeamMember.name }}</span>
+                  <button type="button" class="donut-back-btn" (click)="clearSelectedTeamMember()">All Team</button>
+                </div>
+
+                <div class="ws-donut-ring"
+                  [style.background]="selectedTeamMember ? selectedTeamMember.donutBackground : teamWorkSummary.donutBackground">
+                  <div class="ws-donut-hole">
+                    <span class="donut-hours">{{ selectedTeamMember ? selectedTeamMember.totalHours :
+                      teamWorkSummary.totalHours }}h</span>
+                    <span class="donut-label">{{ selectedTeamMember ? 'Emp Total' : 'Team Total' }}</span>
+                  </div>
+                </div>
+
+                <!-- Team Legend (Consistent Member Counts) -->
+                <div class="ws-donut-legend" *ngIf="!selectedTeamMember">
+                  <span class="legend-item" *ngIf="teamWorkSummary.approvedMembers > 0"><i class="dot dot-approved"></i>
+                    Approved ({{ teamWorkSummary.approvedMembers }})</span>
+                  <span class="legend-item" *ngIf="teamWorkSummary.pendingMembers > 0"><i class="dot dot-pending"></i>
+                    Pending ({{ teamWorkSummary.pendingMembers }})</span>
+                  <span class="legend-item" *ngIf="teamWorkSummary.rejectedMembers > 0"><i class="dot dot-rejected"></i>
+                    Rejected ({{ teamWorkSummary.rejectedMembers }})</span>
+                  <span class="legend-item" *ngIf="teamWorkSummary.missingMembers > 0"><i class="dot dot-missing"></i>
+                    No Logs ({{ teamWorkSummary.missingMembers }})</span>
+                </div>
+
+                <!-- Individual Member Legend -->
+                <div class="ws-donut-legend" *ngIf="selectedTeamMember">
+                  <span class="legend-item" *ngIf="selectedTeamMember.submittedDays > 0"><i
+                      class="dot dot-submitted"></i> Submitted ({{
+                    selectedTeamMember.submittedDays }} days)</span>
+                  <span class="legend-item" *ngIf="selectedTeamMember.approvedCount > 0"><i
+                      class="dot dot-approved"></i> Approved ({{
+                    selectedTeamMember.approvedCount }})</span>
+                  <span class="legend-item" *ngIf="selectedTeamMember.pendingCount > 0"><i class="dot dot-pending"></i>
+                    Pending ({{ selectedTeamMember.pendingCount }})</span>
+                  <span class="legend-item" *ngIf="selectedTeamMember.rejectedCount > 0"><i
+                      class="dot dot-rejected"></i> Rejected ({{
+                    selectedTeamMember.rejectedCount }})</span>
+                  <span class="legend-item" *ngIf="selectedTeamMember.notSubmittedDays > 0"><i
+                      class="dot dot-missing"></i> Not Submitted ({{
+                    selectedTeamMember.notSubmittedDays }} days)</span>
+                </div>
+              </div>
+
+              <!-- Right: Compact Member List -->
+              <div class="ws-team-list">
+                <div class="ws-member-row" *ngFor="let m of teamMemberSummaries"
+                  [class.active]="selectedTeamMember?.id === m.id"
+                  (click)="selectTeamMemberSummary(m); $event.stopPropagation()">
+                  <div class="member-avatar">
+                    <img *ngIf="m.avatarUrl && !m.imageFailed" [src]="m.avatarUrl" [alt]="m.name"
+                      (error)="m.imageFailed = true" class="member-avatar-img" />
+                    <span *ngIf="!m.avatarUrl || m.imageFailed">{{ m.initials }}</span>
+                  </div>
+                  <div class="member-info">
+                    <div class="member-top">
+                      <span class="member-name" [title]="m.name">{{ m.name }}</span>
+                      <span class="member-status-pill" [ngClass]="'st-' + m.status">{{ m.statusLabel }}</span>
+                    </div>
+                    <div class="member-progress-track">
+                      <div class="member-progress-fill" [ngClass]="'st-' + m.status"
+                        [style.width.%]="m.progressPercent"></div>
+                    </div>
+                  </div>
+                  <span class="member-hours">{{ m.totalHours }}h</span>
+                </div>
+                <div class="ws-team-empty" *ngIf="teamMemberSummaries.length === 0">
+                  No reporting team members found.
+                </div>
+              </div>
+            </div>
+
+            <div class="ws-stats-row">
+              <div class="ws-stat-pill">
+                <span class="ws-dot dot-green"></span>
+                <span class="ws-stat-txt"><strong>{{ teamWorkSummary.totalHours }}h</strong> Team Total</span>
+              </div>
+              <div class="ws-stat-pill">
+                <span class="ws-dot dot-indigo"></span>
+                <span class="ws-stat-txt"><strong>{{ teamMembers.length }}</strong> Members</span>
+              </div>
+            </div>
+          </ng-container>
         </div>
       </div>
 

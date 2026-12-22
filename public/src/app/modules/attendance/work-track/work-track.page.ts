@@ -1565,6 +1565,8 @@ export class WorkTrackPage implements OnInit, OnDestroy {
     isToday: boolean;
     hasLog: boolean;
     logStatus: 'approved' | 'submitted' | 'rejected' | '';
+    isLeave: boolean;
+    leaveTitle: string;
     isFuture: boolean;
   }[] {
     const firstDay = new Date(this.selectedYear, this.selectedMonth - 1, 1).getDay();
@@ -1585,12 +1587,14 @@ export class WorkTrackPage implements OnInit, OnDestroy {
 
     const cells: any[] = [];
     for (let i = 0; i < firstDay; i++) {
-      cells.push({ day: null, dateStr: '', isSelected: false, isToday: false, hasLog: false, logStatus: '', isFuture: false });
+      cells.push({ day: null, dateStr: '', isSelected: false, isToday: false, hasLog: false, logStatus: '', isLeave: false, leaveTitle: '', isFuture: false });
     }
     for (let day = 1; day <= daysInMonth; day++) {
       const d = new Date(this.selectedYear, this.selectedMonth - 1, day);
       const dateStr = this.formatDate(d);
       const logStatus = logStatusByDate.get(dateStr) || '';
+      const leaveTitle = this.leaveTooltipMap.get(dateStr) || '';
+      const isLeave = !!leaveTitle && !logStatus;
       cells.push({
         day,
         dateStr,
@@ -1598,6 +1602,8 @@ export class WorkTrackPage implements OnInit, OnDestroy {
         isToday: dateStr === this.today,
         hasLog: !!logStatus,
         logStatus,
+        isLeave,
+        leaveTitle,
         isFuture: dateStr > this.today
       });
     }

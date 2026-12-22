@@ -2931,6 +2931,25 @@
             background: #ef4444;
           }
 
+          &.on-leave:not(.selected) {
+            background: #f3e8ff;
+            color: #7e22ce;
+            font-weight: 600;
+            border: 1px solid #d8b4fe;
+          }
+
+          &.on-leave::after {
+            content: '';
+            position: absolute;
+            bottom: 2px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 4px;
+            height: 4px;
+            border-radius: 50%;
+            background: #9333ea;
+          }
+
           &.today:not(.selected) {
             border: 1.5px solid #3b82f6;
             background: #eff6ff;
@@ -2948,6 +2967,35 @@
             &::after {
               background: #ffffff;
             }
+          }
+        }
+      }
+
+      .cal-legend {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        padding: 8px 4px 2px;
+        margin-top: 4px;
+        border-top: 1px solid #f1f5f9;
+
+        .cal-legend-item {
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+          font-size: 10.5px;
+          font-weight: 600;
+          color: #64748b;
+
+          .dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+
+            &.dot-approved { background: #22c55e; }
+            &.dot-submitted { background: #eab308; }
+            &.dot-leave { background: #9333ea; }
           }
         }
       }

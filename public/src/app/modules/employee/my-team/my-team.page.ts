@@ -490,7 +490,14 @@ export class MyTeamPage implements OnInit, OnDestroy {
   }
 
   canViewWorkReport(member: any): boolean {
-    return Number(member?.can_view_work_report) === 1 && !this.isCurrentUser(member);
+    if (this.isCurrentUser(member)) return false;
+    const hasTeam = sessionStorage.getItem('hasTeam') === 'true';
+    return (
+      Number(member?.can_view_work_report) === 1 ||
+      this.isManager ||
+      this.isHR ||
+      hasTeam
+    );
   }
 
   viewWorkReport(event: Event, member: any) {

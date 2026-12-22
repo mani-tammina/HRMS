@@ -20,10 +20,8 @@
               <stop offset="100%" stop-color="#93c5fd" stop-opacity="0.45" />
             </linearGradient>
           </defs>
-          <path d="M0,95 C220,55 410,120 650,82 C870,46 1030,100 1200,58 L1200,130 L0,130 Z"
-            fill="url(#teamWave1)" />
-          <path d="M180,130 C390,72 560,34 790,78 C960,110 1090,38 1200,28 L1200,130 Z"
-            fill="url(#teamWave2)" />
+          <path d="M0,95 C220,55 410,120 650,82 C870,46 1030,100 1200,58 L1200,130 L0,130 Z" fill="url(#teamWave1)" />
+          <path d="M180,130 C390,72 560,34 790,78 C960,110 1090,38 1200,28 L1200,130 Z" fill="url(#teamWave2)" />
         </svg>
       </div>
 
@@ -38,7 +36,7 @@
       </div>
 
       <div class="hero-illustration" aria-hidden="true">
-        <img src="assets/my-team-illustration.png" alt="Team illustration" />
+        <!-- <img src="assets/my-team-illustration.png" alt="Team illustration" /> -->
       </div>
     </section>
 
@@ -79,8 +77,7 @@
       <div class="overview-stats-grid">
         <!-- Total Team -->
         <button type="button" class="stat-tile stat-total" (click)="setFilter('all')"
-          [class.animate-enter]="animateSequence"
-          [class.active]="currentFilter === 'all'">
+          [class.animate-enter]="animateSequence" [class.active]="currentFilter === 'all'">
           <svg class="stat-wave-bg" viewBox="0 0 240 80" preserveAspectRatio="none" aria-hidden="true">
             <path d="M95,80 C125,42 158,18 240,0 L240,80 Z" fill="rgba(167, 139, 250, 0.16)" />
             <path d="M135,80 C165,52 195,30 240,22 L240,80 Z" fill="rgba(139, 92, 246, 0.12)" />
@@ -108,8 +105,7 @@
 
         <!-- Present -->
         <button type="button" class="stat-tile stat-present" (click)="setFilter('present')"
-          [class.animate-enter]="animateSequence"
-          [class.active]="currentFilter === 'present'">
+          [class.animate-enter]="animateSequence" [class.active]="currentFilter === 'present'">
           <svg class="stat-wave-bg" viewBox="0 0 240 80" preserveAspectRatio="none" aria-hidden="true">
             <path d="M95,80 C125,42 158,18 240,0 L240,80 Z" fill="rgba(74, 222, 128, 0.16)" />
             <path d="M135,80 C165,52 195,30 240,22 L240,80 Z" fill="rgba(34, 197, 94, 0.12)" />
@@ -135,8 +131,7 @@
 
         <!-- Absent -->
         <button type="button" class="stat-tile stat-absent" (click)="setFilter('absent')"
-          [class.animate-enter]="animateSequence"
-          [class.active]="currentFilter === 'absent'">
+          [class.animate-enter]="animateSequence" [class.active]="currentFilter === 'absent'">
           <svg class="stat-wave-bg" viewBox="0 0 240 80" preserveAspectRatio="none" aria-hidden="true">
             <path d="M95,80 C125,42 158,18 240,0 L240,80 Z" fill="rgba(251, 146, 60, 0.15)" />
             <path d="M135,80 C165,52 195,30 240,22 L240,80 Z" fill="rgba(245, 158, 11, 0.12)" />
@@ -167,8 +162,7 @@
 
         <!-- On Leave -->
         <button type="button" class="stat-tile stat-leave" (click)="setFilter('on_leave')"
-          [class.animate-enter]="animateSequence"
-          [class.active]="currentFilter === 'on_leave'">
+          [class.animate-enter]="animateSequence" [class.active]="currentFilter === 'on_leave'">
           <svg class="stat-wave-bg" viewBox="0 0 240 80" preserveAspectRatio="none" aria-hidden="true">
             <path d="M95,80 C125,42 158,18 240,0 L240,80 Z" fill="rgba(96, 165, 250, 0.16)" />
             <path d="M135,80 C165,52 195,30 240,22 L240,80 Z" fill="rgba(59, 130, 246, 0.12)" />
@@ -194,8 +188,7 @@
 
         <!-- Not Punched -->
         <button type="button" class="stat-tile stat-not-punched" (click)="setFilter('not_punched')"
-          [class.animate-enter]="animateSequence"
-          [class.active]="currentFilter === 'not_punched'">
+          [class.animate-enter]="animateSequence" [class.active]="currentFilter === 'not_punched'">
           <svg class="stat-wave-bg" viewBox="0 0 240 80" preserveAspectRatio="none" aria-hidden="true">
             <path d="M95,80 C125,42 158,18 240,0 L240,80 Z" fill="rgba(244, 114, 182, 0.16)" />
             <path d="M135,80 C165,52 195,30 240,22 L240,80 Z" fill="rgba(236, 72, 153, 0.12)" />
@@ -268,8 +261,7 @@
             <ion-icon name="search-outline"></ion-icon>
             <input type="text" [(ngModel)]="searchTerm" (ngModelChange)="applyFilters()"
               placeholder="Search team member..." />
-            <button type="button" class="clear-search-btn" *ngIf="searchTerm"
-              (click)="searchTerm = ''; applyFilters()">
+            <button type="button" class="clear-search-btn" *ngIf="searchTerm" (click)="searchTerm = ''; applyFilters()">
               <ion-icon name="close-circle"></ion-icon>
             </button>
           </div>
@@ -304,12 +296,9 @@
       <!-- GRID VIEW -->
       <div class="members-grid" *ngIf="!isLoading && viewMode === 'grid' && filteredTeam.length > 0">
         <div class="member-card" *ngFor="let member of filteredTeam; let i = index"
-          [style.animation-delay]="getCardAnimationDelay(i)"
-          [class.animate-enter]="animateMembers"
-          [class.clickable]="isManager"
-          [class.current-user-card]="isCurrentUser(member)"
-          [class.menu-open]="openMenuMemberId === member.id"
-          (click)="viewEmployeeAttendance(member)">
+          [style.animation-delay]="getCardAnimationDelay(i)" [class.animate-enter]="animateMembers"
+          [class.clickable]="isManager" [class.current-user-card]="isCurrentUser(member)"
+          [class.menu-open]="openMenuMemberId === member.id" (click)="viewEmployeeAttendance(member)">
 
           <div class="member-accent-bar" [style.background]="getAccentColor(member.id)"></div>
 
@@ -317,10 +306,8 @@
             <!-- Top Row: Avatar + Name/ID + Status -->
             <div class="member-top-row">
               <div class="member-avatar-wrap">
-                <img *ngIf="hasCustomProfileImage(member); else initialAvatar"
-                  [src]="getProfileImage(member)"
-                  (error)="onAvatarError(member)"
-                  alt="{{ member.FirstName }}" />
+                <img *ngIf="hasCustomProfileImage(member); else initialAvatar" [src]="getProfileImage(member)"
+                  (error)="onAvatarError(member)" alt="{{ member.FirstName }}" />
                 <ng-template #initialAvatar>
                   <div class="member-initial-circle" [style.background]="getInitialBgColor(member.id)">
                     {{ getFirstInitial(member) }}
@@ -357,31 +344,12 @@
                 </div>
               </div>
 
-              <div class="member-menu-wrap"
-                *ngIf="hasReportingTeam(member) || canViewWorkReport(member) || isManager"
-                (click)="$event.stopPropagation()">
-                <button type="button" class="member-more-btn" (click)="toggleMemberMenu($event, member.id)"
-                  aria-label="Member actions">
-                  <ion-icon name="ellipsis-vertical"></ion-icon>
+              <div class="member-actions-right" (click)="$event.stopPropagation()">
+                <button type="button" class="card-work-report-btn" *ngIf="canViewWorkReport(member)"
+                  (click)="viewWorkReport($event, member)">
+                  <ion-icon name="clipboard-outline"></ion-icon>
+                  <span>Work Report</span>
                 </button>
-
-                <div class="member-action-menu" *ngIf="openMenuMemberId === member.id">
-                  <button type="button" *ngIf="isManager"
-                    (click)="closeMemberMenu(); viewEmployeeAttendance(member)">
-                    <ion-icon name="calendar-outline"></ion-icon>
-                    <span>Attendance</span>
-                  </button>
-                  <button type="button" *ngIf="canViewWorkReport(member)"
-                    (click)="closeMemberMenu(); viewWorkReport($event, member)">
-                    <ion-icon name="clipboard-outline"></ion-icon>
-                    <span>Work Report</span>
-                  </button>
-                  <button type="button" *ngIf="hasReportingTeam(member)"
-                    (click)="closeMemberMenu(); viewReportingTeam($event, member)">
-                    <ion-icon name="people-outline"></ion-icon>
-                    <span>Team ({{ member.reports_count }})</span>
-                  </button>
-                </div>
               </div>
             </div>
           </div>
@@ -391,18 +359,14 @@
       <!-- LIST VIEW -->
       <div class="members-list-view" *ngIf="!isLoading && viewMode === 'list' && filteredTeam.length > 0">
         <div class="member-list-row" *ngFor="let member of filteredTeam; let i = index"
-          [style.animation-delay]="getListAnimationDelay(i)"
-          [class.animate-enter]="animateMembers"
-          [class.clickable]="isManager"
-          [class.current-user-row]="isCurrentUser(member)"
+          [style.animation-delay]="getListAnimationDelay(i)" [class.animate-enter]="animateMembers"
+          [class.clickable]="isManager" [class.current-user-row]="isCurrentUser(member)"
           (click)="viewEmployeeAttendance(member)">
           <div class="list-accent" [style.background]="getAccentColor(member.id)"></div>
 
           <div class="list-avatar-col">
-            <img *ngIf="hasCustomProfileImage(member); else listInitialAvatar"
-              [src]="getProfileImage(member)"
-              (error)="onAvatarError(member)"
-              alt="{{ member.FirstName }}" />
+            <img *ngIf="hasCustomProfileImage(member); else listInitialAvatar" [src]="getProfileImage(member)"
+              (error)="onAvatarError(member)" alt="{{ member.FirstName }}" />
             <ng-template #listInitialAvatar>
               <div class="member-initial-circle" [style.background]="getInitialBgColor(member.id)">
                 {{ getFirstInitial(member) }}
