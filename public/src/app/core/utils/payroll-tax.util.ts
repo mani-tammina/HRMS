@@ -135,7 +135,7 @@ export function applyAnnualCtcProfTaxToPreview(employees: any[]): any[] {
       emp.esi_employer !== undefined ||
       emp.esi_employee !== undefined;
 
-    if (hasEsiField && (prevEsiEr > 0 || prevEsiEe > 0 || monthlyCtc <= 21000)) {
+    if (hasEsiField && (prevEsiEr > 0 || prevEsiEe > 0 || monthlyCtc <= 22000)) {
       if (prorationFactor <= 0) {
         nextEsiEr = 0;
         nextEsiEe = 0;
