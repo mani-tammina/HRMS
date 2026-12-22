@@ -45,17 +45,17 @@ export class TaxAdminPage implements OnInit {
 
   // ── Section Limits ──
   sectionLimits: SectionLimit[] = [
-    { section_code: '80C', max_limit: 150000, financial_year: '', is_active: true },
-    { section_code: '80D', max_limit: 25000, financial_year: '', is_active: true },
-    { section_code: 'HRA', max_limit: 200000, financial_year: '', is_active: true },
-    { section_code: '80G', max_limit: 50000, financial_year: '', is_active: true },
-    { section_code: '80TTA', max_limit: 10000, financial_year: '', is_active: true },
-    { section_code: 'NPS', max_limit: 50000, financial_year: '', is_active: true }
+    { section_code: '80C',   max_limit: 150000, financial_year: '', is_active: true },
+    { section_code: '80D',   max_limit: 25000,  financial_year: '', is_active: true },
+    { section_code: 'HRA',   max_limit: 200000, financial_year: '', is_active: true },
+    { section_code: '80G',   max_limit: 50000,  financial_year: '', is_active: true },
+    { section_code: '80TTA', max_limit: 10000,  financial_year: '', is_active: true },
+    { section_code: 'NPS',   max_limit: 50000,  financial_year: '', is_active: true }
   ];
   isLoadingSections = false;
-  isSavingSections = false;
+  isSavingSections  = false;
   sectionEditModes: boolean[] = [];
-  isSavingSection: boolean[] = [];
+  isSavingSection:  boolean[] = [];
 
   // ── Verification Queue ──
   verificationQueue: VerificationQueueItem[] = [];
@@ -254,10 +254,10 @@ export class TaxAdminPage implements OnInit {
   setTab(tab: any) {
     this.activeTab = tab;
     if (tab === 'statutory') this.loadStatutoryRules();
-    if (tab === 'slabs') { this.loadTaxSlabs(); this.loadPTSlabs(); }
-    if (tab === 'sections') this.loadSectionLimits();
-    if (tab === 'queue') this.loadVerificationQueue();
-    if (tab === 'payout') { /* user loads manually */ }
+    if (tab === 'slabs')     { this.loadTaxSlabs(); this.loadPTSlabs(); }
+    if (tab === 'sections')  this.loadSectionLimits();
+    if (tab === 'queue')     this.loadVerificationQueue();
+    if (tab === 'payout')    { /* user loads manually */ }
     if (tab === 'deductions') this.loadStandardDeductions();
   }
 
@@ -303,7 +303,7 @@ export class TaxAdminPage implements OnInit {
     this.payrollApi.getTaxSlabs(this.financialYear).subscribe({
       next: (res: any) => {
         let slabs: TaxSlab[] = res.slabs || [];
-
+        
         // Deduplicate slabs based on regime_type, min_income, and max_income
         const uniqueSlabsMap = new Map<string, TaxSlab>();
         slabs.forEach(s => {
@@ -311,9 +311,9 @@ export class TaxAdminPage implements OnInit {
           // The later entry will overwrite the earlier one (useful if latest saves append)
           uniqueSlabsMap.set(key, s);
         });
-
+        
         slabs = Array.from(uniqueSlabsMap.values());
-
+        
         // Sort ascending by min_income
         slabs.sort((a, b) => Number(a.min_income) - Number(b.min_income));
 
@@ -406,7 +406,7 @@ export class TaxAdminPage implements OnInit {
     // Pre-populate with standard Indian tax sections
     this.sectionLimits.forEach(s => { s.financial_year = this.financialYear; });
     this.sectionEditModes = this.sectionLimits.map(() => false);
-    this.isSavingSection = this.sectionLimits.map(() => false);
+    this.isSavingSection  = this.sectionLimits.map(() => false);
   }
 
   get activeSectionsCount(): number {
@@ -415,15 +415,15 @@ export class TaxAdminPage implements OnInit {
 
   getSectionDescription(code: string): string {
     const map: { [k: string]: string } = {
-      '80C': 'Life Insurance, PPF, ELSS, EPF & Home Loan Principal',
-      '80D': 'Health Insurance Premium (Self, Spouse & Children)',
-      'HRA': 'House Rent Allowance Exemption',
-      '80G': 'Donations to Approved Charitable Organisations',
+      '80C':   'Life Insurance, PPF, ELSS, EPF & Home Loan Principal',
+      '80D':   'Health Insurance Premium (Self, Spouse & Children)',
+      'HRA':   'House Rent Allowance Exemption',
+      '80G':   'Donations to Approved Charitable Organisations',
       '80TTA': 'Interest on Savings Account (Banks/Co-ops)',
-      'NPS': 'National Pension System – Additional Deduction',
+      'NPS':   'National Pension System – Additional Deduction',
       '80CCD': 'NPS Employer Contribution (Section 80CCD(2))',
-      '80E': 'Education Loan Interest Deduction',
-      '24B': 'Home Loan Interest (Self-Occupied Property)',
+      '80E':   'Education Loan Interest Deduction',
+      '24B':   'Home Loan Interest (Self-Occupied Property)',
       '80EEA': 'Additional Home Loan Interest (Affordable Housing)'
     };
     return map[code] || 'Income Tax Deduction Section';
@@ -431,15 +431,15 @@ export class TaxAdminPage implements OnInit {
 
   getSectionColorClass(code: string): string {
     const map: { [k: string]: string } = {
-      '80C': 'badge-blue',
-      '80D': 'badge-green',
-      'HRA': 'badge-purple',
-      '80G': 'badge-orange',
+      '80C':   'badge-blue',
+      '80D':   'badge-green',
+      'HRA':   'badge-purple',
+      '80G':   'badge-orange',
       '80TTA': 'badge-teal',
-      'NPS': 'badge-indigo',
+      'NPS':   'badge-indigo',
       '80CCD': 'badge-pink',
-      '80E': 'badge-amber',
-      '24B': 'badge-red',
+      '80E':   'badge-amber',
+      '24B':   'badge-red',
       '80EEA': 'badge-rose'
     };
     return map[code] || 'badge-gray';
@@ -459,7 +459,7 @@ export class TaxAdminPage implements OnInit {
     this.payrollApi.updateSectionLimits(sections).subscribe({
       next: () => {
         this.toaster.showSuccess(`${sections[0].section_code} limit saved successfully`);
-        this.isSavingSection[i] = false;
+        this.isSavingSection[i]  = false;
         this.sectionEditModes[i] = false;
       },
       error: () => {
@@ -487,8 +487,8 @@ export class TaxAdminPage implements OnInit {
     this.payrollApi.updateSectionLimits(sections).subscribe({
       next: () => {
         this.toaster.showSuccess('All section limits updated successfully');
-        this.isSavingSections = false;
-        this.sectionEditModes = this.sectionLimits.map(() => false);
+        this.isSavingSections  = false;
+        this.sectionEditModes  = this.sectionLimits.map(() => false);
       },
       error: () => {
         this.toaster.showError('Failed to update section limits');
