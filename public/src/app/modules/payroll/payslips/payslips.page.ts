@@ -10,7 +10,10 @@ import {
   getAnnualProfTaxFromCtc,
   getMonthlyProfTaxFromCtc,
   getMonthlyProfTaxFromRemuneration,
-  isProfTaxCodeOrName
+  isProfTaxCodeOrName,
+  isEsiEmployeeCodeOrName,
+  getMonthlyEsiEmployer,
+  getMonthlyEsiEmployee
 } from '../../../core/utils/payroll-tax.util';
 import html2pdf from 'html2pdf.js';
 
@@ -390,6 +393,24 @@ export class PayslipsPage implements OnInit, OnDestroy {
         ? getMonthlyProfTaxFromRemuneration(effectivePaidRemuneration)
         : getMonthlyProfTaxFromCtc(annualCtc);
 
+    const monthlyCtc = annualCtc > 0 ? annualCtc / 12 : fullMonthlyGross;
+    const isEsiEligibleByCeiling =
+      (monthlyCtc > 0 && monthlyCtc <= 22000) ||
+      (effectiveActualRemuneration > 0 && effectiveActualRemuneration <= 22000);
+    const fullMonthlyPfEr = this.employerPfAmount > 0 ? Math.round(this.employerPfAmount / 12) : 0;
+    const fullMonthlyEsiEr = isEsiEligibleByCeiling
+      ? getMonthlyEsiEmployer(monthlyCtc, fullMonthlyPfEr)
+      : 0;
+    const fullMonthlyEsiEe = isEsiEligibleByCeiling
+      ? getMonthlyEsiEmployee(monthlyCtc, fullMonthlyPfEr, fullMonthlyEsiEr)
+      : 0;
+    const slabPaidEsiEe =
+      this.daysPayable <= 0 && this.totalEarnings <= 0
+        ? 0
+        : prorationFactor < 1
+          ? Math.ceil(fullMonthlyEsiEe * prorationFactor)
+          : fullMonthlyEsiEe;
+
     // 3. Map Deductions & Taxes
     components.forEach(c => {
       const code = (c.component_code || '').toUpperCase();
@@ -401,6 +422,7 @@ export class PayslipsPage implements OnInit, OnDestroy {
       let paidAmt = Math.round(Number(c.value || 0));
       let actualAmt = Math.round(Number(c.full_value || 0));
       const isPt = isProfTaxCodeOrName(code, name);
+      const isEsiEe = isEsiEmployeeCodeOrName(code, name);
 
       if (isPt) {
         if (actualAmt === 0 && slabActualPt > 0) {
@@ -408,6 +430,15 @@ export class PayslipsPage implements OnInit, OnDestroy {
         }
         if (paidAmt === 0 && slabPaidPt > 0) {
           paidAmt = slabPaidPt;
+        }
+      }
+
+      if (isEsiEe && isEsiEligibleByCeiling) {
+        if (actualAmt === 0 && fullMonthlyEsiEe > 0) {
+          actualAmt = fullMonthlyEsiEe;
+        }
+        if (paidAmt === 0 && slabPaidEsiEe > 0) {
+          paidAmt = slabPaidEsiEe;
         }
       }
 
