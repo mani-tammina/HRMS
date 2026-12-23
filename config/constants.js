@@ -45,6 +45,32 @@ if (JWT_SECRET.length < 16) {
 
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || "8h";
 const JWT_REFRESH_EXPIRES_IN = process.env.JWT_REFRESH_EXPIRES_IN || "7d";
+const JWT_ISSUER = (process.env.JWT_ISSUER || "").trim();
+const JWT_AUDIENCE = (process.env.JWT_AUDIENCE || "").trim();
+
+/**
+ * Build jwt.sign options including optional issuer/audience when configured.
+ * @param {string|number} expiresIn
+ * @returns {Object}
+ */
+function getJwtSignOptions(expiresIn) {
+    const options = {};
+    if (expiresIn) options.expiresIn = expiresIn;
+    if (JWT_ISSUER) options.issuer = JWT_ISSUER;
+    if (JWT_AUDIENCE) options.audience = JWT_AUDIENCE;
+    return options;
+}
+
+/**
+ * Build jwt.verify options including optional issuer/audience when configured.
+ * @returns {Object}
+ */
+function getJwtVerifyOptions() {
+    const options = {};
+    if (JWT_ISSUER) options.issuer = JWT_ISSUER;
+    if (JWT_AUDIENCE) options.audience = JWT_AUDIENCE;
+    return options;
+}
 
 /**
  * Application Configuration
@@ -153,6 +179,10 @@ module.exports = {
     // JWT Configuration
     JWT_EXPIRES_IN,
     JWT_REFRESH_EXPIRES_IN,
+    JWT_ISSUER,
+    JWT_AUDIENCE,
+    getJwtSignOptions,
+    getJwtVerifyOptions,
     
     // Application
     NODE_ENV,

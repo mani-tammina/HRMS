@@ -14,7 +14,23 @@
  */
 
 const jwt = require("jsonwebtoken");
-const { JWT_SECRET } = require("../config/constants");
+const { JWT_SECRET, getJwtVerifyOptions } = require("../config/constants");
+
+/**
+ * Verify an access JWT using shared secret and configured issuer/audience.
+ * Throws on invalid/expired tokens or invalid payload.
+ * @param {string} token
+ * @returns {Object} decoded JWT payload
+ */
+const verifyAccessToken = (token) => {
+    const decoded = jwt.verify(token, JWT_SECRET, getJwtVerifyOptions());
+    if (!decoded || !decoded.id || !decoded.role || (decoded.type && decoded.type !== "access")) {
+        const err = new Error("Invalid token payload");
+        err.name = "InvalidTokenPayloadError";
+        throw err;
+    }
+    return decoded;
+};
 
 /**
  * Authentication middleware - validates JWT token
@@ -42,12 +58,7 @@ const auth = (req, res, next) => {
         }
 
         // Verify and decode JWT
-        const decoded = jwt.verify(token, JWT_SECRET);
-        
-        // Validate required fields in token
-        if (!decoded.id || !decoded.role || (decoded.type && decoded.type !== "access")) {
-            return res.status(401).json({ error: "Invalid token payload" });
-        }
+        const decoded = verifyAccessToken(token);
 
         // Attach user info to request object
         req.user = decoded;
@@ -62,7 +73,9 @@ const auth = (req, res, next) => {
         next();
     } catch (error) {
         // Handle different JWT errors appropriately
-        if (error.name === "TokenExpiredError") {
+        if (error.name === "InvalidTokenPayloadError") {
+            return res.status(401).json({ error: "Invalid token payload" });
+        } else if (error.name === "TokenExpiredError") {
             return res.status(401).json({ error: "Token expired", expiredAt: error.expiredAt });
         } else if (error.name === "JsonWebTokenError") {
             return res.status(401).json({ error: "Invalid token" });
@@ -277,6 +290,7 @@ module.exports = {
     authMiddleware, 
     adminAuthMiddleware,
     // Utility exports
+    verifyAccessToken,
     getUserId,
     getUserRole,
     hasAnyRole

@@ -3,8 +3,11 @@ const router = express.Router();
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const { db } = require("../config/database");
-const { JWT_SECRET } = require("../config/constants");
+const { JWT_SECRET, getJwtSignOptions, getJwtVerifyOptions } = require("../config/constants");
 const { auth, hr } = require("../middleware/auth");
+const { createLoginRateLimiter } = require("../middleware/rate-limit");
+
+const authLoginRateLimiter = createLoginRateLimiter({ keyPrefix: "hrms-login" });
 
 const ACCESS_TOKEN_EXPIRES_IN = "1d";
 const REFRESH_TOKEN_EXPIRES_IN = "45d";
@@ -47,7 +50,7 @@ function createAccessToken(user) {
   return jwt.sign(
     { id: user.id, role: user.role, type: "access" },
     JWT_SECRET,
-    { expiresIn: ACCESS_TOKEN_EXPIRES_IN }
+    getJwtSignOptions(ACCESS_TOKEN_EXPIRES_IN)
   );
 }
 
@@ -55,7 +58,7 @@ function createRefreshToken(user) {
   return jwt.sign(
     { id: user.id, role: user.role, type: "refresh" },
     JWT_SECRET,
-    { expiresIn: REFRESH_TOKEN_EXPIRES_IN }
+    getJwtSignOptions(REFRESH_TOKEN_EXPIRES_IN)
   );
 }
 
@@ -98,7 +101,7 @@ async function refreshAuthTokens(conn, refreshToken) {
   let decodedRefreshToken;
 
   try {
-    decodedRefreshToken = jwt.verify(refreshToken, JWT_SECRET);
+    decodedRefreshToken = jwt.verify(refreshToken, JWT_SECRET, getJwtVerifyOptions());
   } catch (error) {
     if (error.name === "TokenExpiredError") {
       return { status: 401, body: { error: "Session Expired" } };
@@ -152,7 +155,7 @@ async function refreshAuthTokens(conn, refreshToken) {
 }
 
 // LOGIN
-router.post("/login", async (req, res) => {
+router.post("/login", authLoginRateLimiter, async (req, res) => {
   let c = null;
   try {
     c = await db();
@@ -160,11 +163,18 @@ router.post("/login", async (req, res) => {
       req.body.username,
     ]);
 
-    if (!u.length)
+    if (!u.length) {
+      if (req.rateLimit) req.rateLimit.recordFailure();
       return res.status(401).json({ message: "Invalid credentials" });
+    }
 
     const ok = await bcrypt.compare(req.body.password, u[0].password_hash);
-    if (!ok) return res.status(401).json({ message: "Invalid credentials" });
+    if (!ok) {
+      if (req.rateLimit) req.rateLimit.recordFailure();
+      return res.status(401).json({ message: "Invalid credentials" });
+    }
+
+    if (req.rateLimit) req.rateLimit.reset();
 
     const user = { id: u[0].id, role: u[0].role };
     const token = createAccessToken(user);

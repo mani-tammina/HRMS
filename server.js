@@ -11,14 +11,14 @@ require("dotenv").config();
 // CRASH PREVENTION: Global unhandled exception & rejection handlers
 // Prevents network socket drops (ECONNRESET, ETIMEDOUT, EPIPE) or library rejections from terminating Node
 process.on('uncaughtException', (err) => {
-    console.error('💥 [Server Crash Prevention] Uncaught Exception caught, server staying alive:', (err && err.message) ? err.message : err);
-    if (err && err.stack) {
-        console.error(err.stack);
-    }
+  console.error('💥 [Server Crash Prevention] Uncaught Exception caught, server staying alive:', (err && err.message) ? err.message : err);
+  if (err && err.stack) {
+    console.error(err.stack);
+  }
 });
 
 process.on('unhandledRejection', (reason, promise) => {
-    console.warn('⚠️ [Server Crash Prevention] Unhandled Rejection:', (reason && reason.message) ? reason.message : reason);
+  console.warn('⚠️ [Server Crash Prevention] Unhandled Rejection:', (reason && reason.message) ? reason.message : reason);
 });
 
 const express = require("express");
@@ -40,6 +40,15 @@ const { JWT_SECRET } = require("./config/constants");
 
 // Import middleware
 const { auth, admin, hr, manager, roleAuth } = require("./middleware/auth");
+const {
+  swaggerSecurityHeaders,
+  swaggerAuth,
+  renderSwaggerLogin,
+  handleSwaggerLogin,
+  handleSwaggerLogout,
+  renderLoginHtml,
+} = require("./middleware/swagger-auth");
+const { createLoginRateLimiter } = require("./middleware/rate-limit");
 
 // Import utilities
 const {
@@ -171,12 +180,21 @@ app.get(/^(?!.*\.)(?!.*api|.*uploads|.*api-docs).*$/, (req, res) => {
   res.sendFile(path.join(__dirname, "public", "www", "browser", "index.html"));
 });
 
-// Swagger JSON endpoint (needed for Swagger UI)
-app.get("/api-docs.json", (req, res) => {
+// Swagger JSON endpoint (protected: Admin & Developer only)
+app.get("/api-docs.json", swaggerSecurityHeaders, swaggerAuth, (req, res) => {
   res.setHeader("Content-Type", "application/json");
-  res.setHeader("Access-Control-Allow-Origin", "*");
   res.json(swaggerSpec);
 });
+
+// Protect alternative OpenAPI/Swagger spec routes if requested
+app.get(
+  ["/api-docs.yaml", "/api-docs.yml", "/swagger.json", "/openapi.json", "/openapi.yaml"],
+  swaggerSecurityHeaders,
+  swaggerAuth,
+  (req, res) => {
+    res.status(404).json({ error: "Not configured" });
+  }
+);
 
 /* ============ FRONTEND DIAGNOSTICS ENDPOINT ============ */
 
@@ -209,14 +227,14 @@ app.get("/api/diagnostics", (req, res) => {
       },
       fileList: fs.existsSync(browserPath)
         ? fs
-            .readdirSync(browserPath)
-            .filter((f) => f.match(/\.(js|css|html|map)$/))
-            .map((f) => ({
-              name: f,
-              size: fs.statSync(path.join(browserPath, f)).size,
-              modified: fs.statSync(path.join(browserPath, f)).mtime,
-            }))
-            .sort((a, b) => a.name.localeCompare(b.name))
+          .readdirSync(browserPath)
+          .filter((f) => f.match(/\.(js|css|html|map)$/))
+          .map((f) => ({
+            name: f,
+            size: fs.statSync(path.join(browserPath, f)).size,
+            modified: fs.statSync(path.join(browserPath, f)).mtime,
+          }))
+          .sort((a, b) => a.name.localeCompare(b.name))
         : [],
     },
     staticServing: {
@@ -596,9 +614,9 @@ async function initializeDatabase() {
       );
     }
 
-        // Ensure Employee_BankDetails table exists
-        try {
-            await conn.query(`
+    // Ensure Employee_BankDetails table exists
+    try {
+      await conn.query(`
                 CREATE TABLE IF NOT EXISTS Employee_BankDetails (
                     id INT PRIMARY KEY AUTO_INCREMENT,
                     employee_id INT NULL,
@@ -616,21 +634,21 @@ async function initializeDatabase() {
                     CONSTRAINT fk_ebd_employee FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE SET NULL
                 )
             `);
-            // Ensure Employee_BankDetails collation matches employees table to prevent mix-collation JOIN errors
-            const [empStatus] = await conn.query("SHOW TABLE STATUS LIKE 'employees'");
-            const [ebdStatus] = await conn.query("SHOW TABLE STATUS LIKE 'Employee_BankDetails'");
-            if (empStatus[0]?.Collation && ebdStatus[0]?.Collation && empStatus[0].Collation !== ebdStatus[0].Collation) {
-                await conn.query(`ALTER TABLE Employee_BankDetails CONVERT TO CHARACTER SET utf8mb4 COLLATE ${empStatus[0].Collation}`);
-                console.log(`  ✓ Aligned Employee_BankDetails collation to ${empStatus[0].Collation}`);
-            }
-            console.log("  ✓ Verified/Created table: Employee_BankDetails");
-        } catch (bankTableErr) {
-            console.warn("⚠️ Warning: could not check/create Employee_BankDetails table:", bankTableErr.message);
-        }
+      // Ensure Employee_BankDetails collation matches employees table to prevent mix-collation JOIN errors
+      const [empStatus] = await conn.query("SHOW TABLE STATUS LIKE 'employees'");
+      const [ebdStatus] = await conn.query("SHOW TABLE STATUS LIKE 'Employee_BankDetails'");
+      if (empStatus[0]?.Collation && ebdStatus[0]?.Collation && empStatus[0].Collation !== ebdStatus[0].Collation) {
+        await conn.query(`ALTER TABLE Employee_BankDetails CONVERT TO CHARACTER SET utf8mb4 COLLATE ${empStatus[0].Collation}`);
+        console.log(`  ✓ Aligned Employee_BankDetails collation to ${empStatus[0].Collation}`);
+      }
+      console.log("  ✓ Verified/Created table: Employee_BankDetails");
+    } catch (bankTableErr) {
+      console.warn("⚠️ Warning: could not check/create Employee_BankDetails table:", bankTableErr.message);
+    }
 
-        // Ensure biometric_devices table exists
-        try {
-            await conn.query(`
+    // Ensure biometric_devices table exists
+    try {
+      await conn.query(`
                 CREATE TABLE IF NOT EXISTS biometric_devices (
                     id INT AUTO_INCREMENT PRIMARY KEY,
                     device_id VARCHAR(100) NOT NULL UNIQUE,
@@ -648,10 +666,10 @@ async function initializeDatabase() {
                     INDEX idx_status (status)
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
             `);
-            console.log("  ✓ Verified/Created table: biometric_devices");
-        } catch (bioDevErr) {
-            console.warn("⚠️ Warning: could not check/create biometric_devices table:", bioDevErr.message);
-        }
+      console.log("  ✓ Verified/Created table: biometric_devices");
+    } catch (bioDevErr) {
+      console.warn("⚠️ Warning: could not check/create biometric_devices table:", bioDevErr.message);
+    }
 
     // Ensure locations table has detailed address columns
     try {
@@ -995,7 +1013,62 @@ app.use("/api/biometric-attendance", biometricAttendanceRoutes);
 
 /* ============ SWAGGER API DOCUMENTATION ============ */
 
-// Serve Swagger UI
+const swaggerLoginRateLimiter = createLoginRateLimiter({
+  keyPrefix: "swagger-login",
+  onHtmlRateLimited: (req, res, retryAfterSec) =>
+    res
+      .status(429)
+      .type("html")
+      .send(
+        renderLoginHtml(
+          `Too many failed login attempts. Please try again in ${retryAfterSec} seconds.`
+        )
+      ),
+});
+
+// Swagger login & logout endpoints (uses existing HRMS credentials)
+app.get("/api-docs/login", swaggerSecurityHeaders, renderSwaggerLogin);
+app.post(
+  "/api-docs/login",
+  swaggerSecurityHeaders,
+  express.urlencoded({ extended: false }),
+  swaggerLoginRateLimiter,
+  handleSwaggerLogin
+);
+app.get("/api-docs/logout", swaggerSecurityHeaders, handleSwaggerLogout);
+app.post("/api-docs/logout", swaggerSecurityHeaders, handleSwaggerLogout);
+
+// Serve Swagger UI (protected: Admin & Developer only, never disabled by NODE_ENV)
+app.use("/api-docs", swaggerSecurityHeaders, swaggerAuth);
+app.get("/api-docs/swagger-logout.js", (req, res) => {
+  res.type("application/javascript").send(`
+(function () {
+  function addLogoutButton() {
+    var wrapper = document.querySelector(".swagger-ui .topbar-wrapper");
+    if (!wrapper || document.getElementById("hrms-swagger-logout-btn")) return;
+
+    var btn = document.createElement("a");
+    btn.id = "hrms-swagger-logout-btn";
+    btn.href = "/api-docs/logout";
+    btn.textContent = "Logout";
+    btn.className = "hrms-swagger-logout-btn";
+    btn.addEventListener("click", function () {
+      try { localStorage.removeItem("authorized"); } catch (e) {}
+    });
+    wrapper.appendChild(btn);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", addLogoutButton);
+  } else {
+    addLogoutButton();
+  }
+
+  var observer = new MutationObserver(addLogoutButton);
+  observer.observe(document.documentElement, { childList: true, subtree: true });
+})();
+  `.trim());
+});
 app.use("/api-docs", swaggerUi.serve);
 app.get(
   "/api-docs",
@@ -1006,7 +1079,24 @@ app.get(
       supportedSubmitMethods: ["get", "post", "put", "delete", "patch"],
       tryItOutEnabled: true,
     },
-    customCss: `.swagger-ui .topbar {background-color:#1976d2}`,
+    customJs: "/api-docs/swagger-logout.js",
+    customCss: `
+      .swagger-ui .topbar { background-color: #1976d2; }
+      .swagger-ui .topbar-wrapper { display: flex; align-items: center; }
+      .hrms-swagger-logout-btn {
+        margin-left: 16px;
+        padding: 7px 14px;
+        background: #d32f2f;
+        color: #ffffff !important;
+        border-radius: 6px;
+        font-size: 13px;
+        font-weight: 600;
+        text-decoration: none;
+        white-space: nowrap;
+        transition: background 0.15s ease;
+      }
+      .hrms-swagger-logout-btn:hover { background: #b71c1c; }
+    `,
     customSiteTitle: "HRMS API Documentation - Modular",
   }),
 );
@@ -1106,28 +1196,28 @@ app.get("/api/health", (req, res) => {
     // Start automatic clock-out background service
     autoClockOutService.start();
 
-        // Start automatic periodic direct biometric devices synchronization background service
-        if (process.env.ENABLE_BIOMETRIC_SYNC !== 'false') {
-            const biometricIntervalSec = parseInt(process.env.BIOMETRIC_SYNC_INTERVAL_SECONDS || '30', 10);
-            console.log(`⏱️  Starting Direct Biometric Devices Auto-Sync (interval: ${biometricIntervalSec}s)...`);
-            setTimeout(() => {
-                syncDirectBiometricDevices()
-                    .then(res => {
-                        if (res && res.success && res.devicesCount > 0) {
-                            console.log(`✅ [Direct Biometric Sync] Initial scan of ${res.devicesCount} device(s) completed.`);
-                        }
-                    })
-                    .catch(e => console.warn('⚠️ [Direct Biometric Sync] Startup scan warning:', e.message));
-            }, 5000);
+    // Start automatic periodic direct biometric devices synchronization background service
+    if (process.env.ENABLE_BIOMETRIC_SYNC !== 'false') {
+      const biometricIntervalSec = parseInt(process.env.BIOMETRIC_SYNC_INTERVAL_SECONDS || '30', 10);
+      console.log(`⏱️  Starting Direct Biometric Devices Auto-Sync (interval: ${biometricIntervalSec}s)...`);
+      setTimeout(() => {
+        syncDirectBiometricDevices()
+          .then(res => {
+            if (res && res.success && res.devicesCount > 0) {
+              console.log(`✅ [Direct Biometric Sync] Initial scan of ${res.devicesCount} device(s) completed.`);
+            }
+          })
+          .catch(e => console.warn('⚠️ [Direct Biometric Sync] Startup scan warning:', e.message));
+      }, 5000);
 
-            setInterval(async () => {
-                try {
-                    await syncDirectBiometricDevices();
-                } catch (e) {
-                    console.warn('⚠️ [Direct Biometric Sync] Background interval error:', e.message);
-                }
-            }, biometricIntervalSec * 1000);
+      setInterval(async () => {
+        try {
+          await syncDirectBiometricDevices();
+        } catch (e) {
+          console.warn('⚠️ [Direct Biometric Sync] Background interval error:', e.message);
         }
+      }, biometricIntervalSec * 1000);
+    }
 
     app.listen(PORT, () => {
       console.log(`\n╔══════════════════════════════════════════════╗`);
