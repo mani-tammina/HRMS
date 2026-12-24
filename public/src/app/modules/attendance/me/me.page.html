@@ -9,8 +9,9 @@
   </ion-toolbar>
 </ion-header>
 
-<ion-content [fullscreen]="true">
-  <ion-grid class="ion-no-padding">
+<ion-content [fullscreen]="true" class="me-content">
+  <div class="me-page-shell">
+    <ion-grid class="ion-no-padding">
     <div class="dashboard">
       <ion-row class="attendance-block">
         <!-- Attendance Status Card -->
@@ -279,20 +280,21 @@
     </div>
 
     <!-- Attendance Log Tab -->
-    <div *ngIf="activeTab === 'log'">
+    <div class="me-tab-panel" *ngIf="activeTab === 'log'">
       <app-attendance-log [refreshTrigger]="attendanceRefresh" [employeeId]="viewEmployeeId" [isHRView]="isHRView"
         (periodChanged)="onPeriodChanged($event)"></app-attendance-log>
     </div>
 
     <!-- Calendar Tab -->
-    <div *ngIf="activeTab === 'calendar'">
+    <div class="me-tab-panel" *ngIf="activeTab === 'calendar'">
       <app-calendar></app-calendar>
     </div>
 
     <!-- Attendance Requests Tab -->
-    <div *ngIf="activeTab === 'requests'">
+    <div class="me-tab-panel" *ngIf="activeTab === 'requests'">
       <app-attendance-request [employeeId]="viewEmployeeId" [isHRView]="isHRView"></app-attendance-request>
     </div>
+  </div>
   </div>
 </ion-content>
 
