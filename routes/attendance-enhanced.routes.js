@@ -3032,6 +3032,53 @@ console.log(`HR: All employees count (including self): ${team.length}`);
       wfhRemoteRecords = wfhRemote || [];
     } catch (_) { }
 
+    // Fetch weekly-off and shift policies for all team members to filter orphan morning punches
+    // (e.g. night-shift clock-out on Saturday morning should not mark a week-off day as Present)
+    const empPolicyMap = new Map();
+    try {
+      const [policyRows] = await c.query(
+        `SELECT e.id AS employee_id,
+                wop.sunday_off, wop.monday_off, wop.tuesday_off, wop.wednesday_off,
+                wop.thursday_off, wop.friday_off, wop.saturday_off,
+                sp.name AS shift_policy_name, sp.start_time, sp.end_time,
+                ps.shift_name AS project_shift_name, ps.start_time AS project_start_time, ps.end_time AS project_end_time
+         FROM employees e
+         LEFT JOIN weekly_off_policies wop ON e.weekly_off_policy_id = wop.id
+         LEFT JOIN shift_policies sp ON e.shift_policy_id = sp.id
+         LEFT JOIN project_assignments pa ON e.id = pa.employee_id AND pa.status = 'active'
+         LEFT JOIN project_shifts ps ON pa.shift_id = ps.id
+         WHERE e.id IN (?)`,
+        [teamIds]
+      );
+      (policyRows || []).forEach((r) => {
+        if (empPolicyMap.has(r.employee_id)) return;
+        const weekOffDays = [];
+        if (r.sunday_off) weekOffDays.push('sunday');
+        if (r.monday_off) weekOffDays.push('monday');
+        if (r.tuesday_off) weekOffDays.push('tuesday');
+        if (r.wednesday_off) weekOffDays.push('wednesday');
+        if (r.thursday_off) weekOffDays.push('thursday');
+        if (r.friday_off) weekOffDays.push('friday');
+        if (r.saturday_off) weekOffDays.push('saturday');
+        if (weekOffDays.length === 0) weekOffDays.push('sunday', 'saturday');
+
+        const shiftName = r.project_shift_name || r.shift_policy_name || 'Standard Day Shift';
+        const startTime = r.project_start_time || r.start_time || '09:00:00';
+        const endTime = r.project_end_time || r.end_time || '18:00:00';
+        const isOvernight = isOvernightShift(startTime, endTime, shiftName);
+        const cutoffHour = isOvernight ? getOvernightCutoffHour(startTime, endTime, shiftName) : 12;
+        const morningThreshold = isOvernight
+          ? `${String(Math.floor(cutoffHour)).padStart(2, '0')}:${String(Math.round((cutoffHour % 1) * 60)).padStart(2, '0')}:00`
+          : '12:00:00';
+
+        empPolicyMap.set(r.employee_id, {
+          weekOffDays,
+          isOvernight,
+          morningThreshold,
+        });
+      });
+    } catch (_) { }
+
     c.end();
 
     const attendanceMap = new Map();
@@ -3072,6 +3119,38 @@ console.log(`HR: All employees count (including self): ${team.length}`);
       teamMap.set(tm.id, tm);
     });
 
+    const targetWeekday = new Date(`${targetDate}T00:00:00`)
+      .toLocaleDateString('en-US', { weekday: 'long' })
+      .toLowerCase();
+
+    const extractTimePart = (val) => {
+      if (!val) return '';
+      if (val instanceof Date) {
+        return val.toTimeString().substring(0, 8);
+      }
+      const str = String(val).trim();
+      const parts = str.split(/[ T]/);
+      return (parts.length > 1 ? parts[1] : parts[0]).substring(0, 8);
+    };
+
+    const isOrphanMorningPunch = (empId, firstTimeVal) => {
+      if (!firstTimeVal) return false;
+      const policy = empPolicyMap.get(empId);
+      const isDayWeekOff = policy
+        ? policy.weekOffDays.includes(targetWeekday)
+        : (targetWeekday === 'saturday' || targetWeekday === 'sunday');
+      const isOvernight = policy ? policy.isOvernight : false;
+      if (!isOvernight && !isDayWeekOff) return false;
+
+      const morningThreshold = policy ? policy.morningThreshold : '12:00:00';
+      const firstTimePart = extractTimePart(firstTimeVal);
+      if (!firstTimePart || firstTimePart >= morningThreshold) return false;
+
+      const empPunches = punchesByEmp.get(empId) || [];
+      const hasEveningPunch = empPunches.some((p) => extractTimePart(p.punch_time) >= morningThreshold);
+      return !hasEveningPunch;
+    };
+
     // 1. Merge biometric daily records
     bioDailyList.forEach((bd) => {
       const existing = attendanceMap.get(bd.employee_id);
@@ -3084,6 +3163,9 @@ console.log(`HR: All employees count (including self): ${team.length}`);
           existing.first_check_in = existing.first_in;
         }
       } else {
+        if (isOrphanMorningPunch(bd.employee_id, bd.first_punch_in)) {
+          return;
+        }
         const empInfo = teamMap.get(bd.employee_id) || bd;
         attendanceMap.set(bd.employee_id, {
           id: `bio_${ bd.id } `,
@@ -3138,6 +3220,9 @@ console.log(`HR: All employees count (including self): ${team.length}`);
           }
         }
       } else {
+        if (isOrphanMorningPunch(empId, bp.first_punch)) {
+          return;
+        }
         const empInfo = teamMap.get(empId);
         if (empInfo) {
           attendanceMap.set(empId, {
