@@ -29,7 +29,7 @@ router.get("/", auth, async (req, res) => {
         const offset = (page - 1) * limit;
 
         const search = req.query.search || "";
-        const tab = req.query.tab || "Leave";
+        const tab = req.query.tab || "All";
         const sortField = req.query.sortField || "created_at";
         const sortOrder = req.query.sortOrder === "ASC" ? "ASC" : "DESC";
 

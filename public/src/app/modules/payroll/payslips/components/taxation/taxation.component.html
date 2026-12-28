@@ -1,17 +1,5 @@
 <div class="taxation-dashboard">
 
-  <div class="taxation-header-bar">
-    <div class="header-left">
-      <h2 class="page-heading">Income Tax Computation</h2>
-      <p class="page-subheading">View complete breakup of payments, deductions and declarations. You can analyze how income tax is being calculated and what is the TDS every month.</p>
-    </div>
-    <div class="header-right">
-      <select class="fy-select" [value]="financialYear" (change)="onFinancialYearChange($any($event.target).value)" aria-label="Select Financial Year">
-        <option *ngFor="let fy of availableYears" [value]="fy.value">{{ fy.label }}</option>
-      </select>
-    </div>
-  </div>
-
   <div *ngIf="isLoadingTax" class="tax-loader">
     <ion-spinner name="crescent"></ion-spinner>
     <p>Computing your tax liability...</p>
