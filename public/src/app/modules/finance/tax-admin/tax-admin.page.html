@@ -689,13 +689,17 @@
       </div>
       
       <form [formGroup]="deductionForm">
-        <div class="form-grid-3">
+        <div class="form-grid-4">
           <div class="form-group">
             <label>Regime Type</label>
             <select formControlName="regime_type" class="glass-input">
               <option value="NEW">🚀 New Tax Regime</option>
               <option value="OLD">📜 Old Tax Regime</option>
             </select>
+          </div>
+          <div class="form-group">
+            <label>Section Name</label>
+            <input type="text" formControlName="section_name" class="glass-input" placeholder="e.g. Section 16(ia) / Standard Deduction" maxlength="100" />
           </div>
           <div class="form-group">
             <label>Deduction Amount (₹)</label>
@@ -750,7 +754,7 @@
         </div>
 
         <div class="drc-body">
-          <div class="deduction-label">Applicable Standard Deduction</div>
+          <div class="deduction-label">{{ d.section_name || 'Applicable Standard Deduction' }}</div>
           <div class="deduction-amount">{{ formatCurrency(d.amount) }}</div>
         </div>
 

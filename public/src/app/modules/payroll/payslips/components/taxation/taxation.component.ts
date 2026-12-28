@@ -37,6 +37,8 @@ export class TaxationComponent implements OnInit, OnDestroy {
 
   standardDeductionsList: any[] = [];
   standardDeductionAmount: number = 0;
+  standardDeductionSectionName: string = 'Standard Deduction';
+  availableYears: { value: string; label: string }[] = [];
 
   // Monthly Breakdown Data
   fiscalMonths: any[] = [];
@@ -57,6 +59,35 @@ export class TaxationComponent implements OnInit, OnDestroy {
     if (!this.financialYear) {
       this.financialYear = this.payrollApi.getCurrentFinancialYear();
     }
+    this.buildAvailableYears();
+    this.generateFiscalMonths();
+    this.loadTaxData();
+    this.loadMonthlyBreakup();
+  }
+
+  buildAvailableYears() {
+    const currentFy = this.payrollApi.getCurrentFinancialYear();
+    const [currentStart] = currentFy.split('-').map(Number);
+    const baseYear = Number.isFinite(currentStart) ? currentStart : new Date().getFullYear();
+    const years: { value: string; label: string }[] = [];
+
+    for (let y = baseYear + 1; y >= baseYear - 3; y--) {
+      const value = `${y}-${y + 1}`;
+      years.push({ value, label: `APR ${y} - MAR ${y + 1}` });
+    }
+
+    if (this.financialYear && !years.some((y) => y.value === this.financialYear)) {
+      const [s, e] = this.financialYear.split('-').map(Number);
+      const label = Number.isFinite(s) && Number.isFinite(e) ? `APR ${s} - MAR ${e}` : this.financialYear;
+      years.unshift({ value: this.financialYear, label });
+    }
+
+    this.availableYears = years;
+  }
+
+  onFinancialYearChange(newFy: string) {
+    if (!newFy || newFy === this.financialYear) return;
+    this.financialYear = newFy;
     this.generateFiscalMonths();
     this.loadTaxData();
     this.loadMonthlyBreakup();
@@ -515,8 +546,15 @@ export class TaxationComponent implements OnInit, OnDestroy {
       if (match) {
         this.standardDeductionAmount = Number(match.amount);
         this.taxComputation.standard_deduction = this.standardDeductionAmount;
+        this.standardDeductionSectionName =
+          typeof match.section_name === 'string' && match.section_name.trim()
+            ? match.section_name.trim()
+            : 'Standard Deduction';
+        this.calculateBreakdown();
+        return;
       }
     }
+    this.standardDeductionSectionName = 'Standard Deduction';
   }
 
   getTaxableIncomeFromAllHeads(): number {

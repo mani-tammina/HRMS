@@ -182,6 +182,7 @@ export class TaxAdminPage implements OnInit {
 
     this.deductionForm = this.fb.group({
       regime_type: ['NEW', Validators.required],
+      section_name: ['Standard Deduction', [Validators.maxLength(100)]],
       amount: [50000, [Validators.required, Validators.min(0)]],
       financial_year: [this.financialYear, Validators.required]
     });
@@ -642,7 +643,7 @@ export class TaxAdminPage implements OnInit {
         this.toaster.showSuccess('Standard deduction created successfully');
         this.isSavingDeductions = false;
         this.loadStandardDeductions();
-        this.deductionForm.patchValue({ amount: 50000 });
+        this.deductionForm.patchValue({ amount: 50000, section_name: 'Standard Deduction' });
       },
       error: () => {
         this.isSavingDeductions = false;

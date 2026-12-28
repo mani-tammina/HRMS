@@ -125,6 +125,7 @@ async function ensureV1Tables(conn) {
     CREATE TABLE IF NOT EXISTS payroll_standard_deductions (
       id INT AUTO_INCREMENT PRIMARY KEY,
       regime_type ENUM('OLD','NEW') NOT NULL,
+      section_name VARCHAR(100) NULL,
       amount DECIMAL(15,2) NOT NULL,
       financial_year VARCHAR(9) NOT NULL,
       is_active TINYINT(1) NOT NULL DEFAULT 1,
@@ -134,6 +135,19 @@ async function ensureV1Tables(conn) {
       UNIQUE KEY ux_std_deduction_regime_fy (regime_type, financial_year)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
   `);
+
+  try {
+    const [cols] = await conn.query(
+      `SHOW COLUMNS FROM payroll_standard_deductions LIKE 'section_name'`,
+    );
+    if (!cols || cols.length === 0) {
+      await conn.query(
+        `ALTER TABLE payroll_standard_deductions ADD COLUMN section_name VARCHAR(100) NULL AFTER regime_type`,
+      );
+    }
+  } catch (_) {
+    // Ignore if already exists or lacks DDL privileges
+  }
 }
 
 async function writeAudit(conn, action, performedBy, payrollRunId, details) {
@@ -509,12 +523,18 @@ router.post(
           });
         }
 
+        const sectionName =
+          typeof d.section_name === "string" && d.section_name.trim()
+            ? d.section_name.trim().slice(0, 100)
+            : null;
+
         await c.query(
-          `INSERT INTO payroll_standard_deductions (regime_type, amount, financial_year, is_active, created_by)
-         VALUES (?, ?, ?, ?, ?)
-         ON DUPLICATE KEY UPDATE amount = VALUES(amount), is_active = VALUES(is_active), created_by = VALUES(created_by), updated_at = CURRENT_TIMESTAMP`,
+          `INSERT INTO payroll_standard_deductions (regime_type, section_name, amount, financial_year, is_active, created_by)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE section_name = VALUES(section_name), amount = VALUES(amount), is_active = VALUES(is_active), created_by = VALUES(created_by), updated_at = CURRENT_TIMESTAMP`,
           [
             String(d.regime_type).toUpperCase(),
+            sectionName,
             d.amount,
             d.financial_year,
             d.is_active === false ? 0 : 1,
