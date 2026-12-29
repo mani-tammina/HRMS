@@ -775,7 +775,7 @@ export class InboxPage implements OnInit, OnDestroy {
     if (notification.is_read === 0) {
       notification.is_read = 1;
       this.inboxService.markAsRead(notification.notification_id).subscribe({
-        error: () => { }
+        error: () => {}
       });
     }
     if (window.innerWidth <= 768) {
@@ -1420,7 +1420,7 @@ export class InboxPage implements OnInit, OnDestroy {
 
     this.timesheetService.getTimesheetDetails(notification.request_id).subscribe({
       next: (res: any) => {
-        loading.dismiss().catch(() => { });
+        loading.dismiss().catch(() => {});
         if (typeof res.hours_breakdown === 'string') {
           try {
             res.hours_breakdown = JSON.parse(res.hours_breakdown);
@@ -1434,7 +1434,7 @@ export class InboxPage implements OnInit, OnDestroy {
         this.previewTimesheetData = res;
       },
       error: (err: any) => {
-        loading.dismiss().catch(() => { });
+        loading.dismiss().catch(() => {});
         console.error('Failed to load timesheet details', err);
         this.toaster.showError('Failed to load timesheet details');
       }

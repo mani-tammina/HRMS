@@ -34,6 +34,7 @@ export class LoginPage implements OnInit {
   forgotPasswordForm!: FormGroup;
   forgotPasswordSuccess = false;
   showPasswordText = false;
+  showForgotPasswordText = false;
   rememberMe = false;
   usernameFocused = false;
   passwordFocused = false;
@@ -528,6 +529,8 @@ export class LoginPage implements OnInit {
 
   toggleForgotPassword() {
     this.showForgotPassword = !this.showForgotPassword;
+    this.showPasswordText = false;
+    this.showForgotPasswordText = false;
     if (this.showForgotPassword) {
       this.forgotPasswordForm.reset();
       this.forgotPasswordOtpSent = false;
