@@ -42,11 +42,33 @@ body {
 }
 
 /* Global Typography Hierarchy — Headers, Side Headers & Body */
-h1, h2, h3, h4, h5, h6,
-p, span, div, label, a, li,
-button, input, textarea, select,
-table, th, td,
-ion-title, ion-label, ion-button, ion-input, ion-textarea, ion-select, ion-chip, ion-badge {
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+p,
+span,
+div,
+label,
+a,
+li,
+button,
+input,
+textarea,
+select,
+table,
+th,
+td,
+ion-title,
+ion-label,
+ion-button,
+ion-input,
+ion-textarea,
+ion-select,
+ion-chip,
+ion-badge {
   font-family: $font-primary;
 }
 
@@ -75,7 +97,8 @@ h4 {
   line-height: $lh-normal;
 }
 
-h5, h6 {
+h5,
+h6 {
   font-size: $fs-body;
   font-weight: $fw-semibold;
   line-height: $lh-normal;
@@ -2095,8 +2118,45 @@ ion-modal.left-drawer-ion-modal {
     opacity: 0;
     transform: translateX(-100%);
   }
+
   to {
     opacity: 1;
     transform: translateX(0);
+  }
+}
+
+/* Global Responsive Safety Rules across all resolutions */
+@media (max-width: 768px) {
+  .side-modal,
+  .drawer-panel,
+  .slide-panel,
+  .detail-drawer {
+    max-width: 100vw !important;
+  }
+
+  .table-responsive,
+  .table-wrapper,
+  .table-scroll,
+  .data-table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .card-header,
+  .page-header,
+  .toolbar-row,
+  .filter-bar {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+}
+
+@media (max-width: 480px) {
+  .side-modal,
+  .drawer-panel,
+  .slide-panel,
+  .detail-drawer {
+    width: 100vw !important;
+    max-width: 100vw !important;
   }
 }

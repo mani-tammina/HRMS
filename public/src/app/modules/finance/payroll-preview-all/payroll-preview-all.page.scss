@@ -176,3 +176,32 @@
   ion-icon { font-size: 4rem; margin-bottom: 1rem; }
   p { font-size: 1.1rem; }
 }
+
+@media (max-width: 768px) {
+  .page-container {
+    padding: 1rem;
+  }
+
+  .header-group {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1rem;
+    padding: 0;
+    margin-bottom: 1.5rem;
+
+    .left {
+      gap: 0.75rem;
+
+      h1 {
+        font-size: 1.4rem;
+      }
+    }
+  }
+
+  .virtual-table-wrapper {
+    height: calc(100vh - 220px);
+    min-height: 360px;
+    border-radius: 12px;
+  }
+}
+

@@ -705,4 +705,5 @@ export class MyTeamPage implements OnInit, OnDestroy {
     const id = member.id || member.employee_id;
     return this.currentUserId !== null && id === this.currentUserId;
   }
+
 }

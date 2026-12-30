@@ -332,3 +332,42 @@ input[type="file"] {
 .pre_onboarding_card{
   display: flex;
 }
+
+@media (max-width: 1024px) {
+  .page-container {
+    flex-direction: column;
+    padding: 12px;
+
+    .sidebar,
+    .right-sidebar {
+      width: 100%;
+    }
+
+    .main-content {
+      min-width: 0;
+      width: 100%;
+    }
+  }
+
+  .sidebar,
+  .right-sidebar {
+    width: 100%;
+  }
+}
+
+@media (max-width: 640px) {
+  .card-tile {
+    flex: 1 1 100%;
+  }
+
+  .pre_onboarding_card {
+    flex-direction: column;
+  }
+
+  .top-nav .nav-links,
+  .sub-nav .nav-links {
+    display: flex;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+}

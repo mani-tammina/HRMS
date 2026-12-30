@@ -60,11 +60,12 @@
             <span>Back to Today</span>
           </button>
 
-          <div class="date-pill-picker">
+          <div class="date-pill-picker" (click)="datePickerModal.present()" role="button" tabindex="0"
+            (keydown.enter)="datePickerModal.present()" (keydown.space)="$event.preventDefault(); datePickerModal.present()">
             <ion-icon name="calendar-outline" class="cal-ic"></ion-icon>
-            <ion-datetime-button datetime="datetime"></ion-datetime-button>
-            <ion-icon name="chevron-down-outline" class="chev-ic"></ion-icon>
-            <ion-modal [keepContentsMounted]="true">
+            <ion-datetime-button datetime="datetime" (click)="$event.stopPropagation()"></ion-datetime-button>
+            <!-- <ion-icon name="chevron-down-outline" class="chev-ic"></ion-icon> -->
+            <ion-modal #datePickerModal [keepContentsMounted]="true">
               <ng-template>
                 <ion-datetime id="datetime" presentation="date" [(ngModel)]="selectedDate" [max]="maxDate"
                   (ionChange)="onDateChange($event)"></ion-datetime>

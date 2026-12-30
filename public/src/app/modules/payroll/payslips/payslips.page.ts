@@ -426,6 +426,32 @@ export class PayslipsPage implements OnInit, OnDestroy {
       }
     }
 
+    const baseEmployerActual =
+      totalEmployerActual > 0
+        ? totalEmployerActual
+        : totalEmployerPaid > 0 && prorationFactor > 0
+          ? Math.round(totalEmployerPaid / prorationFactor)
+          : prevPfEeActual > 0
+            ? prevPfEeActual
+            : prevPfEePaid > 0 && prorationFactor > 0
+              ? Math.round(prevPfEePaid / prorationFactor)
+              : 0;
+    const effectiveEmployerActual = Math.round(
+      baseEmployerActual - prevEsiErActual + nextEsiErActual
+    );
+    const rawTotalActualEarnings = components.reduce((sum, c) => {
+      const code = (c.component_code || '').toUpperCase();
+      const cname = (c.component_name || '').toUpperCase();
+      const type = (c.component_type || '').toUpperCase();
+      const isER = code.includes('EMPLOYER') || code.includes('EMPLOYEER') || code.includes('_ER') || cname.includes('EMPLOYER');
+      if (isER || type !== 'EARNING') return sum;
+      return sum + Math.round(Number(c.full_value || 0));
+    }, 0);
+    const specialIncludesEmployer =
+      effectiveEmployerActual > 0 &&
+      fullMonthlyCtc > 0 &&
+      rawTotalActualEarnings + effectiveEmployerActual > Math.round(fullMonthlyCtc) + 5;
+
     // 2. First pass for Earnings so we know exact paid & actual remuneration
     components.forEach(c => {
       const code = (c.component_code || '').toUpperCase();
@@ -435,10 +461,15 @@ export class PayslipsPage implements OnInit, OnDestroy {
       if (isER || type !== 'EARNING') return;
 
       let paidAmt = Math.round(Number(c.value || 0));
-      const actualAmt = Math.round(Number(c.full_value || 0));
+      let actualAmt = Math.round(Number(c.full_value || 0));
       const isSpecial = code === 'SPECIAL' || code === 'SA' || code === 'SPECIAL_ALLOWANCE' || (name || '').toUpperCase().includes('SPECIAL ALLOWANCE');
-      if (isSpecial && saDeltaPaid !== 0) {
-        paidAmt = Math.max(0, paidAmt + saDeltaPaid);
+      if (isSpecial) {
+        if (saDeltaPaid !== 0) {
+          paidAmt = Math.max(0, paidAmt + saDeltaPaid);
+        }
+        if (specialIncludesEmployer) {
+          actualAmt = Math.max(0, actualAmt - effectiveEmployerActual);
+        }
       }
 
       this.earnings.push({ name, actual: actualAmt, paid: paidAmt, isER });

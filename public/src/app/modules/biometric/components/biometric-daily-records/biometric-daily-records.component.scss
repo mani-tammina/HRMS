@@ -575,3 +575,19 @@
   }
 }
 
+@media (max-width: 768px) {
+  .filter-toolbar-card .filters-grid .filter-field {
+    min-width: 100%;
+  }
+
+  .table-card {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .timeline-summary-bar {
+    grid-template-columns: 1fr;
+  }
+}
+
+
